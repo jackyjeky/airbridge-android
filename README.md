@@ -2,7 +2,11 @@
 
 **Offline, two-way file transfer between Android and iPhone.** No internet, no iOS app, and no re-compression: the files arrive exactly as they left.
 
+**⬇️ [Download the latest APK](https://github.com/jackyjeky/airbridge-android/releases/latest)**
+
 [![Build AirBridge APK](https://github.com/jackyjeky/airbridge-android/actions/workflows/build-apk.yml/badge.svg)](https://github.com/jackyjeky/airbridge-android/actions/workflows/build-apk.yml)
+[![Latest release](https://img.shields.io/github/v/release/jackyjeky/airbridge-android?label=release)](https://github.com/jackyjeky/airbridge-android/releases/latest)
+[![Download Latest APK](https://img.shields.io/badge/Download-Latest%20APK-3DDC84?logo=android&logoColor=white)](https://github.com/jackyjeky/airbridge-android/releases/latest)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Ktor](https://img.shields.io/badge/Ktor-2.3-087CFA?logo=ktor&logoColor=white)
