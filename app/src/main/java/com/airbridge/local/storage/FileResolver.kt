@@ -110,7 +110,9 @@ object FileResolver {
         } catch (_: Exception) {
             null
         } finally {
-            try { retriever.release() } catch (_: Exception) {}
+            try { retriever.release() } catch (_: Exception) {
+                // Releasing cannot fail usefully: the thumbnail result is already decided.
+            }
         }
     }
 

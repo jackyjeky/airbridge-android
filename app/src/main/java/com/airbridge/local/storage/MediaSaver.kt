@@ -84,7 +84,9 @@ object MediaSaver {
             resolver.update(uri, doneValues, null, null)
             return uri
         } catch (e: Exception) {
-            try { resolver.delete(uri, null, null) } catch (_: Exception) {}
+            try { resolver.delete(uri, null, null) } catch (_: Exception) {
+                // Best effort: the original error is what the caller gets.
+            }
             throw e
         }
     }
