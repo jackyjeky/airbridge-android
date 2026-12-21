@@ -57,7 +57,7 @@ interface ServerCallbacks {
 }
 
 class AirBridgeServer(
-    private val context: Context,
+    private val appContext: Context,
     private val callbacks: ServerCallbacks
 ) {
     private var engine: CIOApplicationEngine? = null
@@ -68,7 +68,7 @@ class AirBridgeServer(
 
     fun start(): Int {
         stop()
-        val htmlContent = context.assets.open("web/index.html").bufferedReader().use { it.readText() }
+        val htmlContent = appContext.assets.open("web/index.html").bufferedReader().use { it.readText() }
 
         var lastError: Exception? = null
         for (port in 8080..8090) {
@@ -132,7 +132,7 @@ class AirBridgeServer(
                                 ?: return@get call.respond(HttpStatusCode.NotFound)
 
                             val bytes = thumbCache[id] ?: withContext(Dispatchers.IO) {
-                                FileResolver.generatePreviewThumbnail(context, item)?.also {
+                                FileResolver.generatePreviewThumbnail(appContext, item)?.also {
                                     thumbCache[id] = it
                                 }
                             }
@@ -176,7 +176,7 @@ class AirBridgeServer(
 
                                     override suspend fun writeTo(channel: ByteWriteChannel) {
                                         withContext(Dispatchers.IO) {
-                                            context.contentResolver.openInputStream(single.uri)?.use { input ->
+                                            appContext.contentResolver.openInputStream(single.uri)?.use { input ->
                                                 val buffer = ByteArray(streamBufferSize)
                                                 while (true) {
                                                     val read = input.read(buffer)
@@ -215,7 +215,7 @@ class AirBridgeServer(
                                             for (item in files) {
                                                 val entryName = uniqueEntryName(item.name, usedNames)
                                                 zipOut.putNextEntry(ZipEntry(entryName))
-                                                context.contentResolver.openInputStream(item.uri)?.use { input ->
+                                                appContext.contentResolver.openInputStream(item.uri)?.use { input ->
                                                     while (true) {
                                                         val read = input.read(buffer)
                                                         if (read == -1) break
@@ -305,7 +305,7 @@ class AirBridgeServer(
                             callbacks.onIncomingUploadStarted(fileName)
                             val channel = call.receiveChannel()
                             MediaSaver.saveIncomingStream(
-                                context = context,
+                                context = appContext,
                                 fileName = fileName,
                                 mimeType = mime,
                                 channel = channel
