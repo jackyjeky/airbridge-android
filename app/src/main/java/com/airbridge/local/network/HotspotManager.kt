@@ -1,0 +1,101 @@
+package com.airbridge.local.network
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import com.airbridge.local.model.HotspotInfo
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+class HotspotManager(private val context: Context) {
+
+    private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+
+    @SuppressLint("MissingPermission")
+    suspend fun startHotspot(): HotspotInfo {
+        stopHotspot()
+        val wifiManager = context.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as WifiManager
+
+        return suspendCancellableCoroutine { cont ->
+            try {
+                wifiManager.startLocalOnlyHotspot(
+                    object : WifiManager.LocalOnlyHotspotCallback() {
+                        override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
+                            reservation = res
+                            val (ssid, pass) = extractCredentials(res)
+                            val info = HotspotInfo(
+                                ssid = ssid,
+                                password = pass,
+                                wifiQrPayload = NetworkUtils.buildWifiQrPayload(ssid, pass)
+                            )
+                            if (cont.isActive) cont.resume(info)
+                        }
+
+                        override fun onStopped() {
+                            reservation = null
+                        }
+
+                        override fun onFailed(reason: Int) {
+                            val msg = when (reason) {
+                                ERROR_NO_CHANNEL -> "Channel Wi-Fi sibuk. Matikan Hotspot Pribadi terlebih dahulu."
+                                ERROR_TETHERING_DISALLOWED -> "Hotspot lokal tidak diizinkan sistem."
+                                ERROR_INCOMPATIBLE_MODE -> "Matikan Hotspot Pribadi HP terlebih dahulu, lalu coba lagi."
+                                else -> "Gagal menyalakan Local Hotspot (kode $reason)."
+                            }
+                            if (cont.isActive) cont.resumeWithException(IllegalStateException(msg))
+                        }
+                    },
+                    Handler(Looper.getMainLooper())
+                )
+            } catch (e: SecurityException) {
+                if (cont.isActive) {
+                    cont.resumeWithException(
+                        IllegalStateException("Izin Wi-Fi / Lokasi belum diberikan. Mohon izinkan terlebih dahulu.")
+                    )
+                }
+            } catch (e: Exception) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+
+            cont.invokeOnCancellation {
+                stopHotspot()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractCredentials(res: WifiManager.LocalOnlyHotspotReservation): Pair<String, String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val config = res.softApConfiguration
+            val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                config.wifiSsid?.bytes?.toString(Charsets.UTF_8)
+                    ?.removeSurrounding("\"")
+                    ?: config.ssid
+                    ?: "AirBridge"
+            } else {
+                config.ssid ?: "AirBridge"
+            }
+            val pass = config.passphrase ?: ""
+            ssid to pass
+        } else {
+            val config = res.wifiConfiguration
+            val ssid = config?.SSID?.removeSurrounding("\"") ?: "AirBridge"
+            val pass = config?.preSharedKey?.removeSurrounding("\"") ?: ""
+            ssid to pass
+        }
+    }
+
+    fun stopHotspot() {
+        try {
+            reservation?.close()
+        } catch (_: Exception) {
+        } finally {
+            reservation = null
+        }
+    }
+}
