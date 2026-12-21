@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateUtils
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -116,6 +116,9 @@ fun MainScreen(
     onToggleRequirePin: (Boolean) -> Unit,
     onAddFiles: () -> Unit,
     onAddText: (String) -> Unit,
+    onRestartSession: () -> Unit,
+    permissionsDenied: Boolean,
+    onOpenAppSettings: () -> Unit,
     history: List<TransferRecord>,
     historyOpen: Boolean,
     onOpenHistory: () -> Unit,
@@ -156,6 +159,7 @@ fun MainScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -240,6 +244,7 @@ fun MainScreen(
                     onSwitchToWifi = onSwitchToWifi,
                     onAddFiles = onAddFiles,
                     onAddText = onAddText,
+                    onRestartSession = onRestartSession,
                     modifier = Modifier.padding(22.dp)
                 )
             }
@@ -274,6 +279,11 @@ fun MainScreen(
             Spacer(Modifier.height(12.dp))
 
             PinSettingCard(requirePin, onToggleRequirePin)
+
+            if (permissionsDenied) {
+                Spacer(Modifier.height(12.dp))
+                PermissionCard(onOpenAppSettings)
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -696,6 +706,33 @@ private fun ShareTextCard(onShareText: (String) -> Unit) {
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Bagikan Teks")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionCard(onOpenSettings: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Izin diperlukan",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.error
+            )
+            Text(
+                text = "AirBridge butuh izin Wi-Fi di sekitar (atau lokasi di Android lama) dan notifikasi untuk menyalakan hotspot serta mengirim file.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onOpenSettings) {
+                Text("Buka Pengaturan Aplikasi")
             }
         }
     }

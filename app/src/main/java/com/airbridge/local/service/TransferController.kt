@@ -1,6 +1,8 @@
 package com.airbridge.local.service
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.IncomingTransferRequest
@@ -76,6 +78,10 @@ object TransferController : ServerCallbacks {
     private var appContext: Context? = null
     private var lastSavedUri: Uri? = null
     private var batchRecorded = false
+
+    /** Watches the default network drop or change under a session. */
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
@@ -320,9 +326,50 @@ object TransferController : ServerCallbacks {
      * phone is on, then the LocalOnlyHotspot (or the Personal Hotspot the
      * system insists on).
      */
+    /** Restarts the running session on the current network, keeping its files. */
+    fun restartSession(context: Context) {
+        switchSessionNetwork(context, _uiState.value.networkChoice == NetworkChoice.FORCE_HOTSPOT)
+    }
+
+    /**
+     * Notices the Wi-Fi dropping or changing under a running session: the IP
+     * in the QR may no longer be reachable, so the user is told to restart.
+     */
+    private fun watchNetwork(appCtx: Context) {
+        if (networkCallback != null) return
+        val manager = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                _uiState.update {
+                    if (it.phase == TransferPhase.STARTING || it.phase == TransferPhase.WAITING_CONNECTION) {
+                        it.copy(
+                            statusMessage = "Jaringan berubah atau terputus",
+                            errorMessage = "Koneksi jaringan hilang. Tekan Mulai Ulang Sesi untuk menyambung lagi."
+                        )
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+        connectivityManager = manager
+        networkCallback = callback
+    }
+
+    private fun stopWatchingNetwork() {
+        networkCallback?.let { callback ->
+            runCatching { connectivityManager?.unregisterNetworkCallback(callback) }
+        }
+        networkCallback = null
+        connectivityManager = null
+    }
+
     private suspend fun bootNetworkAndServer(appCtx: Context, choice: NetworkChoice) {
         try {
             TransferForegroundService.start(appCtx)
+            watchNetwork(appCtx)
 
             var hotspotInfo: HotspotInfo? = null
             var ip: String? = null
@@ -517,6 +564,7 @@ object TransferController : ServerCallbacks {
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
         probeJob?.cancel()
         probeJob = null
+        stopWatchingNetwork()
         resetBatch()
         server?.stop()
         server = null

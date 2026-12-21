@@ -142,7 +142,10 @@ class ShareActivity : ComponentActivity() {
                             onAddFiles = {
                                 addFilesLauncher.launch(arrayOf("*/*"))
                             },
-                            onAddText = { text -> TransferController.addOutgoingText(text) }
+                            onAddText = { text -> TransferController.addOutgoingText(text) },
+                            onRestartSession = {
+                                TransferController.restartSession(this@ShareActivity)
+                            }
                         )
                     }
                 }

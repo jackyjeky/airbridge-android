@@ -2,6 +2,7 @@ package com.airbridge.local.server
 
 import android.content.Context
 import android.net.Uri
+import com.airbridge.local.storage.StorageSpace
 import io.ktor.utils.io.ByteReadChannel
 import org.json.JSONObject
 import java.io.File
@@ -115,6 +116,11 @@ object PartialUploads {
             return ChunkOutcome.Conflict("Index $index, seharusnya ${Resumable.nextChunkIndex(expected, chunkSize)}")
         }
         if (expected >= total) return ChunkOutcome.Written(expected)
+        try {
+            StorageSpace.requireSpace(context.cacheDir, chunkSize.toLong())
+        } catch (error: IllegalStateException) {
+            return ChunkOutcome.Conflict(error.message ?: "Ruang penyimpanan tidak cukup")
+        }
         RandomAccessFile(file, "rw").use { out ->
             out.seek(expected)
             val buffer = ByteArray(BUFFER)
@@ -143,6 +149,11 @@ object PartialUploads {
         val meta = meta(context, id) ?: return null
         val file = data(context, id)
         if (file.length() != meta.optLong("totalBytes")) return null
+        try {
+            StorageSpace.requireSpace(android.os.Environment.getExternalStorageDirectory(), file.length())
+        } catch (error: IllegalStateException) {
+            return null
+        }
         val uri = save(file, meta.optString("fileName"), meta.optString("mimeType"))
         dir(context, id).deleteRecursively()
         return uri

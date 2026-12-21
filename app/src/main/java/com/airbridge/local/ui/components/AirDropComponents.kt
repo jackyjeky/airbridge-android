@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.QrCode2
@@ -421,6 +420,7 @@ fun ActiveSessionPanel(
     onSwitchToWifi: () -> Unit,
     onAddFiles: () -> Unit,
     onAddText: (String) -> Unit,
+    onRestartSession: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var qrStep by remember(state.isUsingHotspot, state.serverUrl) {
@@ -642,6 +642,9 @@ fun ActiveSessionPanel(
                 color = AppleRed,
                 textAlign = TextAlign.Center
             )
+            TextButton(onClick = onRestartSession) {
+                Text("Mulai Ulang Sesi", style = MaterialTheme.typography.labelMedium)
+            }
         }
 
         if (state.peerConnected) {

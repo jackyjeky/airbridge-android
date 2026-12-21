@@ -324,6 +324,16 @@ class AirBridgeServer(
                             val st = callbacks.getCurrentState()
                             val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                            // A cloud-only file cannot be streamed: say so before the headers go out.
+                            val canOpen = runCatching {
+                                appContext.contentResolver.openInputStream(item.uri)?.use { } != null
+                            }.getOrDefault(false)
+                            if (!canOpen) {
+                                return@get call.respond(
+                                    HttpStatusCode.NotFound,
+                                    "File tidak bisa dibuka (mungkin masih di cloud)"
+                                )
+                            }
                             val totalSize = item.size
                             call.response.header(HttpHeaders.AcceptRanges, "bytes")
                             call.response.header(HttpHeaders.ETag, "\"${item.id}-$totalSize\"")
@@ -617,7 +627,10 @@ class AirBridgeServer(
                                 }
                             }
                             if (saved == null) {
-                                call.respond(HttpStatusCode.NotFound, "Upload tidak lengkap atau tidak ditemukan")
+                                call.respond(
+                                    HttpStatusCode.NotFound,
+                                    "Upload tidak lengkap, tidak ditemukan, atau ruang penyimpanan tidak cukup"
+                                )
                             } else {
                                 callbacks.onIncomingFileSaved(saved)
                                 callbacks.onIncomingUploadCompleted()

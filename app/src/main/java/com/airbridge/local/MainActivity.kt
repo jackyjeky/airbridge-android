@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -45,10 +46,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pendingAction: (() -> Unit)? = null
+    /** A needed permission was refused: the screen says so and links to Settings. */
+    private val permissionsDenied = mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { result ->
+        permissionsDenied.value = result.values.any { granted -> !granted }
         pendingAction?.invoke()
         pendingAction = null
     }
@@ -170,6 +174,15 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onAddText = { text -> TransferController.addOutgoingText(text) },
+                    onRestartSession = { TransferController.restartSession(this) },
+                    permissionsDenied = permissionsDenied.value,
+                    onOpenAppSettings = {
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", packageName, null)
+                            }
+                        )
+                    },
                     history = history,
                     historyOpen = historyOpen,
                     onOpenHistory = {

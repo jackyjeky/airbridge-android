@@ -26,6 +26,8 @@ object MediaSaver {
     ): Uri? = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
         val safeMime = mimeType.ifBlank { "application/octet-stream" }
+        // A full disk must fail before a single byte reaches MediaStore.
+        StorageSpace.requireSpace(Environment.getExternalStorageDirectory())
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveWithMediaStoreApi29Plus(context, safeName, safeMime, channel, onBytesWritten)

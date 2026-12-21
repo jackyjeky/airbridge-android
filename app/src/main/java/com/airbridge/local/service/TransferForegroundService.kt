@@ -9,14 +9,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.airbridge.local.MainActivity
 
 class TransferForegroundService : Service() {
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,7 +45,47 @@ class TransferForegroundService : Service() {
             0
         }
         ServiceCompat.startForeground(this, NOTIF_ID, notification, fgType)
+        acquireLocks()
         return START_NOT_STICKY
+    }
+
+    /**
+     * Keeps the CPU and the Wi-Fi awake only while the transfer service runs.
+     * Both are bounded and released in onDestroy, whatever ended the service.
+     */
+    private fun acquireLocks() {
+        if (wakeLock == null) {
+            val power = getSystemService(PowerManager::class.java)
+            wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AirBridge:transfer")
+                ?.apply {
+                    setReferenceCounted(false)
+                    acquire(MAX_SESSION_MS)
+                }
+        }
+        if (wifiLock == null) {
+            val wifi = applicationContext.getSystemService(WifiManager::class.java)
+            wifiLock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "AirBridge:wifi")
+            } else {
+                @Suppress("DEPRECATION")
+                wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AirBridge:wifi")
+            }?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+    }
+
+    private fun releaseLocks() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        wifiLock?.let { if (it.isHeld) it.release() }
+        wifiLock = null
+    }
+
+    override fun onDestroy() {
+        releaseLocks()
+        super.onDestroy()
     }
 
     private fun createChannel() {
@@ -78,6 +123,8 @@ class TransferForegroundService : Service() {
         private const val DONE_ID = 1043
         private const val ACTION_STOP = "com.airbridge.local.STOP_SERVICE"
         private const val EXTRA_STATUS = "extra_status"
+        /** A wake lock is held at most this long: a stuck session still lets the CPU sleep. */
+        private const val MAX_SESSION_MS = 2L * 60L * 60L * 1000L
 
         fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
