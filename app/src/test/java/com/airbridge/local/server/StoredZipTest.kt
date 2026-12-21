@@ -46,7 +46,7 @@ class StoredZipTest {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             StoredZip.putEntry(zip, "a.bin", { ByteArrayInputStream(first) }) { chunks.add(it) }
-            StoredZip.putEntry(zip, "b.bin", { ByteArrayInputStream(second) })
+            StoredZip.putEntry(zip, "b.bin", { ByteArrayInputStream(second) }) { chunks.add(it) }
         }
         assertEquals(first.size + second.size, chunks.sum())
 
