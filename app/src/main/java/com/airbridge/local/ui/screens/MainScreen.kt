@@ -334,6 +334,7 @@ fun MainScreen(
             )
         }
     }
+    }
 }
 
 @Composable
