@@ -14,3 +14,6 @@
 *.zip
 release-output/
 local.properties
+*.jks
+*.keystore
+keystore.properties

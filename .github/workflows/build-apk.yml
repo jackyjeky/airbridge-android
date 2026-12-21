@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Compile Android Debug APK
+    name: Compile Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -32,19 +32,81 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
+      # A version tag must be signed with the permanent key: an unsigned or
+      # randomly signed release could never replace the installed app.
+      - name: Require release signing secrets
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=()
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing GitHub Secrets: ${missing[*]}. Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/airbridge-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/airbridge-release.jks" >> "$GITHUB_ENV"
+
+      # On main the signing is optional: the build stays green without it.
+      - name: Check for optional signing
+        id: signing
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/airbridge-release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/airbridge-release.jks" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Signed Release APK (version tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Build Signed Release APK (main, signing available)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.available == 'true' }}
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Build Debug APK (no signing secrets)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.available != 'true' }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APK Artifact
+      - name: Collect APK
         shell: bash
         run: |
           mkdir -p release-output
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             NAME="AirBridge-${GITHUB_REF_NAME}.apk"
+            cp app/build/outputs/apk/release/app-release.apk "release-output/${NAME}"
+          elif [[ -f app/build/outputs/apk/release/app-release.apk ]]; then
+            NAME="AirBridge-main-release.apk"
+            cp app/build/outputs/apk/release/app-release.apk "release-output/${NAME}"
           else
             NAME="AirBridge-debug.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "release-output/${NAME}"
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk "release-output/${NAME}"
           echo "APK_NAME=${NAME}" >> "$GITHUB_ENV"
 
       - name: Upload AirBridge APK
@@ -63,3 +125,8 @@ jobs:
           files: release-output/${{ env.APK_NAME }}
           generate_release_notes: true
           make_latest: true
+
+      - name: Remove the keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/airbridge-release.jks"

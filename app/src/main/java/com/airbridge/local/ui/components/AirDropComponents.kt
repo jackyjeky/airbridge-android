@@ -36,9 +36,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +64,7 @@ import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.AppleRed
 import com.google.zxing.BarcodeFormat
@@ -261,10 +265,27 @@ fun RoundedQrCode(
 fun ActiveSessionPanel(
     state: TransferUiState,
     onStop: () -> Unit,
+    onSwitchToHotspot: () -> Unit,
+    onSwitchToWifi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var qrStep by remember(state.isUsingHotspot, state.serverUrl) {
         mutableIntStateOf(if (state.isUsingHotspot) 1 else 2)
+    }
+    // A connected iPhone folds the QR away; it can always be shown again.
+    var showQr by remember(state.peerConnected, state.phase) {
+        mutableStateOf(!state.peerConnected)
+    }
+
+    // QR 1 -> QR 2 by itself once a device appears on the hotspot, best effort:
+    // a light TCP probe of the subnet, no blind timer.
+    LaunchedEffect(state.phase, state.isUsingHotspot, qrStep, state.serverUrl) {
+        val url = state.serverUrl
+        if (state.phase == TransferPhase.WAITING_CONNECTION &&
+            state.isUsingHotspot && qrStep == 1 && url != null
+        ) {
+            TransferController.probeHotspotPeer(url) { qrStep = 2 }
+        }
     }
 
     Column(
@@ -285,6 +306,40 @@ fun ActiveSessionPanel(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
+
+        if (state.peerConnected && state.phase == TransferPhase.WAITING_CONNECTION) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = AppleGreen.copy(alpha = 0.14f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(AppleGreen)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "iPhone terhubung",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppleGreen
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Lanjut di Safari iPhone: pilih file untuk dikirim, atau unduh file dari Android.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
 
         if (state.phase == TransferPhase.TRANSFERRING && state.totalBytes > 0L) {
             Spacer(Modifier.height(4.dp))
@@ -307,29 +362,49 @@ fun ActiveSessionPanel(
         if (state.phase == TransferPhase.WAITING_CONNECTION && state.serverUrl != null) {
             Spacer(Modifier.height(16.dp))
 
-            if (state.isUsingHotspot && state.hotspotInfo != null) {
-                HotspotStepSwitcher(
-                    step = qrStep,
-                    hotspotInfo = state.hotspotInfo,
-                    serverUrl = state.serverUrl,
-                    onSelectStep = { qrStep = it }
-                )
+            if (showQr) {
+                if (state.isUsingHotspot && state.hotspotInfo != null) {
+                    HotspotStepSwitcher(
+                        step = qrStep,
+                        hotspotInfo = state.hotspotInfo,
+                        serverUrl = state.serverUrl,
+                        canReturnToWifi = state.canReturnToWifi,
+                        onSelectStep = { qrStep = it },
+                        onSwitchToWifi = onSwitchToWifi
+                    )
+                } else {
+                    RoundedQrCode(content = state.serverUrl, size = 200.dp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Scan pakai Kamera iPhone → langsung kebuka di Safari",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = state.serverUrl,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    TextButton(onClick = onSwitchToHotspot) {
+                        Text(
+                            text = "iPhone beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                if (state.peerConnected) {
+                    TextButton(onClick = { showQr = false }) {
+                        Text("Sembunyikan QR", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             } else {
-                RoundedQrCode(content = state.serverUrl, size = 200.dp)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Scan pakai Kamera iPhone → langsung kebuka di Safari",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = state.serverUrl,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
-                )
+                TextButton(onClick = { showQr = true }) {
+                    Text("Tampilkan QR lagi", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
 
@@ -366,7 +441,9 @@ private fun HotspotStepSwitcher(
     step: Int,
     hotspotInfo: HotspotInfo,
     serverUrl: String,
-    onSelectStep: (Int) -> Unit
+    canReturnToWifi: Boolean,
+    onSelectStep: (Int) -> Unit,
+    onSwitchToWifi: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -415,6 +492,11 @@ private fun HotspotStepSwitcher(
             shape = RoundedCornerShape(14.dp)
         ) {
             Text("iPhone Sudah Konek → Lanjut QR 2")
+        }
+        if (canReturnToWifi) {
+            TextButton(onClick = onSwitchToWifi) {
+                Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
+            }
         }
     } else {
         RoundedQrCode(content = serverUrl, size = 195.dp)

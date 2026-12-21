@@ -29,14 +29,15 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,9 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.airbridge.local.model.NetworkChoice
+import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
+import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.components.IncomingApprovalDialog
 import com.airbridge.local.ui.theme.AppleGreen
@@ -61,12 +63,19 @@ import com.airbridge.local.ui.theme.AppleGreen
 @Composable
 fun MainScreen(
     state: TransferUiState,
+    installedVersion: String,
+    updateInfo: AppUpdateInfo?,
+    updateStatus: UpdateCheckResult,
     onPickMedia: () -> Unit,
     onPickFiles: () -> Unit,
     onStartReceive: () -> Unit,
     onStopSession: () -> Unit,
-    onChangeNetworkChoice: (NetworkChoice) -> Unit,
-    onRespondApproval: (String, Boolean) -> Unit
+    onRespondApproval: (String, Boolean) -> Unit,
+    onSwitchToHotspot: () -> Unit,
+    onSwitchToWifi: () -> Unit,
+    onDownloadUpdate: (AppUpdateInfo) -> Unit,
+    onDismissUpdate: () -> Unit,
+    onCheckUpdate: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
@@ -135,15 +144,16 @@ fun MainScreen(
             }
         }
 
+        if (updateInfo != null) {
+            Spacer(Modifier.height(12.dp))
+            UpdateBanner(
+                info = updateInfo,
+                onDownload = { onDownloadUpdate(updateInfo) },
+                onDismiss = onDismissUpdate
+            )
+        }
+
         Spacer(Modifier.height(18.dp))
-
-        // Network Mode Toggle (Auto Hybrid vs Force Offline Hotspot)
-        NetworkModeBar(
-            choice = state.networkChoice,
-            onChange = onChangeNetworkChoice
-        )
-
-        Spacer(Modifier.height(16.dp))
 
         if (isSessionActive) {
             Surface(
@@ -155,6 +165,8 @@ fun MainScreen(
                 ActiveSessionPanel(
                     state = state,
                     onStop = onStopSession,
+                    onSwitchToHotspot = onSwitchToHotspot,
+                    onSwitchToWifi = onSwitchToWifi,
                     modifier = Modifier.padding(22.dp)
                 )
             }
@@ -250,77 +262,95 @@ fun MainScreen(
                     }
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+
+            VersionCard(
+                installedVersion = installedVersion,
+                status = updateStatus,
+                onCheck = onCheckUpdate
+            )
         }
     }
 }
 
 @Composable
-private fun NetworkModeBar(
-    choice: NetworkChoice,
-    onChange: (NetworkChoice) -> Unit
+private fun UpdateBanner(
+    info: AppUpdateInfo,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit
 ) {
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
     ) {
-        NetworkChip(
-            selected = choice == NetworkChoice.AUTO,
-            icon = Icons.Rounded.Wifi,
-            title = "Auto Hybrid",
-            subtitle = "1 QR (Wi-Fi) / Hotspot",
-            onClick = { onChange(NetworkChoice.AUTO) },
-            modifier = Modifier.weight(1f)
-        )
-        NetworkChip(
-            selected = choice == NetworkChoice.FORCE_HOTSPOT,
-            icon = Icons.Rounded.WifiTethering,
-            title = "Hotspot Offline",
-            subtitle = "Langsung HP ke iPhone",
-            onClick = { onChange(NetworkChoice.FORCE_HOTSPOT) },
-            modifier = Modifier.weight(1f)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Update v${info.latestVersion} tersedia",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "APK dari GitHub Releases",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(onClick = onDownload, shape = RoundedCornerShape(12.dp)) {
+                Text("Unduh", fontWeight = FontWeight.SemiBold)
+            }
+            TextButton(onClick = onDismiss) {
+                Text("Nanti")
+            }
+        }
     }
 }
 
 @Composable
-private fun NetworkChip(
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun VersionCard(
+    installedVersion: String,
+    status: UpdateCheckResult,
+    onCheck: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) primary.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surface
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) primary else MaterialTheme.colorScheme.onSurface
+                    text = "Versi $installedVersion",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = when (status) {
+                        is UpdateCheckResult.Checking -> "Memeriksa update..."
+                        is UpdateCheckResult.UpToDate -> "Sudah versi terbaru"
+                        is UpdateCheckResult.UpdateAvailable -> "Update v${status.info.latestVersion} tersedia"
+                        is UpdateCheckResult.Error -> status.message
+                        UpdateCheckResult.Idle -> "Cek update dari GitHub Releases"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            if (status is UpdateCheckResult.Checking) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+            } else {
+                OutlinedButton(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
+                    Text("Cek Update")
+                }
             }
         }
     }

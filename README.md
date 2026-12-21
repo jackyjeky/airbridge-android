@@ -25,12 +25,14 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 
 ## Features
 
+- **One smart flow.** There is no mode switch: AirBridge uses a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else it turns on its own offline hotspot. During a session you can switch back and forth (`Hotspot Offline` / `Kembali ke Wi-Fi`) without losing the picked files.
 - **Two directions.** Android → iPhone (share sheet or the app) and iPhone → Android (upload from Safari).
 - **AirDrop-inspired UI** built with Jetpack Compose: a bottom sheet share screen, progress, and accept/decline cards.
 - **Incoming transfers need your approval.** The Android side shows an accept/decline prompt before a byte is written.
 - **Files land in the right place.** Received media goes to `Pictures/AirBridge`, `Movies/AirBridge`, or `Downloads/AirBridge` through MediaStore.
 - **Works in the background.** A foreground service keeps the server and hotspot alive during a multi-gigabyte transfer.
-- **Two network modes.** Local-only hotspot, or an existing Wi-Fi network (auto/hybrid).
+- **iPhone connected state.** The QR steps advance on their own once the iPhone joins the hotspot, and the app says when Safari has opened the page.
+- **Update check from GitHub Releases.** The app checks at most once a day (only with real internet); the download opens in the browser, so the app needs no install permission.
 - **No paired accounts, no cloud, no telemetry.**
 
 ## Architecture
@@ -91,7 +93,24 @@ The HTTP API behind the page: `GET /` (web app), `GET /api/info`, `/api/status`,
 
 1. Push to `main`.
 2. Open **Actions → Build AirBridge APK**.
-3. Download the **AirBridge-APK** artifact from the run and install `AirBridge-debug.apk`.
+3. Download the **AirBridge-APK** artifact from the run and install the APK.
+
+A version tag (`v1.1.0`, ...) publishes a GitHub Release with the bare APK attached, which is what the in-app update check reads.
+
+### Signed release builds
+
+Tag builds are signed with a permanent key kept in GitHub Secrets, so a later version can install over an earlier one. Add them in **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `KEYSTORE_BASE64` | the `.jks` keystore, Base64-encoded |
+| `KEYSTORE_PASSWORD` | keystore password |
+| `KEY_ALIAS` | key alias (for example `airbridge`) |
+| `KEY_PASSWORD` | key password |
+
+The keystore is decoded outside the repository and deleted after the build. A tag build fails on purpose when a secret is missing; a `main` build without them falls back to a debug APK.
+
+> **Upgrading from v1.0.0:** that APK was signed with the CI's debug key, so uninstall it once and install v1.1.0. From v1.1.0 on, new versions install over the old one.
 
 ### Android Studio
 

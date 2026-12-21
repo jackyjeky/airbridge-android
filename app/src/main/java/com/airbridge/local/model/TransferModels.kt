@@ -69,7 +69,13 @@ data class TransferUiState(
     val currentFileName: String = "",
     val pendingApproval: IncomingTransferRequest? = null,
     val statusMessage: String = "",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** Waktu lu balik dari Hotspot Offline ke Wi-Fi masih mungkin (ada Wi-Fi/hotspot lama). */
+    val canReturnToWifi: Boolean = false,
+    /** iPhone sudah membuka halaman AirBridge di Safari. */
+    val peerConnected: Boolean = false,
+    /** Sesi sekarang di Hotspot Offline karena dipilih pengguna, bukan otomatis. */
+    val manualHotspotOverride: Boolean = false
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {
@@ -77,6 +83,23 @@ data class TransferUiState(
         } else {
             0f
         }
+}
+
+/** A newer GitHub release: the APK link, its page and a short changelog. */
+data class AppUpdateInfo(
+    val latestVersion: String,
+    val downloadUrl: String,
+    val releasePageUrl: String,
+    val changelog: String
+)
+
+/** The outcome of an update check, for the banner and the manual check button. */
+sealed interface UpdateCheckResult {
+    data object Idle : UpdateCheckResult
+    data object Checking : UpdateCheckResult
+    data object UpToDate : UpdateCheckResult
+    data class UpdateAvailable(val info: AppUpdateInfo) : UpdateCheckResult
+    data class Error(val message: String) : UpdateCheckResult
 }
 
 fun formatFileSize(bytes: Long): String {

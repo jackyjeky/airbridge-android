@@ -8,6 +8,7 @@ import com.airbridge.local.model.NetworkChoice
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
+import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.server.AirBridgeServer
@@ -15,15 +16,26 @@ import com.airbridge.local.server.ServerCallbacks
 import com.airbridge.local.storage.FileResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.net.ConnectException
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.coroutineContext
 
 object TransferController : ServerCallbacks {
 
@@ -35,29 +47,18 @@ object TransferController : ServerCallbacks {
     private var server: AirBridgeServer? = null
     private var hotspotManager: HotspotManager? = null
 
+    /** The QR auto-continue probe, so stopping the session also stops it. */
+    private var probeJob: Job? = null
+
     private val approvalMap = ConcurrentHashMap<String, String>()
     private val bytesCounter = AtomicLong(0L)
     private var transferStartMs = 0L
     private var lastUiEmitMs = 0L
 
-    fun setNetworkChoice(context: Context, choice: NetworkChoice) {
-        val prev = _uiState.value
-        _uiState.update { it.copy(networkChoice = choice) }
-        // Jika sesi sedang berjalan, restart otomatis dengan mode jaringan baru
-        if (prev.phase == TransferPhase.WAITING_CONNECTION || prev.phase == TransferPhase.ERROR) {
-            when (prev.mode) {
-                TransferMode.SEND -> startSendSession(context, prev.filesToSend.map { it.uri }, choice)
-                TransferMode.RECEIVE -> startReceiveSession(context, choice)
-                TransferMode.IDLE -> Unit
-            }
-        }
-    }
+    /** A hotspot that is ready, with the IP the iPhone reaches it on. */
+    private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
-    fun startSendSession(
-        context: Context,
-        uris: List<Uri>,
-        choice: NetworkChoice = _uiState.value.networkChoice
-    ) {
+    fun startSendSession(context: Context, uris: List<Uri>) {
         val appCtx = context.applicationContext
         scope.launch {
             stopInternal(appCtx, resetToIdle = false)
@@ -76,7 +77,7 @@ object TransferController : ServerCallbacks {
             _uiState.update {
                 it.copy(
                     mode = TransferMode.SEND,
-                    networkChoice = choice,
+                    networkChoice = NetworkChoice.AUTO,
                     phase = TransferPhase.STARTING,
                     filesToSend = resolved,
                     totalBytes = resolved.sumOf { f -> f.size },
@@ -84,24 +85,24 @@ object TransferController : ServerCallbacks {
                     speedBytesPerSec = 0L,
                     pendingApproval = null,
                     errorMessage = null,
+                    peerConnected = false,
+                    canReturnToWifi = false,
+                    manualHotspotOverride = false,
                     statusMessage = "Menyiapkan server lokal..."
                 )
             }
-            bootNetworkAndServer(appCtx, choice)
+            bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
         }
     }
 
-    fun startReceiveSession(
-        context: Context,
-        choice: NetworkChoice = _uiState.value.networkChoice
-    ) {
+    fun startReceiveSession(context: Context) {
         val appCtx = context.applicationContext
         scope.launch {
             stopInternal(appCtx, resetToIdle = false)
             _uiState.update {
                 it.copy(
                     mode = TransferMode.RECEIVE,
-                    networkChoice = choice,
+                    networkChoice = NetworkChoice.AUTO,
                     phase = TransferPhase.STARTING,
                     filesToSend = emptyList(),
                     receivedCount = 0,
@@ -110,39 +111,101 @@ object TransferController : ServerCallbacks {
                     speedBytesPerSec = 0L,
                     pendingApproval = null,
                     errorMessage = null,
+                    peerConnected = false,
+                    canReturnToWifi = false,
+                    manualHotspotOverride = false,
                     statusMessage = "Menyalakan mode Terima..."
                 )
             }
-            bootNetworkAndServer(appCtx, choice)
+            bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
         }
     }
 
+    /**
+     * Switches the running session between the shared Wi-Fi and the offline
+     * hotspot. It restarts only the server and network: `filesToSend` is reused
+     * as it is, so the temporary URI permissions from the share sheet stay.
+     */
+    fun switchSessionNetwork(context: Context, forceHotspot: Boolean) {
+        val appCtx = context.applicationContext
+        scope.launch {
+            val state = _uiState.value
+            if (state.mode == TransferMode.IDLE) return@launch
+            server?.stop()
+            server = null
+            hotspotManager?.stopHotspot()
+            if (forceHotspot) {
+                val canReturn = NetworkUtils.hasReusableWifiOrHotspot(appCtx)
+                _uiState.update {
+                    it.copy(
+                        networkChoice = NetworkChoice.FORCE_HOTSPOT,
+                        canReturnToWifi = canReturn,
+                        manualHotspotOverride = true,
+                        peerConnected = false,
+                        phase = TransferPhase.STARTING,
+                        isUsingHotspot = false,
+                        hotspotInfo = null,
+                        serverUrl = null,
+                        errorMessage = null,
+                        statusMessage = "Beralih ke Hotspot Offline..."
+                    )
+                }
+                bootNetworkAndServer(appCtx, NetworkChoice.FORCE_HOTSPOT)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        networkChoice = NetworkChoice.AUTO,
+                        canReturnToWifi = false,
+                        manualHotspotOverride = false,
+                        peerConnected = false,
+                        phase = TransferPhase.STARTING,
+                        isUsingHotspot = false,
+                        hotspotInfo = null,
+                        serverUrl = null,
+                        errorMessage = null,
+                        statusMessage = "Kembali ke Wi-Fi..."
+                    )
+                }
+                bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
+            }
+        }
+    }
+
+    /**
+     * The automatic order: a Personal Hotspot already on, then the Wi-Fi the
+     * phone is on, then the LocalOnlyHotspot (or the Personal Hotspot the
+     * system insists on).
+     */
     private suspend fun bootNetworkAndServer(appCtx: Context, choice: NetworkChoice) {
         try {
             TransferForegroundService.start(appCtx)
 
-            val shouldUseHotspot = choice == NetworkChoice.FORCE_HOTSPOT ||
-                !NetworkUtils.isConnectedToWifi(appCtx)
-
             var hotspotInfo: HotspotInfo? = null
-            if (shouldUseHotspot) {
-                _uiState.update { it.copy(statusMessage = "Menyalakan Hotspot Lokal (0% Kuota)...") }
-                val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
-                hotspotInfo = hm.startHotspot()
-                // Beri jeda singkat agar interface ap0/swlan0 mendapat IPv4
-                delay(650)
-            }
-
             var ip: String? = null
-            repeat(6) {
-                ip = NetworkUtils.findBestLocalIp(preferHotspot = shouldUseHotspot)
-                if (ip != null) return@repeat
-                delay(350)
+
+            if (choice == NetworkChoice.FORCE_HOTSPOT) {
+                val started = startHotspotWithFallback(appCtx)
+                hotspotInfo = started.info
+                ip = started.ip
+            } else {
+                // Layer 1: a Personal Hotspot that is already on.
+                ip = NetworkUtils.findActivePersonalHotspotIp()
+                // Layer 2: the Wi-Fi network the phone is joined to.
+                if (ip == null && NetworkUtils.isConnectedToWifi(appCtx)) {
+                    ip = NetworkUtils.findBestLocalIp(preferHotspot = false)
+                }
+                // Layer 3: turn on the LocalOnlyHotspot.
+                if (ip == null) {
+                    val started = startHotspotWithFallback(appCtx)
+                    hotspotInfo = started.info
+                    ip = started.ip
+                }
             }
 
             val resolvedIp = ip ?: throw IllegalStateException(
-                "Gagal mendeteksi IP lokal. Pastikan Wi-Fi aktif atau coba mode Hotspot Offline."
+                "Gagal mendeteksi IP lokal. Pastikan Wi-Fi aktif atau coba Hotspot Offline."
             )
+            val isUsingHotspot = hotspotInfo != null
 
             val srv = AirBridgeServer(appCtx, this)
             val port = srv.start()
@@ -152,14 +215,15 @@ object TransferController : ServerCallbacks {
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.WAITING_CONNECTION,
-                    isUsingHotspot = shouldUseHotspot,
+                    isUsingHotspot = isUsingHotspot,
                     hotspotInfo = hotspotInfo,
                     serverUrl = url,
+                    peerConnected = false,
                     errorMessage = null,
-                    statusMessage = if (shouldUseHotspot) {
+                    statusMessage = if (isUsingHotspot) {
                         "Scan QR 1 (Wi-Fi) lalu QR 2 (Safari) di iPhone"
                     } else {
-                        "Satu Wi-Fi terdeteksi • Cukup scan 1 QR di iPhone"
+                        "Satu jaringan terdeteksi • Cukup scan 1 QR di Safari iPhone"
                     }
                 )
             }
@@ -167,6 +231,7 @@ object TransferController : ServerCallbacks {
         } catch (e: Exception) {
             hotspotManager?.stopHotspot()
             server?.stop()
+            server = null
             TransferForegroundService.stop(appCtx)
             _uiState.update {
                 it.copy(
@@ -174,6 +239,92 @@ object TransferController : ServerCallbacks {
                     errorMessage = e.message ?: "Terjadi kesalahan saat memulai sesi."
                 )
             }
+        }
+    }
+
+    /**
+     * Starts our LocalOnlyHotspot; when the system refuses because a Personal
+     * Hotspot is on, waits a moment and uses that hotspot's address instead.
+     */
+    private suspend fun startHotspotWithFallback(appCtx: Context): StartedHotspot {
+        try {
+            return startHotspotAndFindIp(appCtx)
+        } catch (_: HotspotIncompatibleModeException) {
+            delay(200)
+            val ip = NetworkUtils.findActivePersonalHotspotIp()
+                ?: throw IllegalStateException(
+                    "Hotspot Pribadi HP aktif tapi IP-nya tidak terbaca. Matikan Hotspot Pribadi di pengaturan, lalu coba lagi."
+                )
+            _uiState.update { it.copy(statusMessage = "Memakai Hotspot Pribadi yang sudah aktif...") }
+            return StartedHotspot(null, ip)
+        }
+    }
+
+    private suspend fun startHotspotAndFindIp(appCtx: Context): StartedHotspot {
+        _uiState.update { it.copy(statusMessage = "Menyalakan Hotspot Lokal (0% Kuota)...") }
+        val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
+        val info = hm.startHotspot()
+        // Give ap0/swlan0 a moment to get its IPv4 address.
+        delay(650)
+        var ip: String? = null
+        for (attempt in 0 until 7) {
+            ip = NetworkUtils.findActivePersonalHotspotIp()
+                ?: NetworkUtils.findBestLocalIp(preferHotspot = true)
+            if (ip != null) break
+            delay(350)
+        }
+        val resolved = ip ?: throw IllegalStateException("Gagal mendeteksi IP hotspot lokal.")
+        return StartedHotspot(info, resolved)
+    }
+
+    /**
+     * Watches the hotspot's /24 subnet while QR 1 is shown and calls
+     * `onPeerSeen` once an iPhone answers (a refused TCP connection counts:
+     * the device is up even with nothing on port 80). Runs as a coroutine of
+     * its caller; [stopInternal] cancels it too.
+     */
+    suspend fun probeHotspotPeer(serverUrl: String, onPeerSeen: () -> Unit) {
+        val host = runCatching { java.net.URI(serverUrl).host }.getOrNull() ?: return
+        val parts = host.split('.')
+        if (parts.size != 4) return
+        val prefix = parts.take(3).joinToString(".")
+        val self = parts[3].toIntOrNull() ?: return
+        val job = coroutineContext[Job]
+        probeJob = job
+        val gate = Semaphore(16)
+        try {
+            while (coroutineContext.isActive) {
+                val found = coroutineScope {
+                    (1..254)
+                        .filter { it != self }
+                        .map { last ->
+                            async {
+                                gate.withPermit {
+                                    try {
+                                        Socket().use { socket ->
+                                            socket.connect(InetSocketAddress("$prefix.$last", 80), 150)
+                                        }
+                                        true
+                                    } catch (e: ConnectException) {
+                                        // A fast RST means the host exists; a timeout or no route does not.
+                                        e.message?.contains("refused", ignoreCase = true) == true
+                                    } catch (_: Exception) {
+                                        false
+                                    }
+                                }
+                            }
+                        }
+                        .awaitAll()
+                        .any { it }
+                }
+                if (found) {
+                    onPeerSeen()
+                    return
+                }
+                delay(1200)
+            }
+        } finally {
+            if (probeJob === job) probeJob = null
         }
     }
 
@@ -213,6 +364,8 @@ object TransferController : ServerCallbacks {
     }
 
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
+        probeJob?.cancel()
+        probeJob = null
         server?.stop()
         server = null
         hotspotManager?.stopHotspot()
@@ -221,18 +374,27 @@ object TransferController : ServerCallbacks {
         TransferForegroundService.stop(appCtx)
 
         if (resetToIdle) {
-            _uiState.update {
-                TransferUiState(
-                    deviceName = it.deviceName,
-                    networkChoice = it.networkChoice
-                )
-            }
+            // Everything goes back to the defaults: AUTO, no override, no peer.
+            _uiState.update { TransferUiState(deviceName = it.deviceName) }
         }
     }
 
     // --- ServerCallbacks Implementation ---
 
     override fun getCurrentState(): TransferUiState = _uiState.value
+
+    override fun onPeerConnected() {
+        _uiState.update {
+            val busy = it.phase == TransferPhase.TRANSFERRING ||
+                it.phase == TransferPhase.WAITING_APPROVAL ||
+                it.phase == TransferPhase.COMPLETED
+            it.copy(
+                peerConnected = true,
+                statusMessage = if (busy) it.statusMessage
+                else "iPhone terhubung • Menunggu tindakan di Safari"
+            )
+        }
+    }
 
     override fun onDownloadStarted(totalBytes: Long, fileName: String) {
         bytesCounter.set(0L)

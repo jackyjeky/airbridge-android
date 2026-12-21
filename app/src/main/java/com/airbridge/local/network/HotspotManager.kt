@@ -11,6 +11,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** The system refused a local-only hotspot because a Personal Hotspot is already on. */
+class HotspotIncompatibleModeException(message: String) : IllegalStateException(message)
+
 class HotspotManager(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
@@ -44,10 +47,15 @@ class HotspotManager(private val context: Context) {
                             val msg = when (reason) {
                                 ERROR_NO_CHANNEL -> "Channel Wi-Fi sibuk. Matikan Hotspot Pribadi terlebih dahulu."
                                 ERROR_TETHERING_DISALLOWED -> "Hotspot lokal tidak diizinkan sistem."
-                                ERROR_INCOMPATIBLE_MODE -> "Matikan Hotspot Pribadi HP terlebih dahulu, lalu coba lagi."
+                                ERROR_INCOMPATIBLE_MODE -> "Hotspot Pribadi HP sedang aktif. AirBridge akan mencoba memakainya."
                                 else -> "Gagal menyalakan Local Hotspot (kode $reason)."
                             }
-                            if (cont.isActive) cont.resumeWithException(IllegalStateException(msg))
+                            if (!cont.isActive) return
+                            if (reason == ERROR_INCOMPATIBLE_MODE) {
+                                cont.resumeWithException(HotspotIncompatibleModeException(msg))
+                            } else {
+                                cont.resumeWithException(IllegalStateException(msg))
+                            }
                         }
                     },
                     Handler(Looper.getMainLooper())

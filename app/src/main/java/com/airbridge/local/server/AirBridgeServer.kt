@@ -54,6 +54,7 @@ interface ServerCallbacks {
     fun onIncomingUploadStarted(fileName: String)
     fun onIncomingFileSaved()
     fun onIncomingUploadCompleted()
+    fun onPeerConnected()
 }
 
 class AirBridgeServer(
@@ -86,11 +87,17 @@ class AirBridgeServer(
                     routing {
                         // 1. Halaman Web Safari bergaya AirDrop
                         get("/") {
+                            if (callbacks.getCurrentState().phase == TransferPhase.WAITING_CONNECTION) {
+                                callbacks.onPeerConnected()
+                            }
                             call.respondText(htmlContent, ContentType.Text.Html)
                         }
 
                         // 2. Info sesi aktif (Mode Kirim / Mode Terima)
                         get("/api/info") {
+                            if (callbacks.getCurrentState().phase == TransferPhase.WAITING_CONNECTION) {
+                                callbacks.onPeerConnected()
+                            }
                             val st = callbacks.getCurrentState()
                             val json = JSONObject().apply {
                                 put("mode", st.mode.name)

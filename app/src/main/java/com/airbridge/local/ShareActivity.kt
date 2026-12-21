@@ -107,6 +107,12 @@ class ShareActivity : ComponentActivity() {
                             onStop = {
                                 TransferController.stopSession(this@ShareActivity)
                                 finish()
+                            },
+                            onSwitchToHotspot = {
+                                TransferController.switchSessionNetwork(this@ShareActivity, true)
+                            },
+                            onSwitchToWifi = {
+                                TransferController.switchSessionNetwork(this@ShareActivity, false)
                             }
                         )
                     }
