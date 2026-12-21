@@ -46,6 +46,10 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 
 Between two Android phones, Android's own Quick Share is still the quicker way; AirBridge is for the cross-OS cases where the other side only has a browser.
 
+## UI
+
+The Android app follows Apple's AirDrop look: the iOS palette in Light and Dark, frosted cards, spring motion, a sliding segmented control, radar waves while it searches, an animated QR reveal, a drawn Apple Pay checkmark on completion, tabular numbers for live figures, and a light haptic on the moments that matter. The web page uses the same palette, glass card, radar, SVG ring and a drawn checkmark, with a floating toast, staggered file rows, drag-and-drop lift, and `prefers-reduced-motion` support.
+
 ## Architecture
 
 ```mermaid

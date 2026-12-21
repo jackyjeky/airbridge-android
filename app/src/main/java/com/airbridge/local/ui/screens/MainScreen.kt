@@ -4,18 +4,32 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -57,7 +71,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,7 +90,9 @@ import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.storage.TransferRecord
 import com.airbridge.local.ui.components.ActiveSessionPanel
+import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.components.IncomingApprovalDialog
+import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AppleGreen
 
 @Composable
@@ -128,16 +149,17 @@ fun MainScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        AmbientBackground(phase = state.phase, peerConnected = state.peerConnected)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         // Header Device & Badge Offline
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -204,7 +226,9 @@ fun MainScreen(
 
         if (isSessionActive) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(AirBridgeMotion.snappy()),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp
@@ -220,34 +244,15 @@ fun MainScreen(
                 )
             }
         } else {
-            // Segmented Control: Kirim vs Terima
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(4.dp)
-            ) {
-                TabSegment(
-                    selected = selectedTab == 0,
-                    icon = Icons.Rounded.ArrowUpward,
-                    title = "Kirim File",
-                    onClick = { selectedTab = 0 },
-                    modifier = Modifier.weight(1f)
-                )
-                TabSegment(
-                    selected = selectedTab == 1,
-                    icon = Icons.Rounded.ArrowDownward,
-                    title = "Terima File",
-                    onClick = { selectedTab = 1 },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // Segmented Control: Kirim vs Terima, with a sliding capsule.
+            AppleSegmentedControl(selectedTab) { selectedTab = it }
 
             Spacer(Modifier.height(18.dp))
 
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(AirBridgeMotion.snappy()),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp
@@ -332,6 +337,117 @@ fun MainScreen(
 }
 
 @Composable
+private fun AmbientBackground(phase: TransferPhase, peerConnected: Boolean) {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val accent = when {
+        peerConnected || phase == TransferPhase.COMPLETED -> Color(0xFF34C759)
+        phase == TransferPhase.WAITING_APPROVAL -> Color(0xFFFF9500)
+        phase == TransferPhase.DECLINED || phase == TransferPhase.ERROR -> Color(0xFFFF3B30)
+        phase == TransferPhase.WAITING_CONNECTION || phase == TransferPhase.STARTING -> Color(0xFF5856D6)
+        else -> Color(0xFF007AFF)
+    }
+    val wash by animateColorAsState(accent, tween(700), label = "ambient-color")
+    val breathe = rememberInfiniteTransition(label = "ambient")
+    val breath by breathe.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "breath"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(if (dark) Color.Black else Color(0xFFF2F2F7))
+                val orbs = listOf(
+                    Triple(0.18f, 0.12f, 0.62f + 0.05f * breath),
+                    Triple(0.86f, 0.34f, 0.50f - 0.04f * breath),
+                    Triple(0.50f, 0.96f, 0.58f + 0.03f * breath)
+                )
+                for ((fx, fy, fr) in orbs) {
+                    val center = Offset(size.width * fx, size.height * fy)
+                    val radius = size.minDimension * fr
+                    val alpha = if (dark) 0.16f else 0.20f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(wash.copy(alpha = alpha), Color.Transparent),
+                            center = center,
+                            radius = radius
+                        ),
+                        radius = radius,
+                        center = center
+                    )
+                }
+            }
+    )
+}
+
+@Composable
+private fun AppleSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        val thumbWidth = (maxWidth - 8.dp) / 2
+        val offset by animateDpAsState(
+            targetValue = if (selected == 0) 4.dp else 4.dp + thumbWidth,
+            animationSpec = AirBridgeMotion.snappy(),
+            label = "segment-thumb"
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = offset, y = 4.dp)
+                .width(thumbWidth)
+                .height(maxHeight - 8.dp)
+                .shadow(2.dp, RoundedCornerShape(999.dp))
+                .clip(RoundedCornerShape(999.dp))
+                .background(MaterialTheme.colorScheme.surface)
+        )
+        Row(modifier = Modifier.fillMaxSize()) {
+            SegmentLabel("Kirim File", Icons.Rounded.ArrowUpward, selected == 0, { onSelect(0) }, Modifier.weight(1f))
+            SegmentLabel("Terima File", Icons.Rounded.ArrowDownward, selected == 1, { onSelect(1) }, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SegmentLabel(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(999.dp))
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun UpdateBanner(
     info: AppUpdateInfo,
     onDownload: () -> Unit,
@@ -409,42 +525,6 @@ private fun VersionCard(
                     Text("Cek Update")
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TabSegment(
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        shadowElevation = if (selected) 2.dp else 0.dp
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

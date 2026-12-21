@@ -418,6 +418,99 @@
       font-size: 36px;
       font-weight: 700;
     }
+    /* Ambient mesh that shifts with the session state. */
+    body { transition: background 0.6s ease; }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -20%;
+      z-index: -1;
+      background:
+        radial-gradient(38% 34% at 20% 18%, var(--state-soft), transparent 70%),
+        radial-gradient(30% 30% at 84% 40%, var(--state-soft), transparent 70%),
+        radial-gradient(40% 36% at 50% 96%, rgba(100, 210, 255, 0.16), transparent 70%);
+      animation: breathe 9s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    body[data-state="waiting"] { --state-soft: rgba(88, 86, 214, 0.18); }
+    body[data-state="transferring"] { --state-soft: rgba(0, 122, 255, 0.16); }
+    body[data-state="done"] { --state-soft: rgba(52, 199, 89, 0.18); }
+    body[data-state="error"] { --state-soft: rgba(255, 59, 48, 0.16); }
+    @keyframes breathe {
+      from { transform: scale(1) translateY(0); opacity: 0.85; }
+      to { transform: scale(1.08) translateY(-2%); opacity: 1; }
+    }
+
+    /* Tactile press on everything that acts. */
+    .btn-primary, .btn-secondary, .btn-split, .file-get, .dropzone {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-primary:active, .btn-secondary:active, .btn-split:active, .file-get:active, .dropzone:active {
+      transform: scale(0.96);
+    }
+
+    /* Staggered file rows. */
+    .file-row {
+      animation: fadeUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .file-row.done .file-name::after {
+      content: " ✓";
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    /* Floating toast pill. */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translate(-50%, 24px);
+      opacity: 0;
+      pointer-events: none;
+      background: var(--card-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    /* Apple Pay checkmark, drawn once. */
+    .pay-check { width: 74px; height: 74px; }
+    .pay-check circle, .pay-check path {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 170;
+      stroke-dashoffset: 170;
+      animation: draw 0.65s ease forwards;
+    }
+    .pay-check path { animation-delay: 0.35s; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -584,6 +677,8 @@
     </div>
   </div>
 
+  <div class="toast" id="toast"></div>
+
   <script>
     const CIRCUMFERENCE = 2 * Math.PI * 48;
     // Every URL of this session carries its token: /s/<token>/...
@@ -647,6 +742,18 @@
 
     function showView(id) {
       views.forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
+      document.body.dataset.state =
+        id === 'viewProgress' ? 'transferring' :
+        id === 'viewDone' ? 'done' : 'waiting';
+    }
+
+    let toastTimer = null;
+    function toast(text) {
+      const pill = document.getElementById('toast');
+      pill.textContent = text;
+      pill.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => pill.classList.remove('show'), 1800);
     }
 
     function formatBytes(bytes) {
@@ -751,8 +858,8 @@
       const note = document.getElementById('multiDownloadNote');
       const zipButton = document.getElementById('btnZipDownload');
       if (files.length > 1) {
-        listEl.innerHTML = files.map(f =>
-          `<div class="file-row">
+        listEl.innerHTML = files.map((f, i) =>
+          `<div class="file-row" data-file-id="${escapeHtml(f.id)}" style="animation-delay:${i * 35}ms">
              <span class="file-name">${escapeHtml(f.name)}</span>
              <span class="file-size" title="${escapeHtml(formatBytesExact(f.size))}">${formatBytes(f.size)}</span>
              <a class="file-get" href="${withPin(API + '/api/download/' + encodeURIComponent(f.id))}" download="${escapeHtml(f.name)}">Unduh</a>
@@ -801,12 +908,20 @@
       releaseWakeLock();
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       const iconEl = document.getElementById('doneIcon');
-      iconEl.textContent = icon;
-      iconEl.style.color = isError ? 'var(--red)' : 'var(--green)';
-      iconEl.style.background = isError ? 'rgba(255, 59, 48, 0.14)' : 'rgba(52, 199, 89, 0.16)';
+      if (isError) {
+        iconEl.textContent = '✕';
+        iconEl.style.color = 'var(--red)';
+        iconEl.style.background = 'rgba(255, 59, 48, 0.14)';
+      } else {
+        // Apple Pay's mark, drawn by the circle's and the check's dash offsets.
+        iconEl.innerHTML =
+          '<svg class="pay-check" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M15 27 l7 7 l15 -16"/></svg>';
+        iconEl.style.background = 'transparent';
+      }
       document.getElementById('doneTitle').textContent = title;
       document.getElementById('doneSubtitle').textContent = subtitle;
       showView('viewDone');
+      if (isError) document.body.dataset.state = 'error';
     }
 
     function escapeHtml(str) {
@@ -847,6 +962,7 @@
       }
       showView('viewProgress');
       document.getElementById('progressKicker').textContent = 'Menerima dari ' + (sessionInfo?.deviceName || 'Android');
+      toast(files.length > 1 ? `Mengunduh ${files.length} file…` : 'Mengunduh file…');
       document.getElementById('progressTitle').textContent =
         files.length > 1 ? `Mengunduh ${files.length} file asli…` : 'Mengunduh file asli…';
       setRingProgress(2, 0);
@@ -860,6 +976,8 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
+        // Tick the row as its download is handed to the browser.
+        document.querySelector(`.file-row[data-file-id="${f.id}"]`)?.classList.add('done');
         // Browsers drop downloads fired at the same instant; give each its turn.
         if (i < files.length - 1) await new Promise(r => setTimeout(r, 450));
       }
@@ -1136,7 +1254,7 @@
 
     function copyText(text) {
       if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        navigator.clipboard.writeText(text).then(() => toast('Disalin')).catch(() => fallbackCopy(text));
       } else {
         fallbackCopy(text);
       }
@@ -1152,6 +1270,7 @@
       area.select();
       try { document.execCommand('copy'); } catch (_) {}
       area.remove();
+      toast('Disalin');
     }
 
     function renderTexts(texts) {
@@ -1275,6 +1394,10 @@
       const input = document.getElementById('backTextInput');
       const text = input.value.trim();
       if (text && await postText(text)) input.value = '';
+    });
+
+    document.getElementById('offerFileList').addEventListener('click', (event) => {
+      if (event.target.closest('a.file-get')) toast('Mengunduh file…');
     });
 
     // --- DRAG AND DROP (desktop browsers) ---

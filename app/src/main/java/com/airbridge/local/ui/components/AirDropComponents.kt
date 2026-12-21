@@ -1,14 +1,24 @@
 package com.airbridge.local.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Wifi
@@ -52,8 +64,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.IncomingTransferRequest
+import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
@@ -80,6 +96,7 @@ fun AirDropRadarRing(
     phase: TransferPhase,
     progress: Float,
     speedBytesPerSec: Long,
+    connected: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
@@ -99,15 +116,30 @@ fun AirDropRadarRing(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1800, delayMillis = 900, easing = LinearEasing),
+            animation = tween(1800, delayMillis = 600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "pulse2"
+    )
+    val pulse3 by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, delayMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse3"
     )
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(180),
         label = "progress"
+    )
+    // One expanding ring on completion, then it stops: no looping flourish.
+    val burst by animateFloatAsState(
+        targetValue = if (phase == TransferPhase.COMPLETED) 1f else 0f,
+        animationSpec = tween(700),
+        label = "burst"
     )
 
     Box(
@@ -118,15 +150,32 @@ fun AirDropRadarRing(
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxR = size.minDimension / 2f
 
-            if (phase == TransferPhase.WAITING_CONNECTION || phase == TransferPhase.STARTING || phase == TransferPhase.WAITING_APPROVAL) {
-                listOf(pulse1, pulse2).forEach { p ->
+            if (!connected && (phase == TransferPhase.WAITING_CONNECTION || phase == TransferPhase.STARTING || phase == TransferPhase.WAITING_APPROVAL)) {
+                listOf(pulse1, pulse2, pulse3).forEach { p ->
                     drawCircle(
-                        color = primary.copy(alpha = (1f - p) * 0.38f),
-                        radius = maxR * (0.35f + p * 0.65f),
+                        color = primary.copy(alpha = (1f - p) * 0.34f),
+                        radius = maxR * (0.30f + p * 0.70f),
                         center = center,
-                        style = Stroke(width = 4.dp.toPx())
+                        style = Stroke(width = 2.5.dp.toPx())
                     )
                 }
+            } else if (connected) {
+                // A quiet halo instead of the search waves.
+                drawCircle(
+                    color = AppleGreen.copy(alpha = 0.30f),
+                    radius = maxR * 0.72f,
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(AppleGreen.copy(alpha = 0.20f), Color.Transparent),
+                        center = center,
+                        radius = maxR * 0.8f
+                    ),
+                    radius = maxR * 0.8f,
+                    center = center
+                )
             }
 
             if (phase == TransferPhase.TRANSFERRING || phase == TransferPhase.COMPLETED) {
@@ -152,6 +201,14 @@ fun AirDropRadarRing(
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
+                if (burst > 0f && burst < 1f) {
+                    drawCircle(
+                        color = AppleGreen.copy(alpha = (1f - burst) * 0.45f),
+                        radius = maxR * (0.55f + burst * 0.45f),
+                        center = center,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
             }
         }
 
@@ -174,26 +231,25 @@ fun AirDropRadarRing(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "${(animatedProgress * 100).toInt()}%",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
                             color = primary
                         )
                         if (speedBytesPerSec > 0L) {
                             Text(
                                 text = "${formatFileSize(speedBytesPerSec)}/s",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
                 TransferPhase.COMPLETED -> {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = "Selesai",
-                        tint = AppleGreen,
-                        modifier = Modifier.size(44.dp)
-                    )
+                    val drawn = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) {
+                        drawn.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+                    }
+                    ApplePayCheck(progress = drawn.value, color = AppleGreen)
                 }
                 TransferPhase.DECLINED, TransferPhase.ERROR -> {
                     Icon(
@@ -216,9 +272,101 @@ fun AirDropRadarRing(
     }
 }
 
+/** Apple Pay's mark: the circle is drawn first, then the check, both by PathMeasure. */
 @Composable
-fun RoundedQrCode(
-    content: String,
+private fun ApplePayCheck(progress: Float, color: Color) {
+    Canvas(modifier = Modifier.size(44.dp)) {
+        val stroke = 3.dp.toPx()
+        val circle = Path().apply {
+            addOval(
+                androidx.compose.ui.geometry.Rect(
+                    Offset(stroke / 2f, stroke / 2f),
+                    Size(size.width - stroke, size.height - stroke)
+                )
+            )
+        }
+        val check = Path().apply {
+            moveTo(size.width * 0.28f, size.height * 0.52f)
+            lineTo(size.width * 0.44f, size.height * 0.68f)
+            lineTo(size.width * 0.74f, size.height * 0.34f)
+        }
+        val circleMeasure = PathMeasure().apply { setPath(circle, false) }
+        val checkMeasure = PathMeasure().apply { setPath(check, false) }
+        val done = progress.coerceIn(0f, 1f) * (circleMeasure.length + checkMeasure.length)
+        if (done <= 0f) return@Canvas
+        val circlePart = minOf(done, circleMeasure.length)
+        val segment = Path()
+        circleMeasure.getSegment(0f, circlePart, segment, true)
+        drawPath(segment, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        if (done > circleMeasure.length) {
+            val checkSegment = Path()
+            checkMeasure.getSegment(0f, done - circleMeasure.length, checkSegment, true)
+            drawPath(checkSegment, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
+    }
+}
+
+/** Up to three file cards fanned like the iOS share sheet, with a count badge. */
+@Composable
+private fun FileStack(files: List<SharedFileItem>) {
+    val shown = files.take(3)
+    Box(
+        modifier = Modifier
+            .width(120.dp)
+            .height(64.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        shown.forEachIndexed { index, _ ->
+            val angle = when (shown.size) {
+                1 -> 0f
+                2 -> listOf(-8f, 8f)[index]
+                else -> listOf(-8f, 0f, 8f)[index]
+            }
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .graphicsLayer {
+                        rotationZ = angle
+                        translationX = (index - (shown.size - 1) / 2f) * 20f
+                        translationY = index * 2f
+                    }
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        0.8.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(10.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.InsertDriveFile,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Surface(
+            shape = CircleShape,
+            color = AppleGreen,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = (-8).dp, y = (-4).dp)
+        ) {
+            Text(
+                text = "${files.size}",
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun RoundedQrCode(    content: String,
     size: Dp = 210.dp,
     modifier: Modifier = Modifier
 ) {
@@ -284,6 +432,26 @@ fun ActiveSessionPanel(
     var textOpen by remember { mutableStateOf(false) }
     var roomText by remember { mutableStateOf("") }
 
+    // A short shake when the transfer fails, drawn as an offset only.
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(state.phase) {
+        if (state.phase == TransferPhase.ERROR || state.phase == TransferPhase.DECLINED) {
+            shake.animateTo(
+                0f,
+                keyframes {
+                    durationMillis = 320
+                    0f at 0
+                    (-10f) at 40
+                    9f at 90
+                    (-7f) at 140
+                    5f at 190
+                    (-3f) at 240
+                    0f at 320
+                }
+            )
+        }
+    }
+
     val haptic = LocalHapticFeedback.current
     // A light buzz on the moments that matter, once per change.
     LaunchedEffect(state.peerConnected) {
@@ -308,13 +476,17 @@ fun ActiveSessionPanel(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .offset(x = shake.value.dp)
+            .animateContentSize(AirBridgeMotion.snappy()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AirDropRadarRing(
             phase = state.phase,
             progress = state.progressFraction,
-            speedBytesPerSec = state.speedBytesPerSec
+            speedBytesPerSec = state.speedBytesPerSec,
+            connected = state.peerConnected
         )
 
         Spacer(Modifier.height(12.dp))
@@ -325,6 +497,13 @@ fun ActiveSessionPanel(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
+
+        if ((state.phase == TransferPhase.WAITING_CONNECTION || state.phase == TransferPhase.WAITING_APPROVAL) &&
+            state.filesToSend.size > 1
+        ) {
+            Spacer(Modifier.height(10.dp))
+            FileStack(state.filesToSend)
+        }
 
         if (state.peerConnected && state.phase == TransferPhase.WAITING_CONNECTION) {
             Spacer(Modifier.height(12.dp))
@@ -364,7 +543,7 @@ fun ActiveSessionPanel(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "${formatFileSize(state.bytesTransferred)} / ${formatFileSize(state.totalBytes)}",
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (state.currentFileName.isNotBlank()) {
@@ -378,7 +557,8 @@ fun ActiveSessionPanel(
             }
         }
 
-        if (state.phase == TransferPhase.WAITING_CONNECTION && state.serverUrl != null) {
+        val pageUrl = state.serverUrl
+        if (state.phase == TransferPhase.WAITING_CONNECTION && pageUrl != null) {
             Spacer(Modifier.height(16.dp))
 
             if (state.pinRequired && state.sessionPin.isNotBlank()) {
@@ -397,48 +577,58 @@ fun ActiveSessionPanel(
                 Spacer(Modifier.height(10.dp))
             }
 
-            if (showQr) {
-                if (state.isUsingHotspot && state.hotspotInfo != null) {
-                    HotspotStepSwitcher(
-                        step = qrStep,
-                        hotspotInfo = state.hotspotInfo,
-                        serverUrl = state.serverUrl,
-                        canReturnToWifi = state.canReturnToWifi,
-                        onSelectStep = { qrStep = it },
-                        onSwitchToWifi = onSwitchToWifi
-                    )
+            AnimatedContent(
+                targetState = showQr,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(140))
+                },
+                label = "qr-reveal"
+            ) { shown ->
+                if (shown) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (state.isUsingHotspot && state.hotspotInfo != null) {
+                            HotspotStepSwitcher(
+                                step = qrStep,
+                                hotspotInfo = state.hotspotInfo,
+                                serverUrl = pageUrl,
+                                canReturnToWifi = state.canReturnToWifi,
+                                onSelectStep = { qrStep = it },
+                                onSwitchToWifi = onSwitchToWifi
+                            )
+                        } else {
+                            RoundedQrCode(content = pageUrl, size = 200.dp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = "Scan QR dengan kamera atau buka URL di browser",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = pageUrl,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium
+                            )
+                            TextButton(onClick = onSwitchToHotspot) {
+                                Text(
+                                    text = "Perangkat beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        if (state.peerConnected) {
+                            TextButton(onClick = { showQr = false }) {
+                                Text("Sembunyikan QR", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                 } else {
-                    RoundedQrCode(content = state.serverUrl, size = 200.dp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "Scan QR dengan kamera atau buka URL di browser",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = state.serverUrl,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
-                    )
-                    TextButton(onClick = onSwitchToHotspot) {
-                        Text(
-                            text = "Perangkat beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center
-                        )
+                    TextButton(onClick = { showQr = true }) {
+                        Text("Tampilkan QR lagi", style = MaterialTheme.typography.labelSmall)
                     }
-                }
-                if (state.peerConnected) {
-                    TextButton(onClick = { showQr = false }) {
-                        Text("Sembunyikan QR", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            } else {
-                TextButton(onClick = { showQr = true }) {
-                    Text("Tampilkan QR lagi", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -558,47 +748,59 @@ private fun HotspotStepSwitcher(
 
     Spacer(Modifier.height(14.dp))
 
-    if (step == 1) {
-        RoundedQrCode(content = hotspotInfo.wifiQrPayload, size = 195.dp)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "Langkah 1: Scan QR Wi-Fi di perangkat tujuan",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = "SSID: ${hotspotInfo.ssid}  •  Pass: ${hotspotInfo.password}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = { onSelectStep(2) },
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text("Perangkat Sudah Konek → Lanjut QR 2")
-        }
-        if (canReturnToWifi) {
-            TextButton(onClick = onSwitchToWifi) {
-                Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
+    AnimatedContent(
+        targetState = step,
+        transitionSpec = {
+            (fadeIn(tween(200)) + scaleIn(initialScale = 0.97f)) togetherWith fadeOut(tween(120))
+        },
+        label = "qr-step"
+    ) { current ->
+        if (current == 1) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RoundedQrCode(content = hotspotInfo.wifiQrPayload, size = 195.dp)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Langkah 1: Scan QR Wi-Fi di perangkat tujuan",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "SSID: ${hotspotInfo.ssid}  •  Pass: ${hotspotInfo.password}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { onSelectStep(2) },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Perangkat Sudah Konek → Lanjut QR 2")
+                }
+                if (canReturnToWifi) {
+                    TextButton(onClick = onSwitchToWifi) {
+                        Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RoundedQrCode(content = serverUrl, size = 195.dp)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Langkah 2: Scan QR ini di perangkat tujuan untuk membuka halaman AirBridge di browser",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = serverUrl,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
-    } else {
-        RoundedQrCode(content = serverUrl, size = 195.dp)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "Langkah 2: Scan QR ini di perangkat tujuan untuk membuka halaman AirBridge di browser",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = serverUrl,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
     }
 }
 
