@@ -39,10 +39,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.Deflater
-import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 interface ServerCallbacks {
@@ -57,6 +56,9 @@ interface ServerCallbacks {
     fun onIncomingFileSaved()
     fun onIncomingUploadCompleted()
     fun onPeerConnected(peerName: String)
+    fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean)
+    fun onFileDownloadFinished(id: String, size: Long)
+    fun onBatchCompleteRequested()
 }
 
 class AirBridgeServer(
@@ -160,96 +162,124 @@ class AirBridgeServer(
                             }
                         }
 
-                        // 5. Download File Asli (0% Kompresi, Raw Bit-for-Bit / ZIP Level 0)
-                        get("/api/download") {
+                        // 5. Download satu file asli per item (default AirDrop-style, tanpa ZIP)
+                        get("/api/download/{id}") {
                             val st = callbacks.getCurrentState()
-                            val files = st.filesToSend
-                            if (st.mode != TransferMode.SEND || files.isEmpty()) {
-                                return@get call.respond(HttpStatusCode.NotFound, "Tidak ada file untuk diunduh")
+                            val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
+                                ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                            val totalSize = item.size
+                            call.response.header(
+                                HttpHeaders.ContentDisposition,
+                                ContentDisposition.Attachment.withParameter(
+                                    ContentDisposition.Parameters.FileName,
+                                    item.name
+                                ).toString()
+                            )
+                            call.response.header("X-AirBridge-Bytes", totalSize.toString())
+                            call.response.header(HttpHeaders.CacheControl, "no-store")
+                            callbacks.onFileDownloadStarted(
+                                item.id,
+                                item.name,
+                                totalSize,
+                                call.request.queryParameters["batch"] == "1"
+                            )
+                            val parsedType = try {
+                                ContentType.parse(item.mimeType)
+                            } catch (_: Exception) {
+                                ContentType.Application.OctetStream
                             }
+                            call.respond(object : OutgoingContent.WriteChannelContent() {
+                                override val contentType: ContentType = parsedType
+                                override val contentLength: Long? = if (totalSize > 0L) totalSize else null
 
-                            if (files.size == 1) {
-                                val single = files.first()
-                                val totalSize = single.size
-                                callbacks.onDownloadStarted(totalSize, single.name)
-
-                                call.response.header(
-                                    HttpHeaders.ContentDisposition,
-                                    ContentDisposition.Attachment.withParameter(
-                                        ContentDisposition.Parameters.FileName,
-                                        single.name
-                                    ).toString()
-                                )
-
-                                val parsedType = try {
-                                    ContentType.parse(single.mimeType)
-                                } catch (_: Exception) {
-                                    ContentType.Application.OctetStream
-                                }
-
-                                call.respond(object : OutgoingContent.WriteChannelContent() {
-                                    override val contentType: ContentType = parsedType
-                                    override val contentLength: Long? = if (totalSize > 0L) totalSize else null
-
-                                    override suspend fun writeTo(channel: ByteWriteChannel) {
+                                override suspend fun writeTo(channel: ByteWriteChannel) {
+                                    var written = 0L
+                                    try {
                                         withContext(Dispatchers.IO) {
-                                            appContext.contentResolver.openInputStream(single.uri)?.use { input ->
+                                            appContext.contentResolver.openInputStream(item.uri)?.use { input ->
                                                 val buffer = ByteArray(streamBufferSize)
                                                 while (true) {
                                                     val read = input.read(buffer)
                                                     if (read == -1) break
                                                     if (read > 0) {
                                                         channel.writeFully(buffer, 0, read)
-                                                        callbacks.onProgressDelta(read.toLong(), single.name)
+                                                        written += read
+                                                        callbacks.onProgressDelta(read.toLong(), item.name)
                                                     }
                                                 }
                                             }
                                         }
-                                        callbacks.onDownloadCompleted()
+                                    } finally {
+                                        callbacks.onFileDownloadFinished(item.id, written)
                                     }
-                                })
-                            } else {
-                                // Multi-file: ZIP tanpa kompresi (Deflater.NO_COMPRESSION) agar instan & 100% asli
-                                val totalSize = files.sumOf { it.size }
-                                val zipName = "AirBridge_${files.size}_Files.zip"
-                                callbacks.onDownloadStarted(totalSize, zipName)
-
-                                call.response.header(
-                                    HttpHeaders.ContentDisposition,
-                                    ContentDisposition.Attachment.withParameter(
-                                        ContentDisposition.Parameters.FileName,
-                                        zipName
-                                    ).toString()
-                                )
-
-                                call.respondOutputStream(ContentType.Application.Zip) {
-                                    withContext(Dispatchers.IO) {
-                                        val usedNames = HashSet<String>()
-                                        ZipOutputStream(BufferedOutputStream(this@respondOutputStream, streamBufferSize)).use { zipOut ->
-                                            zipOut.setLevel(Deflater.NO_COMPRESSION)
-                                            val buffer = ByteArray(streamBufferSize)
-
-                                            for (item in files) {
-                                                val entryName = uniqueEntryName(item.name, usedNames)
-                                                zipOut.putNextEntry(ZipEntry(entryName))
-                                                appContext.contentResolver.openInputStream(item.uri)?.use { input ->
-                                                    while (true) {
-                                                        val read = input.read(buffer)
-                                                        if (read == -1) break
-                                                        if (read > 0) {
-                                                            zipOut.write(buffer, 0, read)
-                                                            callbacks.onProgressDelta(read.toLong(), item.name)
-                                                        }
-                                                    }
-                                                }
-                                                zipOut.closeEntry()
-                                            }
-                                            zipOut.flush()
-                                        }
-                                    }
-                                    callbacks.onDownloadCompleted()
                                 }
+                            })
+                        }
+
+                        // 5b. Opsi ZIP tanpa kompresi: entri STORED (0%), bukan DEFLATE.
+                        get("/api/zip") {
+                            val st = callbacks.getCurrentState()
+                            val files = st.filesToSend
+                            if (st.mode != TransferMode.SEND || files.isEmpty()) {
+                                return@get call.respond(HttpStatusCode.NotFound, "Tidak ada file untuk diunduh")
                             }
+                            val totalSize = files.sumOf { it.size }
+                            val zipName = "AirBridge_${files.size}_Files.zip"
+                            callbacks.onDownloadStarted(totalSize, zipName)
+                            call.response.header(
+                                HttpHeaders.ContentDisposition,
+                                ContentDisposition.Attachment.withParameter(
+                                    ContentDisposition.Parameters.FileName,
+                                    zipName
+                                ).toString()
+                            )
+                            call.respondOutputStream(ContentType.Application.Zip) {
+                                withContext(Dispatchers.IO) {
+                                    val usedNames = HashSet<String>()
+                                    ZipOutputStream(BufferedOutputStream(this@respondOutputStream, streamBufferSize)).use { zipOut ->
+                                        for (item in files) {
+                                            StoredZip.putEntry(
+                                                zipOut,
+                                                uniqueEntryName(item.name, usedNames),
+                                                { appContext.contentResolver.openInputStream(item.uri) }
+                                            ) { read ->
+                                                callbacks.onProgressDelta(read.toLong(), item.name)
+                                            }
+                                        }
+                                        zipOut.flush()
+                                    }
+                                }
+                                callbacks.onDownloadCompleted()
+                            }
+                        }
+
+                        // 5c. Byte count and SHA-256 of one original file, computed when asked.
+                        get("/api/verify/{id}") {
+                            val st = callbacks.getCurrentState()
+                            val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
+                                ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                            val (bytes, sha256) = withContext(Dispatchers.IO) {
+                                val digest = MessageDigest.getInstance("SHA-256")
+                                var count = 0L
+                                appContext.contentResolver.openInputStream(item.uri)?.use { input ->
+                                    val buffer = ByteArray(streamBufferSize)
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read == -1) break
+                                        digest.update(buffer, 0, read)
+                                        count += read
+                                    }
+                                }
+                                count to digest.digest().joinToString("") { "%02x".format(it) }
+                            }
+                            val json = JSONObject().put("bytes", bytes).put("sha256", sha256)
+                            call.respondText(json.toString(), ContentType.Application.Json)
+                        }
+
+                        // 5d. The browser finished triggering the batch's downloads.
+                        post("/api/download/complete") {
+                            callbacks.onBatchCompleteRequested()
+                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 
                         // 6. Tolak transfer dari sisi browser

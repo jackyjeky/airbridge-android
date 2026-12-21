@@ -55,6 +55,15 @@ object TransferController : ServerCallbacks {
     private var transferStartMs = 0L
     private var lastUiEmitMs = 0L
 
+    // One batch of per-file downloads: the ring spans the whole set, not one file.
+    private var batchMode = false
+    private var batchTotalBytes = 0L
+    private var completedBatchBytes = 0L
+    private var batchCompleteRequested = false
+    private val downloadedIds = mutableSetOf<String>()
+    private val activeIds = mutableSetOf<String>()
+    private var activeDownloads = 0
+
     /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
@@ -366,6 +375,7 @@ object TransferController : ServerCallbacks {
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
         probeJob?.cancel()
         probeJob = null
+        resetBatch()
         server?.stop()
         server = null
         hotspotManager?.stopHotspot()
@@ -377,6 +387,17 @@ object TransferController : ServerCallbacks {
             // Everything goes back to the defaults: AUTO, no override, no peer.
             _uiState.update { TransferUiState(deviceName = it.deviceName) }
         }
+    }
+
+    @Synchronized
+    private fun resetBatch() {
+        batchMode = false
+        batchTotalBytes = 0L
+        completedBatchBytes = 0L
+        batchCompleteRequested = false
+        downloadedIds.clear()
+        activeIds.clear()
+        activeDownloads = 0
     }
 
     // --- ServerCallbacks Implementation ---
@@ -393,6 +414,76 @@ object TransferController : ServerCallbacks {
                 peerDeviceName = peerName,
                 statusMessage = if (busy) it.statusMessage
                 else "$peerName terhubung • Menunggu tindakan di browser"
+            )
+        }
+    }
+
+    @Synchronized
+    override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean) {
+        if (!activeIds.add(id)) return
+        if (activeIds.size == 1) {
+            // A new run: one batch over all files, or just this one.
+            batchMode = batch
+            batchTotalBytes = if (batch) _uiState.value.filesToSend.sumOf { it.size } else size
+            completedBatchBytes = 0L
+            batchCompleteRequested = false
+            downloadedIds.clear()
+            bytesCounter.set(0L)
+            transferStartMs = System.currentTimeMillis()
+            lastUiEmitMs = 0L
+        }
+        activeDownloads += 1
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.TRANSFERRING,
+                totalBytes = batchTotalBytes,
+                bytesTransferred = bytesCounter.get(),
+                speedBytesPerSec = 0L,
+                currentFileName = fileName,
+                statusMessage = "Mengirim $fileName ke ${it.peerDeviceName}..."
+            )
+        }
+    }
+
+    @Synchronized
+    override fun onFileDownloadFinished(id: String, size: Long) {
+        if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
+        if (downloadedIds.add(id)) completedBatchBytes += size
+        if (!batchMode && activeDownloads == 0) {
+            _uiState.update {
+                it.copy(
+                    phase = TransferPhase.COMPLETED,
+                    totalBytes = size,
+                    bytesTransferred = size,
+                    statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
+                )
+            }
+            return
+        }
+        finishBatchIfDone()
+    }
+
+    @Synchronized
+    override fun onBatchCompleteRequested() {
+        batchCompleteRequested = true
+        finishBatchIfDone()
+    }
+
+    /** Ends the batch once every file went, or the browser said it triggered them all. */
+    @Synchronized
+    private fun finishBatchIfDone() {
+        if (!batchMode) return
+        val all = _uiState.value.filesToSend.map { it.id }.toSet()
+        val everyFile = all.isNotEmpty() && downloadedIds.containsAll(all)
+        if (!everyFile && !(batchCompleteRequested && activeDownloads == 0)) return
+        val sent = maxOf(bytesCounter.get(), completedBatchBytes)
+        val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.COMPLETED,
+                bytesTransferred = maxOf(sent, batchTotalBytes),
+                speedBytesPerSec = (sent / elapsedSec).toLong(),
+                statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
             )
         }
     }
@@ -423,6 +514,7 @@ object TransferController : ServerCallbacks {
             _uiState.update {
                 it.copy(
                     bytesTransferred = totalSent,
+                    totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
                     speedBytesPerSec = speed,
                     currentFileName = fileName ?: it.currentFileName
                 )

@@ -33,6 +33,8 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Works in the background.** A foreground service keeps the server and hotspot alive during a multi-gigabyte transfer.
 - **iPhone connected state.** The QR steps advance on their own once the iPhone joins the hotspot, and the app says when Safari has opened the page.
 - **Update check from GitHub Releases.** The app checks at most once a day (only with real internet); the download opens in the browser, so the app needs no install permission.
+- **Every file arrives on its own.** Sending several files downloads each original separately (no ZIP), and the progress ring spans the whole set. A ZIP with the Store method (0%) stays as an option for large batches on iOS Safari.
+- **Byte proof.** Each download carries `X-AirBridge-Bytes`, and `/api/verify/{id}` returns the exact byte count and SHA-256 of the original.
 - **No paired accounts, no cloud, no telemetry.**
 
 ## Architecture
@@ -71,9 +73,9 @@ flowchart LR
 
 1. From the gallery's share sheet (or the app), pick the files to send.
 2. The server exposes them at `/api/download`; the iPhone opens the page and downloads them.
-3. One file is streamed as-is; several are packed into a stored (uncompressed) ZIP.
+3. Every file is streamed as-is, one by one; a stored (0%) ZIP at `/api/zip` is the option for big batches.
 
-The HTTP API behind the page: `GET /` (web app), `GET /api/info`, `/api/status`, `/api/thumb/{id}`, `/api/download`, `POST /api/upload/request`, `GET /api/upload/approval/{id}`, `PUT /api/upload/file`, `POST /api/upload/complete`, `POST /api/decline`.
+The HTTP API behind the page: `GET /` (web app), `GET /api/info`, `/api/status`, `/api/thumb/{id}`, `/api/download/{id}` (one original file; `?batch=1` keeps the session open across the set), `POST /api/download/complete`, `GET /api/zip` (STORED, 0%), `GET /api/verify/{id}` (bytes and SHA-256), `POST /api/upload/request`, `GET /api/upload/approval/{id}`, `PUT /api/upload/file`, `POST /api/upload/complete`, `POST /api/decline`.
 
 ## Tech stack
 
