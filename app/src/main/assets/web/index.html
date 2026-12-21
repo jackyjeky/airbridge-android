@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AirBridge • Transfer Lokal</title>
+  <style>
+    :root {
+      --bg-grad-1: #eef2ff;
+      --bg-grad-2: #e0f2fe;
+      --bg-grad-3: #f8fafc;
+      --card-bg: rgba(255, 255, 255, 0.78);
+      --card-border: rgba(255, 255, 255, 0.65);
+      --surface-sub: rgba(120, 120, 128, 0.1);
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+      --accent: #007AFF;
+      --accent-press: #005ecb;
+      --green: #34C759;
+      --red: #FF3B30;
+      --divider: rgba(60, 60, 67, 0.14);
+      --shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-grad-1: #090d16;
+        --bg-grad-2: #0b192c;
+        --bg-grad-3: #05070c;
+        --card-bg: rgba(28, 28, 30, 0.76);
+        --card-border: rgba(255, 255, 255, 0.12);
+        --surface-sub: rgba(118, 118, 128, 0.22);
+        --text-primary: #f8fafc;
+        --text-secondary: #98a2b3;
+        --accent: #0A84FF;
+        --accent-press: #0066cc;
+        --green: #30D158;
+        --red: #FF453A;
+        --divider: rgba(255, 255, 255, 0.12);
+        --shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 18% 15%, rgba(0, 122, 255, 0.22), transparent 45%),
+        radial-gradient(circle at 82% 85%, rgba(52, 199, 89, 0.16), transparent 45%),
+        linear-gradient(155deg, var(--bg-grad-1), var(--bg-grad-2) 55%, var(--bg-grad-3));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+    }
+
+    .top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.06);
+    }
+
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(52, 199, 89, 0.22);
+      animation: pulseDot 1.8s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+
+    .airdrop-card {
+      width: 100%;
+      max-width: 390px;
+      border-radius: 28px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(32px) saturate(180%);
+      -webkit-backdrop-filter: blur(32px) saturate(180%);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: popIn 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.94) translateY(14px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .card-body {
+      padding: 24px 22px 20px;
+      text-align: center;
+    }
+
+    .airdrop-kicker {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.25;
+      margin: 0 0 6px;
+    }
+
+    .card-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 0 0 18px;
+      line-height: 1.4;
+    }
+
+    .preview-box {
+      position: relative;
+      width: 100%;
+      min-height: 170px;
+      max-height: 240px;
+      border-radius: 20px;
+      background: var(--surface-sub);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .preview-img {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .badge-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-sub);
+      color: var(--text-primary);
+    }
+
+    .chip.green {
+      background: rgba(52, 199, 89, 0.16);
+      color: var(--green);
+    }
+
+    .file-list {
+      text-align: left;
+      max-height: 160px;
+      overflow-y: auto;
+      background: var(--surface-sub);
+      border-radius: 16px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+    }
+
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--divider);
+      font-size: 13px;
+      gap: 10px;
+    }
+
+    .file-row:last-child { border-bottom: none; }
+    .file-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+    }
+    .file-size {
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      font-size: 12px;
+    }
+
+    /* Progress Ring */
+    .ring-wrap {
+      position: relative;
+      width: 116px;
+      height: 116px;
+      margin: 10px auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-svg {
+      width: 116px;
+      height: 116px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--surface-sub);
+      stroke-width: 8;
+    }
+
+    .ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 301.59;
+      stroke-dashoffset: 301.59;
+      transition: stroke-dashoffset 0.18s linear, stroke 0.25s ease;
+    }
+
+    .ring-center {
+      position: absolute;
+      text-align: center;
+    }
+
+    .ring-pct {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ring-speed {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* Action Bar (Classic AirDrop split buttons) */
+    .action-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--divider);
+    }
+
+    .btn-split {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 16px 12px;
+      font-size: 17px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-split:active { background: var(--surface-sub); }
+    .btn-decline {
+      color: var(--red);
+      border-right: 1px solid var(--divider);
+      font-weight: 500;
+    }
+    .btn-accept { color: var(--accent); font-weight: 700; }
+
+    .btn-primary {
+      width: 100%;
+      appearance: none;
+      border: none;
+      border-radius: 16px;
+      padding: 15px 18px;
+      font-size: 16px;
+      font-weight: 600;
+      font-family: inherit;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+      background: var(--accent-press);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      margin-top: 10px;
+      appearance: none;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      background: var(--surface-sub);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .dropzone {
+      border: 2px dashed rgba(0, 122, 255, 0.35);
+      border-radius: 20px;
+      padding: 24px 16px;
+      background: rgba(0, 122, 255, 0.05);
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .dropzone:active {
+      background: rgba(0, 122, 255, 0.12);
+      border-color: var(--accent);
+    }
+
+    .icon-circle {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(0, 122, 255, 0.14);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 10px;
+      font-size: 26px;
+    }
+
+    .tip-note {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--surface-sub);
+      text-align: left;
+    }
+
+    .hidden { display: none !important; }
+
+    .pulse-radar {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(0, 122, 255, 0.16);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 14px auto;
+      font-size: 28px;
+      animation: radarPulse 1.5s infinite ease-out;
+    }
+
+    @keyframes radarPulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.45); }
+      100% { box-shadow: 0 0 0 28px rgba(0, 122, 255, 0); }
+    }
+
+    .check-done {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: rgba(52, 199, 89, 0.16);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 12px auto 14px;
+      font-size: 36px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-pill">
+    <span class="dot-live"></span>
+    <span id="topStatusText">Wi-Fi Lokal • 0% Kuota Internet</span>
+  </div>
+
+  <div class="airdrop-card" id="mainCard">
+    <!-- Loading State -->
+    <div id="viewLoading" class="card-body">
+      <div class="pulse-radar">◎</div>
+      <h1 class="card-title">Menghubungkan AirBridge…</h1>
+      <p class="card-subtitle">Membuka koneksi langsung ke perangkat Android.</p>
+    </div>
+
+    <!-- MODE 1: RECEIVE FROM ANDROID (Android -> iPhone) -->
+    <div id="viewReceiveOffer" class="hidden">
+      <div class="card-body">
+        <div class="airdrop-kicker">AirBridge</div>
+        <h1 class="card-title" id="offerTitle">Xiaomi 17T ingin berbagi</h1>
+        <p class="card-subtitle" id="offerSubtitle">1 file • Resolusi Asli</p>
+
+        <div class="preview-box" id="previewBox">
+          <img id="previewImg" class="preview-img hidden" alt="Pratinjau" />
+          <div id="previewPlaceholder" style="padding: 20px;">
+            <div class="icon-circle">📄</div>
+            <div id="previewFileName" style="font-weight: 600; font-size: 14px; word-break: break-word;"></div>
+          </div>
+        </div>
+
+        <div class="badge-row">
+          <span class="chip" id="offerSizeChip">0 MB</span>
+          <span class="chip green">0% Kompresi • Asli</span>
+        </div>
+
+        <div class="file-list hidden" id="offerFileList"></div>
+      </div>
+
+      <div class="action-split">
+        <button class="btn-split btn-decline" id="btnDecline">Tolak</button>
+        <button class="btn-split btn-accept" id="btnAccept">Terima</button>
+      </div>
+    </div>
+
+    <!-- MODE 2: SEND TO ANDROID (iPhone -> Android) -->
+    <div id="viewSendPicker" class="hidden">
+      <div class="card-body">
+        <div class="airdrop-kicker">Kirim ke Android</div>
+        <h1 class="card-title" id="sendTargetTitle">Kirim ke Xiaomi 17T</h1>
+        <p class="card-subtitle">Pilih foto, video, atau dokumen dari iPhone kamu. Langsung masuk Galeri tanpa kompresi.</p>
+
+        <input type="file" id="fileInputAny" multiple class="hidden" />
+        <input type="file" id="fileInputMedia" accept="image/*,video/*" multiple class="hidden" />
+
+        <div class="dropzone" id="dropzoneMedia">
+          <div class="icon-circle">🖼️</div>
+          <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">Pilih Foto & Video</div>
+          <div style="font-size: 13px; color: var(--text-secondary);">Bisa pilih banyak sekaligus</div>
+        </div>
+
+        <button class="btn-secondary" id="btnPickFiles" style="margin-top: 0; margin-bottom: 14px;">
+          📁 Pilih dari Aplikasi Files (RAW / Dokumen)
+        </button>
+
+        <div class="file-list hidden" id="selectedFileList"></div>
+
+        <button class="btn-primary hidden" id="btnStartUpload">Kirim Sekarang</button>
+
+        <div class="tip-note">
+          <strong>Tips Resolusi Penuh iOS:</strong> Di pemilih foto iPhone, tap <em>Options</em> (pojok bawah) lalu pilih <em>Current</em> jika ingin mengirim format HEIC/ProRAW mentah tanpa konversi Safari.
+        </div>
+      </div>
+    </div>
+
+    <!-- WAITING APPROVAL (iPhone -> Android) -->
+    <div id="viewWaitingApproval" class="hidden card-body">
+      <div class="airdrop-kicker">Menunggu Persetujuan</div>
+      <div class="pulse-radar">📡</div>
+      <h1 class="card-title" id="waitingTitle">Menunggu Xiaomi 17T…</h1>
+      <p class="card-subtitle" id="waitingSubtitle">Ketuk "Terima" di layar Android untuk mulai mengirim.</p>
+    </div>
+
+    <!-- TRANSFERRING PROGRESS -->
+    <div id="viewProgress" class="hidden card-body">
+      <div class="airdrop-kicker" id="progressKicker">Mentransfer Lokal</div>
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 116 116">
+          <circle class="ring-track" cx="58" cy="58" r="48"></circle>
+          <circle class="ring-fill" id="progressRing" cx="58" cy="58" r="48"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-pct" id="progressPct">0%</div>
+          <div class="ring-speed" id="progressSpeed">-- MB/s</div>
+        </div>
+      </div>
+      <h1 class="card-title" id="progressTitle">Sedang mentransfer…</h1>
+      <p class="card-subtitle" id="progressDetail">Biarkan layar tetap menyala selama transfer berjalan.</p>
+    </div>
+
+    <!-- COMPLETED / DECLINED / ERROR -->
+    <div id="viewDone" class="hidden card-body">
+      <div class="check-done" id="doneIcon">✓</div>
+      <h1 class="card-title" id="doneTitle">Transfer Selesai</h1>
+      <p class="card-subtitle" id="doneSubtitle">File tersimpan utuh tanpa penurunan kualitas.</p>
+      <button class="btn-primary" id="btnReset">Kirim / Cek Lagi</button>
+    </div>
+  </div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 48;
+    let sessionInfo = null;
+    let selectedFiles = [];
+    let pollTimer = null;
+    let wakeLock = null;
+
+    const views = [
+      'viewLoading', 'viewReceiveOffer', 'viewSendPicker',
+      'viewWaitingApproval', 'viewProgress', 'viewDone'
+    ];
+
+    function showView(id) {
+      views.forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0;
+      let val = bytes;
+      while (val >= 1024 && i < units.length - 1) {
+        val /= 1024;
+        i++;
+      }
+      return val.toFixed(val >= 100 || i === 0 ? 0 : 1) + ' ' + units[i];
+    }
+
+    function setRingProgress(percent, speedBytesPerSec) {
+      const clamped = Math.max(0, Math.min(100, percent));
+      const offset = CIRCUMFERENCE * (1 - clamped / 100);
+      document.getElementById('progressRing').style.strokeDashoffset = offset.toFixed(2);
+      document.getElementById('progressPct').textContent = Math.round(clamped) + '%';
+      if (speedBytesPerSec > 0) {
+        document.getElementById('progressSpeed').textContent = formatBytes(speedBytesPerSec) + '/s';
+      }
+    }
+
+    async function acquireWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    async function loadSession() {
+      try {
+        const res = await fetch('/api/info', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Server tidak merespons');
+        sessionInfo = await res.json();
+
+        const dev = sessionInfo.deviceName || 'Android';
+        if (sessionInfo.mode === 'SEND') {
+          renderReceiveOffer(dev, sessionInfo);
+        } else if (sessionInfo.mode === 'RECEIVE') {
+          renderSendPicker(dev);
+        } else {
+          showDone('⏸️', 'Sesi Belum Aktif', 'Pilih file atau aktifkan mode Terima di perangkat ' + dev + ' terlebih dahulu.', false);
+        }
+      } catch (err) {
+        showDone('⚠️', 'Koneksi Terputus', 'Pastikan iPhone terhubung ke Wi-Fi / Hotspot ' + (sessionInfo?.deviceName || 'Android') + '.', true);
+      }
+    }
+
+    function renderReceiveOffer(dev, info) {
+      const files = info.files || [];
+      document.getElementById('offerTitle').textContent = dev + ' ingin berbagi';
+      const countLabel = files.length === 1
+        ? files[0].name
+        : files.length + ' file (Bundel ZIP 0% Kompresi)';
+      document.getElementById('offerSubtitle').textContent = countLabel;
+      document.getElementById('offerSizeChip').textContent = formatBytes(info.totalSize);
+
+      const previewImg = document.getElementById('previewImg');
+      const placeholder = document.getElementById('previewPlaceholder');
+      const firstThumb = files.find(f => f.hasThumb);
+
+      if (firstThumb) {
+        previewImg.src = '/api/thumb/' + encodeURIComponent(firstThumb.id) + '?t=' + Date.now();
+        previewImg.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      } else {
+        previewImg.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        document.getElementById('previewFileName').textContent = countLabel;
+      }
+
+      const listEl = document.getElementById('offerFileList');
+      if (files.length > 1) {
+        listEl.innerHTML = files.map(f =>
+          `<div class="file-row"><span class="file-name">${escapeHtml(f.name)}</span><span class="file-size">${formatBytes(f.size)}</span></div>`
+        ).join('');
+        listEl.classList.remove('hidden');
+      } else {
+        listEl.classList.add('hidden');
+      }
+
+      showView('viewReceiveOffer');
+    }
+
+    function renderSendPicker(dev) {
+      document.getElementById('sendTargetTitle').textContent = 'Kirim ke ' + dev;
+      selectedFiles = [];
+      renderSelectedList();
+      showView('viewSendPicker');
+    }
+
+    function renderSelectedList() {
+      const listEl = document.getElementById('selectedFileList');
+      const btnUpload = document.getElementById('btnStartUpload');
+      if (selectedFiles.length === 0) {
+        listEl.classList.add('hidden');
+        btnUpload.classList.add('hidden');
+        return;
+      }
+      const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+      listEl.innerHTML = selectedFiles.map(f =>
+        `<div class="file-row"><span class="file-name">${escapeHtml(f.name)}</span><span class="file-size">${formatBytes(f.size)}</span></div>`
+      ).join('');
+      listEl.classList.remove('hidden');
+      btnUpload.textContent = `Kirim ${selectedFiles.length} File (${formatBytes(totalSize)})`;
+      btnUpload.classList.remove('hidden');
+    }
+
+    function showDone(icon, title, subtitle, isError) {
+      releaseWakeLock();
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const iconEl = document.getElementById('doneIcon');
+      iconEl.textContent = icon;
+      iconEl.style.color = isError ? 'var(--red)' : 'var(--green)';
+      iconEl.style.background = isError ? 'rgba(255, 59, 48, 0.14)' : 'rgba(52, 199, 89, 0.16)';
+      document.getElementById('doneTitle').textContent = title;
+      document.getElementById('doneSubtitle').textContent = subtitle;
+      showView('viewDone');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // --- RECEIVE MODE ACTIONS (Android -> iPhone) ---
+    document.getElementById('btnAccept').addEventListener('click', async () => {
+      await acquireWakeLock();
+      showView('viewProgress');
+      document.getElementById('progressKicker').textContent = 'Menerima dari ' + (sessionInfo?.deviceName || 'Android');
+      document.getElementById('progressTitle').textContent = 'Mengunduh file asli…';
+      document.getElementById('progressDetail').textContent = 'Pilih "Unduh / Download" jika Safari meminta konfirmasi.';
+      setRingProgress(2, 0);
+
+      // Trigger native streaming download (0 RAM overhead on Safari even for 4K multi-GB videos)
+      const a = document.createElement('a');
+      a.href = '/api/download?t=' + Date.now();
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      // Poll live server transfer progress so ring stays synced with Android
+      pollTimer = setInterval(async () => {
+        try {
+          const r = await fetch('/api/status', { cache: 'no-store' });
+          const st = await r.json();
+          const total = st.totalBytes || 1;
+          const pct = (st.bytesTransferred / total) * 100;
+          setRingProgress(pct, st.speedBytesPerSec || 0);
+          document.getElementById('progressDetail').textContent =
+            `${formatBytes(st.bytesTransferred)} / ${formatBytes(st.totalBytes)}`;
+
+          if (st.phase === 'COMPLETED') {
+            setRingProgress(100, st.speedBytesPerSec || 0);
+            setTimeout(() => {
+              showDone('✓', 'Berhasil Diterima!', 'Buka aplikasi Files → Downloads di iPhone, lalu ketuk file untuk menyimpannya ke Galeri dengan kualitas 100% asli.', false);
+            }, 350);
+          }
+        } catch (_) {}
+      }, 300);
+    });
+
+    document.getElementById('btnDecline').addEventListener('click', async () => {
+      try { await fetch('/api/decline', { method: 'POST' }); } catch (_) {}
+      showDone('✕', 'Transfer Ditolak', 'Kamu menolak pengiriman file ini.', true);
+    });
+
+    // --- SEND MODE ACTIONS (iPhone -> Android) ---
+    document.getElementById('dropzoneMedia').addEventListener('click', () => {
+      document.getElementById('fileInputMedia').click();
+    });
+    document.getElementById('btnPickFiles').addEventListener('click', () => {
+      document.getElementById('fileInputAny').click();
+    });
+
+    function handleFilePicked(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length > 0) {
+        selectedFiles = files;
+        renderSelectedList();
+      }
+      e.target.value = '';
+    }
+
+    document.getElementById('fileInputMedia').addEventListener('change', handleFilePicked);
+    document.getElementById('fileInputAny').addEventListener('change', handleFilePicked);
+
+    document.getElementById('btnStartUpload').addEventListener('click', async () => {
+      if (selectedFiles.length === 0) return;
+      await acquireWakeLock();
+      const dev = sessionInfo?.deviceName || 'Android';
+      const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+
+      document.getElementById('waitingTitle').textContent = 'Menunggu ' + dev + '…';
+      document.getElementById('waitingSubtitle').textContent =
+        `Ketuk "Terima" di layar ${dev} untuk menerima ${selectedFiles.length} file (${formatBytes(totalSize)}).`;
+      showView('viewWaitingApproval');
+
+      try {
+        const reqRes = await fetch('/api/upload/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            senderName: 'iPhone',
+            files: selectedFiles.map(f => ({
+              name: f.name,
+              size: f.size,
+              mime: f.type || 'application/octet-stream'
+            }))
+          })
+        });
+        const { transferId } = await reqRes.json();
+
+        // Wait for approval from Android screen
+        const approved = await waitForApproval(transferId);
+        if (!approved) {
+          showDone('✕', 'Ditolak oleh ' + dev, 'Permintaan pengiriman tidak disetujui.', true);
+          return;
+        }
+
+        // Stream each file raw binary directly via XMLHttpRequest (zero FileReader RAM bloat)
+        showView('viewProgress');
+        document.getElementById('progressKicker').textContent = 'Mengirim ke ' + dev;
+        setRingProgress(0, 0);
+
+        let uploadedBase = 0;
+        const startTime = performance.now();
+
+        for (let i = 0; i < selectedFiles.length; i++) {
+          const file = selectedFiles[i];
+          document.getElementById('progressTitle').textContent = `Mengirim (${i + 1}/${selectedFiles.length})`;
+          await uploadSingleFile(transferId, i, file, (loaded) => {
+            const totalLoaded = uploadedBase + loaded;
+            const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
+            const speed = totalLoaded / elapsedSec;
+            const pct = totalSize > 0 ? (totalLoaded / totalSize) * 100 : 100;
+            setRingProgress(pct, speed);
+            document.getElementById('progressDetail').textContent =
+              `${file.name} • ${formatBytes(totalLoaded)} / ${formatBytes(totalSize)}`;
+          });
+          uploadedBase += file.size;
+        }
+
+        await fetch('/api/upload/complete?transferId=' + encodeURIComponent(transferId), { method: 'POST' });
+        setRingProgress(100, 0);
+        showDone('✓', 'Terkirim ke ' + dev + '!', `${selectedFiles.length} file (${formatBytes(totalSize)}) sudah langsung masuk Galeri / Folder AirBridge.`, false);
+      } catch (err) {
+        showDone('⚠️', 'Gagal Mengirim', err.message || 'Koneksi terputus saat transfer.', true);
+      }
+    });
+
+    function waitForApproval(transferId) {
+      return new Promise((resolve, reject) => {
+        const timer = setInterval(async () => {
+          try {
+            const r = await fetch('/api/upload/approval/' + encodeURIComponent(transferId), { cache: 'no-store' });
+            const data = await r.json();
+            if (data.status === 'APPROVED') {
+              clearInterval(timer);
+              resolve(true);
+            } else if (data.status === 'DECLINED') {
+              clearInterval(timer);
+              resolve(false);
+            }
+          } catch (e) {
+            clearInterval(timer);
+            reject(new Error('Koneksi ke perangkat Android terputus.'));
+          }
+        }, 450);
+      });
+    }
+
+    function uploadSingleFile(transferId, index, file, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const url = `/api/upload/file?transferId=${encodeURIComponent(transferId)}&index=${index}&name=${encodeURIComponent(file.name)}&mime=${encodeURIComponent(file.type || 'application/octet-stream')}`;
+        xhr.open('PUT', url, true);
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) onProgress(ev.loaded);
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error('Server menolak file (' + xhr.status + ')'));
+        };
+        xhr.onerror = () => reject(new Error('Jaringan Wi-Fi lokal terputus.'));
+        xhr.send(file);
+      });
+    }
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      showView('viewLoading');
+      loadSession();
+    });
+
+    loadSession();
+  </script>
+</body>
+</html>

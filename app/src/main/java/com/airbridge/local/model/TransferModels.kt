@@ -1,0 +1,96 @@
+package com.airbridge.local.model
+
+import android.net.Uri
+import android.os.Build
+
+enum class TransferMode {
+    IDLE,
+    SEND,
+    RECEIVE
+}
+
+enum class NetworkChoice {
+    AUTO,
+    FORCE_HOTSPOT
+}
+
+enum class TransferPhase {
+    IDLE,
+    STARTING,
+    WAITING_CONNECTION,
+    WAITING_APPROVAL,
+    TRANSFERRING,
+    COMPLETED,
+    DECLINED,
+    ERROR
+}
+
+data class SharedFileItem(
+    val id: String,
+    val uri: Uri,
+    val name: String,
+    val size: Long,
+    val mimeType: String,
+    val hasThumb: Boolean
+)
+
+data class IncomingFileMeta(
+    val name: String,
+    val size: Long,
+    val mimeType: String
+)
+
+data class IncomingTransferRequest(
+    val transferId: String,
+    val senderName: String,
+    val files: List<IncomingFileMeta>,
+    val totalSize: Long
+)
+
+data class HotspotInfo(
+    val ssid: String,
+    val password: String,
+    val wifiQrPayload: String
+)
+
+data class TransferUiState(
+    val deviceName: String = Build.MODEL.ifBlank { "Android" },
+    val mode: TransferMode = TransferMode.IDLE,
+    val networkChoice: NetworkChoice = NetworkChoice.AUTO,
+    val phase: TransferPhase = TransferPhase.IDLE,
+    val filesToSend: List<SharedFileItem> = emptyList(),
+    val receivedCount: Int = 0,
+    val serverUrl: String? = null,
+    val isUsingHotspot: Boolean = false,
+    val hotspotInfo: HotspotInfo? = null,
+    val bytesTransferred: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long = 0L,
+    val currentFileName: String = "",
+    val pendingApproval: IncomingTransferRequest? = null,
+    val statusMessage: String = "",
+    val errorMessage: String? = null
+) {
+    val progressFraction: Float
+        get() = if (totalBytes > 0L) {
+            (bytesTransferred.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+}
+
+fun formatFileSize(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var idx = 0
+    while (value >= 1024.0 && idx < units.lastIndex) {
+        value /= 1024.0
+        idx++
+    }
+    return if (idx == 0 || value >= 100.0) {
+        String.format("%.0f %s", value, units[idx])
+    } else {
+        String.format("%.1f %s", value, units[idx])
+    }
+}
