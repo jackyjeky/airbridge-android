@@ -6,7 +6,6 @@
 
 [![Build AirBridge APK](https://github.com/jackyjeky/airbridge-android/actions/workflows/build-apk.yml/badge.svg)](https://github.com/jackyjeky/airbridge-android/actions/workflows/build-apk.yml)
 [![Latest release](https://img.shields.io/github/v/release/jackyjeky/airbridge-android?label=release)](https://github.com/jackyjeky/airbridge-android/releases/latest)
-[![Download Latest APK](https://img.shields.io/badge/Download-Latest%20APK-3DDC84?logo=android&logoColor=white)](https://github.com/jackyjeky/airbridge-android/releases/latest)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Ktor](https://img.shields.io/badge/Ktor-2.3-087CFA?logo=ktor&logoColor=white)
@@ -61,9 +60,9 @@ flowchart LR
 
 **iPhone → Android (receive)**
 
-1. Android starts a `LocalOnlyHotspot` and the Ktor server.
-2. The app shows a QR code with the Wi-Fi credentials and `http://<phone-ip>:8080`.
-3. The iPhone joins the hotspot, scans the QR, and opens the page in Safari.
+1. Android prepares the network, in this order: a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else its own `LocalOnlyHotspot`.
+2. With `LocalOnlyHotspot` the app shows **two QR codes in order**: QR 1 joins the iPhone to the hotspot's Wi-Fi, QR 2 opens `http://<phone-ip>:8080` in Safari. On a shared Wi-Fi network or an already-running Personal Hotspot there is **one QR only**, the Safari address.
+3. The iPhone scans the QR and opens the page in Safari.
 4. Choosing files sends an upload request; Android shows accept/decline.
 5. Accepted files are streamed to the phone and saved with MediaStore.
 
@@ -116,19 +115,26 @@ The keystore is decoded outside the repository and deleted after the build. A ta
 
 1. Open this folder in Android Studio (Ladybug or newer).
 2. Let Gradle sync (JDK 17).
-3. Run on a device (▶) or build the APK with `./gradlew assembleDebug` once a Gradle wrapper is added.
+3. Run on a device (▶) or build the APK with `./gradlew assembleDebug`.
 
 ## Device tips (Xiaomi / HyperOS)
 
 - Set **Battery saver → No restrictions** for AirBridge, or HyperOS may kill the server mid-transfer.
 - Allow **Nearby Wi-Fi devices** and **Notifications** when asked.
-- For maximum speed with very large videos, prefer a 5 GHz hotspot: turn on the phone's personal hotspot with the band set to 5 GHz, join the iPhone to it, and use the **Auto/Hybrid** mode in AirBridge.
+- For maximum speed with very large videos, prefer a 5 GHz hotspot: turn on the phone's personal hotspot with the band set to 5 GHz and join the iPhone to it. AirBridge picks that hotspot up automatically (no mode to choose).
 
 ## Screenshots
 
 | Home | Sending | Incoming request |
 | :--: | :--: | :--: |
-| _add `docs/screenshots/home.png`_ | _add `docs/screenshots/sending.png`_ | _add `docs/screenshots/incoming.png`_ |
+| _`docs/screenshots/home.png`_ | _`docs/screenshots/sending.png`_ | _`docs/screenshots/incoming.png`_ |
+
+## Known limitations & security
+
+- **Plain HTTP on the local network.** Transfers have no TLS: anyone on the same Wi-Fi or hotspot could read the traffic. Use it on networks you trust.
+- **No random session token or PIN yet.** Whoever reaches the phone's address while a session runs can open the page; incoming uploads still wait for your approval on the Android device.
+- **No auto-resume.** A transfer that breaks midway must be started again from the beginning.
+- **Platform limits.** iOS installs no app outside the App Store, which is why the iPhone side is a Safari page. Background limits on both systems can still end a very long transfer unless the foreground service (and HyperOS's battery setting) keeps it alive.
 
 ## License
 
