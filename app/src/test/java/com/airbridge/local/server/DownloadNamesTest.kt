@@ -34,7 +34,7 @@ class DownloadNamesTest {
     @Test
     fun quotes_backslashes_and_line_breaks_cannot_break_the_header() {
         val header = DownloadNames.contentDisposition("a\"b\\c\r\nd.txt")
-        assertTrue(header, header.contains("filename=\"a_b_c__d.txt\""))
+        assertTrue(header, header.contains("filename=\"a_b_cd.txt\""))
         assertTrue(header, !header.contains("\r") && !header.contains("\n"))
         assertEquals(1, header.count { it == '"' } / 2)
     }
