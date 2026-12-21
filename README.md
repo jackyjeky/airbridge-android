@@ -35,6 +35,9 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Update check from GitHub Releases.** The app checks at most once a day (only with real internet); the download opens in the browser, so the app needs no install permission.
 - **Every file arrives on its own.** Sending several files downloads each original separately (no ZIP), and the progress ring spans the whole set. A ZIP with the Store method (0%) stays as an option for large batches on iOS Safari.
 - **Byte proof.** Each download carries `X-AirBridge-Bytes`, and `/api/verify/{id}` returns the exact byte count and SHA-256 of the original.
+- **Session token and optional PIN.** Every session has a random token in its URL (`/s/<token>`); a 4-digit PIN can be required on top (off by default, shown next to the QR).
+- **Texts and links.** Share a link or a note from Android, or send one from the browser; it lands as a card with Copy and Open.
+- **Quick Settings tile.** One tap from Android's panel opens AirBridge ready to receive.
 - **No paired accounts, no cloud, no telemetry.**
 
 ## Architecture
@@ -64,7 +67,7 @@ flowchart LR
 **iPhone → Android (receive)**
 
 1. Android prepares the network, in this order: a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else its own `LocalOnlyHotspot`.
-2. With `LocalOnlyHotspot` the app shows **two QR codes in order**: QR 1 joins the iPhone to the hotspot's Wi-Fi, QR 2 opens `http://<phone-ip>:8080` in Safari. On a shared Wi-Fi network or an already-running Personal Hotspot there is **one QR only**, the Safari address.
+2. With `LocalOnlyHotspot` the app shows **two QR codes in order**: QR 1 joins the iPhone to the hotspot's Wi-Fi, QR 2 opens `http://<phone-ip>:8080/s/<token>` in Safari. On a shared Wi-Fi network or an already-running Personal Hotspot there is **one QR only**, the Safari address.
 3. The other device scans the QR and opens the page in its browser.
 4. Choosing files sends an upload request; Android shows accept/decline.
 5. Accepted files are streamed to the phone and saved with MediaStore.
@@ -75,7 +78,7 @@ flowchart LR
 2. The server exposes them at `/api/download`; the iPhone opens the page and downloads them.
 3. Every file is streamed as-is, one by one; a stored (0%) ZIP at `/api/zip` is the option for big batches.
 
-The HTTP API behind the page: `GET /` (web app), `GET /api/info`, `/api/status`, `/api/thumb/{id}`, `/api/download/{id}` (one original file; `?batch=1` keeps the session open across the set), `POST /api/download/complete`, `GET /api/zip` (STORED, 0%), `GET /api/verify/{id}` (bytes and SHA-256), `POST /api/upload/request`, `GET /api/upload/approval/{id}`, `PUT /api/upload/file`, `POST /api/upload/complete`, `POST /api/decline`.
+Everything lives under the session token, `/s/<token>`: `GET /s/<token>` (web app), `GET /api/info`, `/api/status`, `/api/thumb/{id}`, `/api/download/{id}` (one original file; `?batch=1` keeps the session open across the set), `POST /api/download/complete`, `GET /api/zip` (STORED, 0%), `GET /api/verify/{id}` (bytes and SHA-256), `POST /api/text`, `POST /api/upload/request`, `GET /api/upload/approval/{id}`, `PUT /api/upload/file`, `POST /api/upload/complete`, `POST /api/decline`. A request with another token gets a 403 page.
 
 ## Tech stack
 
@@ -138,8 +141,8 @@ The keystore is decoded outside the repository and deleted after the build. A ta
 
 ## Known limitations & security
 
-- **Plain HTTP on the local network.** Transfers have no TLS: anyone on the same Wi-Fi or hotspot could read the traffic. Use it on networks you trust.
-- **No random session token or PIN yet.** Whoever reaches the phone's address while a session runs can open the page; incoming uploads still wait for your approval on the Android device.
+- **Plain HTTP on the local network.** Transfers have no TLS: anyone on the same Wi-Fi or hotspot could read the traffic. The session token keeps other pages out, but it is not encryption. Use it on networks you trust.
+- **The PIN is optional.** Off by default. When on, the browser sends it with every request and five wrong tries a minute are refused per address; a 4-digit PIN is still short, so it is a speed bump, not a lock.
 - **No auto-resume.** A transfer that breaks midway must be started again from the beginning.
 - **Platform limits.** iOS installs no app outside the App Store, which is why the iPhone side is a Safari page. Background limits on both systems can still end a very long transfer unless the foreground service (and HyperOS's battery setting) keeps it alive.
 

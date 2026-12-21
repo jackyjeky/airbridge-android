@@ -35,12 +35,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +69,7 @@ fun MainScreen(
     installedVersion: String,
     updateInfo: AppUpdateInfo?,
     updateStatus: UpdateCheckResult,
+    requirePin: Boolean,
     onPickMedia: () -> Unit,
     onPickFiles: () -> Unit,
     onStartReceive: () -> Unit,
@@ -75,7 +79,9 @@ fun MainScreen(
     onSwitchToWifi: () -> Unit,
     onDownloadUpdate: (AppUpdateInfo) -> Unit,
     onDismissUpdate: () -> Unit,
-    onCheckUpdate: () -> Unit
+    onCheckUpdate: () -> Unit,
+    onShareText: (String) -> Unit,
+    onToggleRequirePin: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
@@ -212,6 +218,14 @@ fun MainScreen(
                     ReceiveIdleCard(onStartReceive = onStartReceive)
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
+
+            ShareTextCard(onShareText)
+
+            Spacer(Modifier.height(12.dp))
+
+            PinSettingCard(requirePin, onToggleRequirePin)
 
             Spacer(Modifier.height(16.dp))
 
@@ -517,6 +531,76 @@ private fun ReceiveIdleCard(
             Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("Mulai Terima File", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun ShareTextCard(onShareText: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Kirim Teks / Link",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Tempel link atau catatan...") },
+                maxLines = 4,
+                shape = RoundedCornerShape(12.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val note = text.trim()
+                    if (note.isNotEmpty()) {
+                        onShareText(note)
+                        text = ""
+                    }
+                },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Bagikan Teks")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Wajibkan PIN 4 digit",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "PIN acak per sesi ditampilkan di dekat QR dan diminta di browser.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = requirePin, onCheckedChange = onToggle)
         }
     }
 }

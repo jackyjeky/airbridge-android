@@ -8,11 +8,13 @@ import com.airbridge.local.model.NetworkChoice
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
+import com.airbridge.local.model.TextNote
 import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.ServerCallbacks
+import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +69,18 @@ object TransferController : ServerCallbacks {
     /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
+    /** A new session's token, and the optional PIN read from the setting. */
+    private fun freshSession(appCtx: Context): Triple<String, Boolean, String> {
+        val required = appCtx
+            .getSharedPreferences("airbridge_prefs", Context.MODE_PRIVATE)
+            .getBoolean("require_pin", false)
+        return Triple(
+            SessionSecurity.newToken(),
+            required,
+            if (required) SessionSecurity.newPin() else ""
+        )
+    }
+
     fun startSendSession(context: Context, uris: List<Uri>) {
         val appCtx = context.applicationContext
         scope.launch {
@@ -83,6 +97,7 @@ object TransferController : ServerCallbacks {
                 return@launch
             }
 
+            val (token, pinRequired, pin) = freshSession(appCtx)
             _uiState.update {
                 it.copy(
                     mode = TransferMode.SEND,
@@ -97,6 +112,11 @@ object TransferController : ServerCallbacks {
                     peerConnected = false,
                     canReturnToWifi = false,
                     manualHotspotOverride = false,
+                    sessionToken = token,
+                    pinRequired = pinRequired,
+                    sessionPin = pin,
+                    outgoingTexts = emptyList(),
+                    incomingTexts = emptyList(),
                     statusMessage = "Menyiapkan server lokal..."
                 )
             }
@@ -108,6 +128,7 @@ object TransferController : ServerCallbacks {
         val appCtx = context.applicationContext
         scope.launch {
             stopInternal(appCtx, resetToIdle = false)
+            val (token, pinRequired, pin) = freshSession(appCtx)
             _uiState.update {
                 it.copy(
                     mode = TransferMode.RECEIVE,
@@ -123,10 +144,60 @@ object TransferController : ServerCallbacks {
                     peerConnected = false,
                     canReturnToWifi = false,
                     manualHotspotOverride = false,
+                    sessionToken = token,
+                    pinRequired = pinRequired,
+                    sessionPin = pin,
+                    outgoingTexts = emptyList(),
+                    incomingTexts = emptyList(),
                     statusMessage = "Menyalakan mode Terima..."
                 )
             }
             bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
+        }
+    }
+
+    /** Starts a session that shares text or a link only (from the share sheet or the app). */
+    fun startTextSession(context: Context, text: String) {
+        val appCtx = context.applicationContext
+        val note = text.trim()
+        if (note.isEmpty()) return
+        scope.launch {
+            stopInternal(appCtx, resetToIdle = false)
+            val (token, pinRequired, pin) = freshSession(appCtx)
+            _uiState.update {
+                it.copy(
+                    mode = TransferMode.SEND,
+                    networkChoice = NetworkChoice.AUTO,
+                    phase = TransferPhase.STARTING,
+                    filesToSend = emptyList(),
+                    totalBytes = 0L,
+                    bytesTransferred = 0L,
+                    speedBytesPerSec = 0L,
+                    pendingApproval = null,
+                    errorMessage = null,
+                    peerConnected = false,
+                    canReturnToWifi = false,
+                    manualHotspotOverride = false,
+                    sessionToken = token,
+                    pinRequired = pinRequired,
+                    sessionPin = pin,
+                    outgoingTexts = listOf(TextNote(note)),
+                    incomingTexts = emptyList(),
+                    statusMessage = "Menyiapkan server lokal..."
+                )
+            }
+            bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
+        }
+    }
+
+    /** Adds text to the running session, or starts one for it. */
+    fun shareText(context: Context, text: String) {
+        val note = text.trim()
+        if (note.isEmpty()) return
+        if (_uiState.value.phase == TransferPhase.IDLE) {
+            startTextSession(context, note)
+        } else {
+            _uiState.update { it.copy(outgoingTexts = it.outgoingTexts + TextNote(note)) }
         }
     }
 
@@ -216,11 +287,17 @@ object TransferController : ServerCallbacks {
             )
             val isUsingHotspot = hotspotInfo != null
 
-            val srv = AirBridgeServer(appCtx, this)
+            val session = _uiState.value
+            val srv = AirBridgeServer(
+                appCtx,
+                this,
+                session.sessionToken,
+                session.sessionPin.takeIf { session.pinRequired }
+            )
             val port = srv.start()
             server = srv
 
-            val url = "http://$resolvedIp:$port"
+            val url = "http://$resolvedIp:$port/s/${session.sessionToken}"
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.WAITING_CONNECTION,
@@ -467,6 +544,12 @@ object TransferController : ServerCallbacks {
     override fun onBatchCompleteRequested() {
         batchCompleteRequested = true
         finishBatchIfDone()
+    }
+
+    override fun onTextReceived(text: String) {
+        _uiState.update {
+            it.copy(incomingTexts = (it.incomingTexts + TextNote(text)).takeLast(20))
+        }
     }
 
     /** Ends the batch once every file went, or the browser said it triggered them all. */

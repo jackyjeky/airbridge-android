@@ -68,6 +68,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- Teks dan link dari menu Share mana pun -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <!-- Foreground Service agar server & hotspot tetap hidup saat kirim file besar -->
@@ -76,5 +82,17 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Tile di panel tarik-bawah: sekali ketuk langsung mode Terima -->
+        <service
+            android:name=".service.AirBridgeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_transfer"
+            android:label="AirBridge"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

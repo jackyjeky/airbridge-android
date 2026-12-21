@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.airbridge.local.model.AppUpdateInfo
+import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.screens.MainScreen
@@ -28,6 +30,13 @@ import com.airbridge.local.update.UpdateChecker
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        /** Set by the Quick Settings tile: open and start receiving at once. */
+        const val EXTRA_AUTO_START_RECEIVE = "auto_start_receive"
+        const val PREFS = "airbridge_prefs"
+        const val REQUIRE_PIN = "require_pin"
+    }
 
     private var pendingAction: (() -> Unit)? = null
 
@@ -57,6 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
 
         setContent {
             AirBridgeTheme {
@@ -65,6 +75,10 @@ class MainActivity : ComponentActivity() {
                 val installedVersion = remember { UpdateChecker.installedVersion(this@MainActivity) }
                 var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
                 var updateStatus by remember { mutableStateOf<UpdateCheckResult>(UpdateCheckResult.Idle) }
+                var requirePin by remember { mutableStateOf(prefs.getBoolean(REQUIRE_PIN, false)) }
+
+                // The screen stays on only while a transfer needs it.
+                LaunchedEffect(uiState.phase) { keepScreenOn(uiState.phase) }
 
                 // One silent check per launch, at most once a day, only with real internet.
                 LaunchedEffect(Unit) {
@@ -81,6 +95,7 @@ class MainActivity : ComponentActivity() {
                     installedVersion = installedVersion,
                     updateInfo = updateInfo,
                     updateStatus = updateStatus,
+                    requirePin = requirePin,
                     onPickMedia = {
                         runWithRequiredPermissions {
                             pickMediaLauncher.launch(
@@ -127,9 +142,33 @@ class MainActivity : ComponentActivity() {
                                 updateInfo = result.info
                             }
                         }
+                    },
+                    onShareText = { text -> TransferController.shareText(this, text) },
+                    onToggleRequirePin = { on ->
+                        requirePin = on
+                        prefs.edit().putBoolean(REQUIRE_PIN, on).apply()
                     }
                 )
             }
+        }
+
+        // The Quick Settings tile asks for the receive mode right away.
+        if (savedInstanceState == null &&
+            intent?.getBooleanExtra(EXTRA_AUTO_START_RECEIVE, false) == true
+        ) {
+            runWithRequiredPermissions { TransferController.startReceiveSession(this) }
+        }
+    }
+
+    /** Keeps the display on through the phases where the other device is working. */
+    private fun keepScreenOn(phase: TransferPhase) {
+        val keep = phase == TransferPhase.WAITING_CONNECTION ||
+            phase == TransferPhase.WAITING_APPROVAL ||
+            phase == TransferPhase.TRANSFERRING
+        if (keep) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 

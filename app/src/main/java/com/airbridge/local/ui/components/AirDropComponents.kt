@@ -53,6 +53,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -277,6 +279,18 @@ fun ActiveSessionPanel(
         mutableStateOf(!state.peerConnected)
     }
 
+    val haptic = LocalHapticFeedback.current
+    // A light buzz on the moments that matter, once per change.
+    LaunchedEffect(state.peerConnected) {
+        if (state.peerConnected) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    LaunchedEffect(state.pendingApproval) {
+        if (state.pendingApproval != null) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    LaunchedEffect(state.phase) {
+        if (state.phase == TransferPhase.COMPLETED) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
     // QR 1 -> QR 2 by itself once a device appears on the hotspot, best effort:
     // a light TCP probe of the subnet, no blind timer.
     LaunchedEffect(state.phase, state.isUsingHotspot, qrStep, state.serverUrl) {
@@ -361,6 +375,22 @@ fun ActiveSessionPanel(
 
         if (state.phase == TransferPhase.WAITING_CONNECTION && state.serverUrl != null) {
             Spacer(Modifier.height(16.dp))
+
+            if (state.pinRequired && state.sessionPin.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        text = "PIN: ${state.sessionPin}",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
 
             if (showQr) {
                 if (state.isUsingHotspot && state.hotspotInfo != null) {

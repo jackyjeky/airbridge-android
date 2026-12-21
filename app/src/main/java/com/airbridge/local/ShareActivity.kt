@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.components.ActiveSessionPanel
@@ -42,13 +45,12 @@ import com.airbridge.local.ui.theme.AirBridgeTheme
 class ShareActivity : ComponentActivity() {
 
     private var pendingUris: List<Uri> = emptyList()
+    private var pendingText: String? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        if (pendingUris.isNotEmpty()) {
-            TransferController.startSendSession(this, pendingUris)
-        }
+        startPending()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -56,17 +58,30 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         pendingUris = extractSharedUris(intent)
-        if (pendingUris.isEmpty()) {
+        pendingText = extractSharedText(intent)
+        if (pendingUris.isEmpty() && pendingText.isNullOrBlank()) {
             finish()
             return
         }
 
-        ensurePermissionsAndStart(pendingUris)
+        ensurePermissions()
 
         setContent {
             AirBridgeTheme {
                 val uiState by TransferController.uiState.collectAsState()
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+                // The screen stays on only while a transfer needs it.
+                LaunchedEffect(uiState.phase) {
+                    val keep = uiState.phase == TransferPhase.WAITING_CONNECTION ||
+                        uiState.phase == TransferPhase.WAITING_APPROVAL ||
+                        uiState.phase == TransferPhase.TRANSFERRING
+                    if (keep) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
 
                 ModalBottomSheet(
                     onDismissRequest = {
@@ -121,7 +136,7 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
-    private fun ensurePermissionsAndStart(uris: List<Uri>) {
+    private fun ensurePermissions() {
         val needed = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(Manifest.permission.NEARBY_WIFI_DEVICES)
@@ -134,9 +149,29 @@ class ShareActivity : ComponentActivity() {
         }
 
         if (needed.isEmpty()) {
-            TransferController.startSendSession(this, uris)
+            startPending()
         } else {
             permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    private fun startPending() {
+        val text = pendingText
+        if (pendingUris.isNotEmpty()) {
+            TransferController.startSendSession(this, pendingUris)
+        } else if (!text.isNullOrBlank()) {
+            TransferController.startTextSession(this, text)
+        }
+    }
+
+    private fun extractSharedText(intent: Intent?): String? {
+        if (intent == null) return null
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
+        return when {
+            text.isEmpty() -> null
+            subject.isEmpty() -> text
+            else -> "$subject\n$text"
         }
     }
 
