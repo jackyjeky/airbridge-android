@@ -79,6 +79,13 @@ android {
             excludes += "/META-INF/NOTICE*"
         }
     }
+
+    lint {
+        // Release lint resolves extra artifacts from Maven Central, which
+        // rate-limits the CI runners (HTTP 429). The compiler and the debug
+        // build still check the code; lint can be run by hand with `gradle lint`.
+        checkReleaseBuilds = false
+    }
 }
 
 dependencies {
