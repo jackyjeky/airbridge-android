@@ -3,6 +3,7 @@ package com.airbridge.local.storage
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -22,7 +23,7 @@ object MediaSaver {
         mimeType: String,
         channel: ByteReadChannel,
         onBytesWritten: (Long) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ): Uri? = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
         val safeMime = mimeType.ifBlank { "application/octet-stream" }
 
@@ -39,7 +40,7 @@ object MediaSaver {
         mimeType: String,
         channel: ByteReadChannel,
         onBytesWritten: (Long) -> Unit
-    ) {
+    ): Uri {
         val resolver = context.contentResolver
         val (collection, relativePath) = when {
             mimeType.startsWith("image/") ->
@@ -78,6 +79,7 @@ object MediaSaver {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
             resolver.update(uri, doneValues, null, null)
+            return uri
         } catch (e: Exception) {
             try { resolver.delete(uri, null, null) } catch (_: Exception) {}
             throw e
@@ -91,7 +93,7 @@ object MediaSaver {
         mimeType: String,
         channel: ByteReadChannel,
         onBytesWritten: (Long) -> Unit
-    ) {
+    ): Uri {
         val baseDir = when {
             mimeType.startsWith("image/") -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
             mimeType.startsWith("video/") -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
@@ -127,6 +129,7 @@ object MediaSaver {
             arrayOf(mimeType),
             null
         )
+        return Uri.fromFile(targetFile)
     }
 
     private fun sanitizeFileName(raw: String): String {

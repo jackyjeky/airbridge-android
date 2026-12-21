@@ -1,12 +1,16 @@
 package com.airbridge.local
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +28,8 @@ import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.service.TransferController
+import com.airbridge.local.storage.TransferHistoryStore
+import com.airbridge.local.storage.TransferRecord
 import com.airbridge.local.ui.screens.MainScreen
 import com.airbridge.local.ui.theme.AirBridgeTheme
 import com.airbridge.local.update.UpdateChecker
@@ -51,7 +57,11 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50)
     ) { uris ->
         if (uris.isNotEmpty()) {
-            TransferController.startSendSession(this, uris)
+            if (TransferController.uiState.value.phase == TransferPhase.IDLE) {
+                TransferController.startSendSession(this, uris)
+            } else {
+                TransferController.addOutgoingFiles(this, uris)
+            }
         }
     }
 
@@ -59,7 +69,11 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            TransferController.startSendSession(this, uris)
+            if (TransferController.uiState.value.phase == TransferPhase.IDLE) {
+                TransferController.startSendSession(this, uris)
+            } else {
+                TransferController.addOutgoingFiles(this, uris)
+            }
         }
     }
 
@@ -76,6 +90,8 @@ class MainActivity : ComponentActivity() {
                 var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
                 var updateStatus by remember { mutableStateOf<UpdateCheckResult>(UpdateCheckResult.Idle) }
                 var requirePin by remember { mutableStateOf(prefs.getBoolean(REQUIRE_PIN, false)) }
+                var history by remember { mutableStateOf(TransferHistoryStore.from(this@MainActivity).load()) }
+                var historyOpen by remember { mutableStateOf(false) }
 
                 // The screen stays on only while a transfer needs it.
                 LaunchedEffect(uiState.phase) { keepScreenOn(uiState.phase) }
@@ -147,6 +163,55 @@ class MainActivity : ComponentActivity() {
                     onToggleRequirePin = { on ->
                         requirePin = on
                         prefs.edit().putBoolean(REQUIRE_PIN, on).apply()
+                    },
+                    onAddFiles = {
+                        runWithRequiredPermissions {
+                            pickDocumentsLauncher.launch(arrayOf("*/*"))
+                        }
+                    },
+                    onAddText = { text -> TransferController.addOutgoingText(text) },
+                    history = history,
+                    historyOpen = historyOpen,
+                    onOpenHistory = {
+                        history = TransferHistoryStore.from(this@MainActivity).load()
+                        historyOpen = true
+                    },
+                    onCloseHistory = { historyOpen = false },
+                    onClearHistory = {
+                        history = TransferHistoryStore.from(this@MainActivity).clear()
+                    },
+                    onOpenRecord = { record ->
+                        val uri = record.contentUri?.let(Uri::parse)
+                        if (uri == null) {
+                            Toast.makeText(this, "File tidak tersedia lagi", Toast.LENGTH_SHORT).show()
+                        } else {
+                            try {
+                                startActivity(
+                                    Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "*/*")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(this, "Tidak ada aplikasi untuk membuka file ini", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onCopyRecord = { record ->
+                        val text = record.textContent ?: record.title
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("AirBridge", text))
+                        Toast.makeText(this, "Disalin", Toast.LENGTH_SHORT).show()
+                    },
+                    onResendRecord = { record ->
+                        when {
+                            record.type == TransferRecord.TEXT && record.textContent != null ->
+                                TransferController.shareText(this, record.textContent)
+                            record.contentUri != null ->
+                                TransferController.startSendSession(this, listOf(Uri.parse(record.contentUri)))
+                            else ->
+                                Toast.makeText(this, "Sumber file sudah tidak tersedia", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 )
             }

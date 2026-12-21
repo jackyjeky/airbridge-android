@@ -7,11 +7,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.airbridge.local.MainActivity
 
 class TransferForegroundService : Service() {
@@ -42,17 +44,7 @@ class TransferForegroundService : Service() {
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "AirBridge Transfer Lokal",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Menjaga koneksi Wi-Fi & server lokal aktif selama transfer berlangsung"
-            }
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
-        }
+        ensureChannel(this)
     }
 
     private fun buildNotification(contentText: String): Notification {
@@ -83,8 +75,49 @@ class TransferForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "airbridge_transfer_channel"
         private const val NOTIF_ID = 1042
+        private const val DONE_ID = 1043
         private const val ACTION_STOP = "com.airbridge.local.STOP_SERVICE"
         private const val EXTRA_STATUS = "extra_status"
+
+        fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "AirBridge Transfer Lokal",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Menjaga koneksi Wi-Fi & server lokal aktif selama transfer berlangsung"
+                }
+                context.getSystemService(NotificationManager::class.java)
+                    .createNotificationChannel(channel)
+            }
+        }
+
+        /** A short notice when a transfer ends; Android 13+ without the permission shows nothing. */
+        fun notifyComplete(context: Context, title: String, text: String) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+            ensureChannel(context)
+            val openIntent = Intent(context, MainActivity::class.java)
+            val openPi = PendingIntent.getActivity(
+                context, 0, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setAutoCancel(true)
+                .setContentIntent(openPi)
+                .build()
+            context.getSystemService(NotificationManager::class.java)?.notify(DONE_ID, notification)
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, TransferForegroundService::class.java)

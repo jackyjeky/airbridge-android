@@ -38,6 +38,9 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Session token and optional PIN.** Every session has a random token in its URL (`/s/<token>`); a 4-digit PIN can be required on top (off by default, shown next to the QR).
 - **Texts and links.** Share a link or a note from Android, or send one from the browser; it lands as a card with Copy and Open.
 - **Quick Settings tile.** One tap from Android's panel opens AirBridge ready to receive.
+- **A two-way room.** Once a device connects the session stays open: add files or texts from either side until you close it.
+- **Desktop drag and drop.** Drop files anywhere on the page (Windows, Mac, Linux, ChromeOS) and they go to Android.
+- **Local history.** The last 50 transfers (files and texts) are kept on the phone, with open, copy and resend.
 - **No paired accounts, no cloud, no telemetry.**
 
 ## Architecture

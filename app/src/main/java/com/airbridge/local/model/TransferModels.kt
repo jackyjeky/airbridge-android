@@ -88,6 +88,8 @@ data class TransferUiState(
     val outgoingTexts: List<TextNote> = emptyList(),
     /** Texts and links the browser sends here. */
     val incomingTexts: List<TextNote> = emptyList(),
+    /** Rises whenever files or texts are added to the running session. */
+    val outgoingRevision: Int = 0,
     /** Waktu lu balik dari Hotspot Offline ke Wi-Fi masih mungkin (ada Wi-Fi/hotspot lama). */
     val canReturnToWifi: Boolean = false,
     /** Perangkat lain sudah membuka halaman AirBridge di browser. */

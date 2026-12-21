@@ -16,6 +16,8 @@ import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.ServerCallbacks
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
+import com.airbridge.local.storage.TransferHistoryStore
+import com.airbridge.local.storage.TransferRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +37,7 @@ import kotlinx.coroutines.sync.withPermit
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
@@ -66,6 +69,11 @@ object TransferController : ServerCallbacks {
     private val activeIds = mutableSetOf<String>()
     private var activeDownloads = 0
 
+    /** Where history goes; set when a session starts. */
+    private var appContext: Context? = null
+    private var lastSavedUri: Uri? = null
+    private var batchRecorded = false
+
     /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
@@ -83,6 +91,7 @@ object TransferController : ServerCallbacks {
 
     fun startSendSession(context: Context, uris: List<Uri>) {
         val appCtx = context.applicationContext
+        appContext = appCtx
         scope.launch {
             stopInternal(appCtx, resetToIdle = false)
             val resolved = FileResolver.resolveUris(appCtx, uris)
@@ -126,6 +135,7 @@ object TransferController : ServerCallbacks {
 
     fun startReceiveSession(context: Context) {
         val appCtx = context.applicationContext
+        appContext = appCtx
         scope.launch {
             stopInternal(appCtx, resetToIdle = false)
             val (token, pinRequired, pin) = freshSession(appCtx)
@@ -159,6 +169,7 @@ object TransferController : ServerCallbacks {
     /** Starts a session that shares text or a link only (from the share sheet or the app). */
     fun startTextSession(context: Context, text: String) {
         val appCtx = context.applicationContext
+        appContext = appCtx
         val note = text.trim()
         if (note.isEmpty()) return
         scope.launch {
@@ -190,6 +201,55 @@ object TransferController : ServerCallbacks {
         }
     }
 
+    /** Adds more files to the running session without touching its network or token. */
+    fun addOutgoingFiles(context: Context, uris: List<Uri>) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        scope.launch {
+            val resolved = FileResolver.resolveUris(appCtx, uris)
+            if (resolved.isEmpty()) return@launch
+            _uiState.update {
+                val files = it.filesToSend + resolved
+                it.copy(
+                    filesToSend = files,
+                    totalBytes = files.sumOf { f -> f.size },
+                    outgoingRevision = it.outgoingRevision + 1,
+                    statusMessage = "${resolved.size} file ditambahkan ke sesi"
+                )
+            }
+        }
+    }
+
+    /** Adds a text or link to the running session. */
+    fun addOutgoingText(text: String) {
+        val note = text.trim()
+        if (note.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                outgoingTexts = it.outgoingTexts + TextNote(note),
+                outgoingRevision = it.outgoingRevision + 1
+            )
+        }
+        val state = _uiState.value
+        remember(
+            TransferRecord(
+                id = UUID.randomUUID().toString(),
+                direction = TransferRecord.SENT,
+                type = TransferRecord.TEXT,
+                title = note.take(60),
+                itemCount = 1,
+                totalBytes = note.toByteArray().size.toLong(),
+                durationMs = 0,
+                avgSpeedBytesPerSec = 0,
+                peerDeviceName = state.peerDeviceName,
+                timestampMs = System.currentTimeMillis(),
+                textContent = note
+            ),
+            "Teks dikirim ke ${state.peerDeviceName}",
+            note.take(80)
+        )
+    }
+
     /** Adds text to the running session, or starts one for it. */
     fun shareText(context: Context, text: String) {
         val note = text.trim()
@@ -197,7 +257,7 @@ object TransferController : ServerCallbacks {
         if (_uiState.value.phase == TransferPhase.IDLE) {
             startTextSession(context, note)
         } else {
-            _uiState.update { it.copy(outgoingTexts = it.outgoingTexts + TextNote(note)) }
+            addOutgoingText(note)
         }
     }
 
@@ -208,6 +268,7 @@ object TransferController : ServerCallbacks {
      */
     fun switchSessionNetwork(context: Context, forceHotspot: Boolean) {
         val appCtx = context.applicationContext
+        appContext = appCtx
         scope.launch {
             val state = _uiState.value
             if (state.mode == TransferMode.IDLE) return@launch
@@ -444,6 +505,7 @@ object TransferController : ServerCallbacks {
 
     fun stopSession(context: Context) {
         val appCtx = context.applicationContext
+        appContext = appCtx
         scope.launch {
             stopInternal(appCtx, resetToIdle = true)
         }
@@ -472,9 +534,39 @@ object TransferController : ServerCallbacks {
         batchTotalBytes = 0L
         completedBatchBytes = 0L
         batchCompleteRequested = false
+        batchRecorded = false
         downloadedIds.clear()
         activeIds.clear()
         activeDownloads = 0
+    }
+
+    /** Adds one record to the local history and shows a short notice. */
+    private fun remember(record: TransferRecord, noticeTitle: String, noticeText: String) {
+        val context = appContext ?: return
+        TransferHistoryStore.from(context).add(record)
+        TransferForegroundService.notifyComplete(context, noticeTitle, noticeText)
+    }
+
+    private fun recordSentFiles(itemCount: Int, totalBytes: Long, title: String, uri: String?) {
+        val state = _uiState.value
+        val duration = (System.currentTimeMillis() - transferStartMs).coerceAtLeast(1L)
+        remember(
+            TransferRecord(
+                id = UUID.randomUUID().toString(),
+                direction = TransferRecord.SENT,
+                type = TransferRecord.FILE,
+                title = title,
+                itemCount = itemCount,
+                totalBytes = totalBytes,
+                durationMs = duration,
+                avgSpeedBytesPerSec = totalBytes * 1000 / duration,
+                peerDeviceName = state.peerDeviceName,
+                timestampMs = System.currentTimeMillis(),
+                contentUri = uri
+            ),
+            "Terkirim ke ${state.peerDeviceName}",
+            "$itemCount file"
+        )
     }
 
     // --- ServerCallbacks Implementation ---
@@ -535,6 +627,8 @@ object TransferController : ServerCallbacks {
                     statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
                 )
             }
+            val item = _uiState.value.filesToSend.firstOrNull { it.id == id }
+            recordSentFiles(1, size, item?.name ?: "File", item?.uri?.toString())
             return
         }
         finishBatchIfDone()
@@ -550,6 +644,24 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(incomingTexts = (it.incomingTexts + TextNote(text)).takeLast(20))
         }
+        val state = _uiState.value
+        remember(
+            TransferRecord(
+                id = UUID.randomUUID().toString(),
+                direction = TransferRecord.RECEIVED,
+                type = TransferRecord.TEXT,
+                title = text.take(60),
+                itemCount = 1,
+                totalBytes = text.toByteArray().size.toLong(),
+                durationMs = 0,
+                avgSpeedBytesPerSec = 0,
+                peerDeviceName = state.peerDeviceName,
+                timestampMs = System.currentTimeMillis(),
+                textContent = text
+            ),
+            "Teks diterima dari ${state.peerDeviceName}",
+            text.take(80)
+        )
     }
 
     /** Ends the batch once every file went, or the browser said it triggered them all. */
@@ -568,6 +680,10 @@ object TransferController : ServerCallbacks {
                 speedBytesPerSec = (sent / elapsedSec).toLong(),
                 statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
             )
+        }
+        if (!batchRecorded) {
+            batchRecorded = true
+            recordSentFiles(downloadedIds.size, batchTotalBytes, "${downloadedIds.size} file", null)
         }
     }
 
@@ -617,6 +733,13 @@ object TransferController : ServerCallbacks {
                 statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
             )
         }
+        val files = _uiState.value.filesToSend
+        recordSentFiles(
+            files.size,
+            sent,
+            if (files.size == 1) files.first().name else "ZIP ${files.size} file",
+            null
+        )
     }
 
     override fun onTransferDeclinedByPeer() {
@@ -654,7 +777,8 @@ object TransferController : ServerCallbacks {
         }
     }
 
-    override fun onIncomingFileSaved() {
+    override fun onIncomingFileSaved(uri: Uri?) {
+        lastSavedUri = uri ?: lastSavedUri
         _uiState.update { it.copy(receivedCount = it.receivedCount + 1) }
     }
 
@@ -670,5 +794,25 @@ object TransferController : ServerCallbacks {
                 statusMessage = "${it.receivedCount} file tersimpan di Galeri / AirBridge"
             )
         }
+        val state = _uiState.value
+        val duration = (System.currentTimeMillis() - transferStartMs).coerceAtLeast(1L)
+        remember(
+            TransferRecord(
+                id = UUID.randomUUID().toString(),
+                direction = TransferRecord.RECEIVED,
+                type = TransferRecord.FILE,
+                title = "${state.receivedCount} file",
+                itemCount = state.receivedCount,
+                totalBytes = state.totalBytes,
+                durationMs = duration,
+                avgSpeedBytesPerSec = avgSpeed,
+                peerDeviceName = state.peerDeviceName,
+                timestampMs = System.currentTimeMillis(),
+                contentUri = lastSavedUri?.toString()
+            ),
+            "Diterima dari ${state.peerDeviceName}",
+            "${state.receivedCount} file"
+        )
+        lastSavedUri = null
     }
 }

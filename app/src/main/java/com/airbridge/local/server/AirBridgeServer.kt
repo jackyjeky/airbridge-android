@@ -1,6 +1,7 @@
 package com.airbridge.local.server
 
 import android.content.Context
+import android.net.Uri
 import com.airbridge.local.model.IncomingFileMeta
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.TransferMode
@@ -57,7 +58,7 @@ interface ServerCallbacks {
     fun onIncomingUploadRequest(request: IncomingTransferRequest)
     fun getApprovalStatus(transferId: String): String
     fun onIncomingUploadStarted(fileName: String)
-    fun onIncomingFileSaved()
+    fun onIncomingFileSaved(uri: Uri?)
     fun onIncomingUploadCompleted()
     fun onPeerConnected(peerName: String)
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean)
@@ -193,6 +194,7 @@ class AirBridgeServer(
                                 put("deviceName", st.deviceName)
                                 put("peerName", peerLabel(call))
                                 put("pinRequired", st.pinRequired)
+                                put("outgoingRevision", st.outgoingRevision)
                                 val texts = JSONArray()
                                 st.outgoingTexts.forEach { note ->
                                     texts.put(JSONObject().put("text", note.text).put("at", note.at))
@@ -224,6 +226,7 @@ class AirBridgeServer(
                                 put("totalBytes", st.totalBytes)
                                 put("speedBytesPerSec", st.speedBytesPerSec)
                                 put("currentFileName", st.currentFileName)
+                                put("outgoingRevision", st.outgoingRevision)
                                 val texts = JSONArray()
                                 st.outgoingTexts.forEach { note ->
                                     texts.put(JSONObject().put("text", note.text).put("at", note.at))
@@ -443,7 +446,7 @@ class AirBridgeServer(
 
                             callbacks.onIncomingUploadStarted(fileName)
                             val channel = call.receiveChannel()
-                            MediaSaver.saveIncomingStream(
+                            val savedUri = MediaSaver.saveIncomingStream(
                                 context = appContext,
                                 fileName = fileName,
                                 mimeType = mime,
@@ -451,7 +454,7 @@ class AirBridgeServer(
                             ) { written ->
                                 callbacks.onProgressDelta(written, fileName)
                             }
-                            callbacks.onIncomingFileSaved()
+                            callbacks.onIncomingFileSaved(savedUri)
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 

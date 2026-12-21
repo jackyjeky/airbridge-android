@@ -24,8 +24,8 @@ android {
         applicationId = "com.airbridge.local"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -120,4 +120,6 @@ dependencies {
 
     // Plain JVM tests for the pure logic (device names, versions).
     testImplementation("junit:junit:4.13.2")
+    // The real org.json, so the history store is tested without Android.
+    testImplementation("org.json:json:20240303")
 }

@@ -470,6 +470,17 @@
         <button class="btn-secondary hidden" id="btnZipDownload" style="margin-top: 10px;">
           Unduh sebagai 1 ZIP (Store 0%, tanpa kompresi)
         </button>
+
+        <div class="tip-note" style="text-align: left;">
+          <strong style="display: block; margin-bottom: 8px;">Kirim balik ke Android</strong>
+          <input type="file" id="backFileInput" multiple class="hidden" />
+          <button class="btn-secondary" id="btnBackFiles" style="margin-top: 0;">Pilih File untuk Dikirim Balik</button>
+          <textarea id="backTextInput" rows="2" placeholder="Teks atau link…"
+            style="width: 100%; box-sizing: border-box; border: 1px solid var(--divider); border-radius: 12px;
+            padding: 10px; margin-top: 8px; font: inherit; font-size: 14px; background: var(--surface-sub);
+            color: var(--text-primary); resize: vertical;"></textarea>
+          <button class="btn-secondary" id="btnBackText" style="margin-top: 8px;">Kirim Teks</button>
+        </div>
       </div>
 
       <div class="action-split">
@@ -557,6 +568,16 @@
       <h1 class="card-title" id="doneTitle">Transfer Selesai</h1>
       <p class="card-subtitle" id="doneSubtitle">File tersimpan utuh tanpa penurunan kualitas.</p>
       <button class="btn-primary" id="btnReset">Kirim / Cek Lagi</button>
+    </div>
+  </div>
+
+  <!-- Dropping files anywhere on the page sends them to Android (desktop browsers). -->
+  <div id="dropOverlay" class="hidden" style="position: fixed; inset: 0; z-index: 50; align-items: center;
+    justify-content: center; background: rgba(0, 122, 255, 0.14); border: 3px dashed var(--accent);
+    border-radius: 24px; margin: 12px; pointer-events: none;">
+    <div style="font-size: 20px; font-weight: 700; color: var(--accent); background: var(--card-bg);
+      padding: 18px 26px; border-radius: 18px; backdrop-filter: blur(18px);">
+      Lepaskan file di sini untuk mengirim
     </div>
   </div>
 
@@ -681,6 +702,8 @@
         }
         if (!res.ok) throw new Error('Server tidak merespons');
         sessionInfo = await res.json();
+        lastRevision = sessionInfo.outgoingRevision ?? 0;
+        startRoomPolling();
 
         const dev = sessionInfo.deviceName || 'Android';
         if (sessionInfo.mode === 'SEND') {
@@ -886,15 +909,20 @@
     document.getElementById('fileInputMedia').addEventListener('change', handleFilePicked);
     document.getElementById('fileInputAny').addEventListener('change', handleFilePicked);
 
-    document.getElementById('btnStartUpload').addEventListener('click', async () => {
-      if (selectedFiles.length === 0) return;
+    document.getElementById('btnStartUpload').addEventListener('click', () => {
+      if (selectedFiles.length > 0) startUpload(selectedFiles);
+    });
+
+    // One upload run: browser -> Android, with Android's approval in the middle.
+    async function startUpload(files) {
+      if (!files || files.length === 0) return;
       await acquireWakeLock();
       const dev = sessionInfo?.deviceName || 'Android';
-      const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+      const totalSize = files.reduce((acc, f) => acc + f.size, 0);
 
       document.getElementById('waitingTitle').textContent = 'Menunggu ' + dev + '…';
       document.getElementById('waitingSubtitle').textContent =
-        `Ketuk "Terima" di layar ${dev} untuk menerima ${selectedFiles.length} file (${formatBytes(totalSize)}).`;
+        `Ketuk "Terima" di layar ${dev} untuk menerima ${files.length} file (${formatBytes(totalSize)}).`;
       showView('viewWaitingApproval');
 
       try {
@@ -903,7 +931,7 @@
           headers: authHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             senderName: senderName(),
-            files: selectedFiles.map(f => ({
+            files: files.map(f => ({
               name: f.name,
               size: f.size,
               mime: f.type || 'application/octet-stream'
@@ -927,9 +955,9 @@
         let uploadedBase = 0;
         const startTime = performance.now();
 
-        for (let i = 0; i < selectedFiles.length; i++) {
-          const file = selectedFiles[i];
-          document.getElementById('progressTitle').textContent = `Mengirim (${i + 1}/${selectedFiles.length})`;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          document.getElementById('progressTitle').textContent = `Mengirim (${i + 1}/${files.length})`;
           await uploadSingleFile(transferId, i, file, (loaded) => {
             const totalLoaded = uploadedBase + loaded;
             const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
@@ -944,11 +972,11 @@
 
         await fetch(API + '/api/upload/complete?transferId=' + encodeURIComponent(transferId), { method: 'POST', headers: authHeaders() });
         setRingProgress(100, 0);
-        showDone('✓', 'Terkirim ke ' + dev + '!', `${selectedFiles.length} file (${formatBytes(totalSize)}) sudah langsung masuk Galeri / Folder AirBridge.`, false);
+        showDone('✓', 'Terkirim ke ' + dev + '!', `${files.length} file (${formatBytes(totalSize)}) sudah masuk penyimpanan Android.`, false);
       } catch (err) {
         showDone('⚠️', 'Gagal Mengirim', err.message || 'Koneksi terputus saat transfer.', true);
       }
-    });
+    }
 
     function waitForApproval(transferId) {
       return new Promise((resolve, reject) => {
@@ -1084,6 +1112,103 @@
       }
       setTimeout(() => { button.textContent = 'Kirim Teks ke Android'; }, 1800);
     });
+
+    // --- THE TWO-WAY ROOM ---
+    // New files or texts from Android show up without a reload. Polls only
+    // while the tab is visible.
+    let lastRevision = 0;
+    let roomTimer = null;
+
+    async function roomTick() {
+      if (document.visibilityState !== 'visible' || !sessionInfo) return;
+      try {
+        const res = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
+        if (!res.ok) return;
+        const status = await res.json();
+        const revision = status.outgoingRevision ?? 0;
+        if (revision !== lastRevision) {
+          lastRevision = revision;
+          await refreshLists();
+        }
+      } catch (_) {}
+    }
+
+    async function refreshLists() {
+      try {
+        const res = await fetch(API + '/api/info?device=' + encodeURIComponent(CLIENT_DEVICE), { cache: 'no-store', headers: authHeaders() });
+        if (!res.ok) return;
+        const info = await res.json();
+        sessionInfo = info;
+        if (!document.getElementById('viewReceiveOffer').classList.contains('hidden')) {
+          renderReceiveOffer(info.deviceName || 'Android', info);
+        }
+      } catch (_) {}
+    }
+
+    function startRoomPolling() {
+      if (roomTimer) clearInterval(roomTimer);
+      roomTimer = setInterval(roomTick, 1500);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') roomTick();
+    });
+
+    // --- SEND BACK FROM THE BROWSER ---
+    async function postText(text) {
+      try {
+        const res = await fetch(API + '/api/text', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ text })
+        });
+        return res.ok;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    document.getElementById('btnBackFiles').addEventListener('click', () => {
+      document.getElementById('backFileInput').click();
+    });
+    document.getElementById('backFileInput').addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (files.length > 0) startUpload(files);
+    });
+    document.getElementById('btnBackText').addEventListener('click', async () => {
+      const input = document.getElementById('backTextInput');
+      const text = input.value.trim();
+      if (text && await postText(text)) input.value = '';
+    });
+
+    // --- DRAG AND DROP (desktop browsers) ---
+    if (!/iPhone|iPad|Android/i.test(navigator.userAgent)) {
+      const overlay = document.getElementById('dropOverlay');
+      let depth = 0;
+      const hide = () => {
+        depth = 0;
+        overlay.classList.add('hidden');
+      };
+      window.addEventListener('dragenter', (event) => {
+        const types = Array.from(event.dataTransfer?.types || []);
+        if (!types.includes('Files')) return;
+        event.preventDefault();
+        depth += 1;
+        overlay.classList.remove('hidden');
+      });
+      window.addEventListener('dragover', (event) => event.preventDefault());
+      window.addEventListener('dragleave', (event) => {
+        event.preventDefault();
+        depth -= 1;
+        if (depth <= 0) hide();
+      });
+      window.addEventListener('drop', (event) => {
+        event.preventDefault();
+        hide();
+        const files = Array.from(event.dataTransfer?.files || []);
+        if (files.length > 0) startUpload(files);
+      });
+    }
 
     loadSession();
   </script>

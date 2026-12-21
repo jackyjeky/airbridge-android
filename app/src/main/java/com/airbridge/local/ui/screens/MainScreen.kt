@@ -3,6 +3,7 @@ package com.airbridge.local.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,14 +30,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -53,12 +61,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
+import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.storage.TransferRecord
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.components.IncomingApprovalDialog
 import com.airbridge.local.ui.theme.AppleGreen
@@ -81,7 +92,17 @@ fun MainScreen(
     onDismissUpdate: () -> Unit,
     onCheckUpdate: () -> Unit,
     onShareText: (String) -> Unit,
-    onToggleRequirePin: (Boolean) -> Unit
+    onToggleRequirePin: (Boolean) -> Unit,
+    onAddFiles: () -> Unit,
+    onAddText: (String) -> Unit,
+    history: List<TransferRecord>,
+    historyOpen: Boolean,
+    onOpenHistory: () -> Unit,
+    onCloseHistory: () -> Unit,
+    onClearHistory: () -> Unit,
+    onOpenRecord: (TransferRecord) -> Unit,
+    onCopyRecord: (TransferRecord) -> Unit,
+    onResendRecord: (TransferRecord) -> Unit
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
@@ -93,6 +114,17 @@ fun MainScreen(
             request = req,
             onDecline = { onRespondApproval(req.transferId, false) },
             onAccept = { onRespondApproval(req.transferId, true) }
+        )
+    }
+
+    if (historyOpen) {
+        HistorySheet(
+            records = history,
+            onClose = onCloseHistory,
+            onClear = onClearHistory,
+            onOpen = onOpenRecord,
+            onCopy = onCopyRecord,
+            onResend = onResendRecord
         )
     }
 
@@ -119,33 +151,42 @@ fun MainScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${state.deviceName} â€¢ 0% Kuota Internet",
+                    text = "${state.deviceName} • 0% Kuota Internet",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = AppleGreen.copy(alpha = 0.14f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenHistory) {
+                    Icon(
+                        imageVector = Icons.Rounded.History,
+                        contentDescription = "Riwayat transfer",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = AppleGreen.copy(alpha = 0.14f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(AppleGreen)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Offline Lokal",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppleGreen
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(AppleGreen)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Offline Lokal",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppleGreen
+                        )
+                    }
                 }
             }
         }
@@ -173,6 +214,8 @@ fun MainScreen(
                     onStop = onStopSession,
                     onSwitchToHotspot = onSwitchToHotspot,
                     onSwitchToWifi = onSwitchToWifi,
+                    onAddFiles = onAddFiles,
+                    onAddText = onAddText,
                     modifier = Modifier.padding(22.dp)
                 )
             }
@@ -601,6 +644,118 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
                 )
             }
             Switch(checked = requirePin, onCheckedChange = onToggle)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistorySheet(
+    records: List<TransferRecord>,
+    onClose: () -> Unit,
+    onClear: () -> Unit,
+    onOpen: (TransferRecord) -> Unit,
+    onCopy: (TransferRecord) -> Unit,
+    onResend: (TransferRecord) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Riwayat Transfer",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onClear, enabled = records.isNotEmpty()) {
+                    Text("Hapus Semua")
+                }
+            }
+            if (records.isEmpty()) {
+                Text(
+                    text = "Belum ada transfer.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(records, key = { it.id }) { record ->
+                        HistoryRow(record, onOpen, onCopy, onResend)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Tutup")
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(
+    record: TransferRecord,
+    onOpen: (TransferRecord) -> Unit,
+    onCopy: (TransferRecord) -> Unit,
+    onResend: (TransferRecord) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (record.direction == TransferRecord.SENT) "↑" else "↓",
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(28.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = record.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${record.peerDeviceName} • ${formatFileSize(record.totalBytes)} • " +
+                    "${formatFileSize(record.avgSpeedBytesPerSec)}/s • " +
+                    DateUtils.getRelativeTimeSpanString(record.timestampMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        when {
+            record.type == TransferRecord.TEXT -> Row {
+                TextButton(onClick = { onCopy(record) }) { Text("Salin") }
+                TextButton(onClick = { onResend(record) }) { Text("Kirim Ulang") }
+            }
+            record.direction == TransferRecord.RECEIVED && record.contentUri != null ->
+                TextButton(onClick = { onOpen(record) }) { Text("Buka") }
+            record.direction == TransferRecord.SENT && record.contentUri != null ->
+                TextButton(onClick = { onResend(record) }) { Text("Kirim Ulang") }
         }
     }
 }

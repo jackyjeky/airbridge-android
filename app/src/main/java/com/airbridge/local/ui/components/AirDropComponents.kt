@@ -34,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -269,6 +270,8 @@ fun ActiveSessionPanel(
     onStop: () -> Unit,
     onSwitchToHotspot: () -> Unit,
     onSwitchToWifi: () -> Unit,
+    onAddFiles: () -> Unit,
+    onAddText: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var qrStep by remember(state.isUsingHotspot, state.serverUrl) {
@@ -278,6 +281,8 @@ fun ActiveSessionPanel(
     var showQr by remember(state.peerConnected, state.phase) {
         mutableStateOf(!state.peerConnected)
     }
+    var textOpen by remember { mutableStateOf(false) }
+    var roomText by remember { mutableStateOf("") }
 
     val haptic = LocalHapticFeedback.current
     // A light buzz on the moments that matter, once per change.
@@ -448,6 +453,54 @@ fun ActiveSessionPanel(
             )
         }
 
+        if (state.peerConnected) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Ruang sesi dua arah • tetap terbuka sampai ditutup",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onAddFiles, modifier = Modifier.weight(1f)) {
+                    Text("+ Kirim File")
+                }
+                OutlinedButton(onClick = { textOpen = !textOpen }, modifier = Modifier.weight(1f)) {
+                    Text("+ Kirim Teks")
+                }
+            }
+            if (textOpen) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = roomText,
+                    onValueChange = { roomText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Teks atau link...") },
+                    maxLines = 3,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = {
+                        val note = roomText.trim()
+                        if (note.isNotEmpty()) {
+                            onAddText(note)
+                            roomText = ""
+                            textOpen = false
+                        }
+                    },
+                    enabled = roomText.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Kirim")
+                }
+            }
+        }
+
         Spacer(Modifier.height(20.dp))
 
         OutlinedButton(
@@ -458,7 +511,11 @@ fun ActiveSessionPanel(
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(
-                text = if (state.phase == TransferPhase.COMPLETED) "Selesai" else "Batalkan Sesi",
+                text = when {
+                    state.peerConnected -> "Tutup Sesi"
+                    state.phase == TransferPhase.COMPLETED -> "Selesai"
+                    else -> "Batalkan Sesi"
+                },
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp
             )
