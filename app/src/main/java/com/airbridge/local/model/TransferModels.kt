@@ -70,9 +70,11 @@ data class TransferUiState(
     val pendingApproval: IncomingTransferRequest? = null,
     val statusMessage: String = "",
     val errorMessage: String? = null,
+    /** The device on the other end, as its browser named it ("iPhone", "Windows PC"). */
+    val peerDeviceName: String = "Perangkat",
     /** Waktu lu balik dari Hotspot Offline ke Wi-Fi masih mungkin (ada Wi-Fi/hotspot lama). */
     val canReturnToWifi: Boolean = false,
-    /** iPhone sudah membuka halaman AirBridge di Safari. */
+    /** Perangkat lain sudah membuka halaman AirBridge di browser. */
     val peerConnected: Boolean = false,
     /** Sesi sekarang di Hotspot Offline karena dipilih pengguna, bukan otomatis. */
     val manualHotspotOverride: Boolean = false

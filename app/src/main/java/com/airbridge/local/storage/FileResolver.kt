@@ -53,7 +53,7 @@ object FileResolver {
     }
 
     /**
-     * Membuat thumbnail ringan HANYA untuk pratinjau kartu AirDrop di Safari.
+     * Membuat thumbnail ringan HANYA untuk pratinjau kartu AirDrop di browser.
      * File asli saat unduh tetap dikirim 100% mentah (bit-for-bit) tanpa decode!
      */
     fun generatePreviewThumbnail(context: Context, item: SharedFileItem): ByteArray? {

@@ -31,6 +31,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
+import com.airbridge.local.network.DeviceDetector
+import io.ktor.server.application.ApplicationCall
 import io.ktor.utils.io.ByteWriteChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,7 +56,7 @@ interface ServerCallbacks {
     fun onIncomingUploadStarted(fileName: String)
     fun onIncomingFileSaved()
     fun onIncomingUploadCompleted()
-    fun onPeerConnected()
+    fun onPeerConnected(peerName: String)
 }
 
 class AirBridgeServer(
@@ -66,6 +68,13 @@ class AirBridgeServer(
     private var activePort: Int = 8080
 
     private val streamBufferSize = 256 * 1024 // 256 KB high-speed Wi-Fi buffer
+
+    /** The device name from the request's User-Agent or the page's hint. */
+    private fun peerLabel(call: ApplicationCall): String =
+        DeviceDetector.parsePeerLabel(
+            call.request.headers["User-Agent"],
+            call.request.queryParameters["device"]
+        )
 
     fun start(): Int {
         stop()
@@ -85,10 +94,10 @@ class AirBridgeServer(
                     }
 
                     routing {
-                        // 1. Halaman Web Safari bergaya AirDrop
+                        // 1. Halaman web bergaya AirDrop
                         get("/") {
                             if (callbacks.getCurrentState().phase == TransferPhase.WAITING_CONNECTION) {
-                                callbacks.onPeerConnected()
+                                callbacks.onPeerConnected(peerLabel(call))
                             }
                             call.respondText(htmlContent, ContentType.Text.Html)
                         }
@@ -96,12 +105,13 @@ class AirBridgeServer(
                         // 2. Info sesi aktif (Mode Kirim / Mode Terima)
                         get("/api/info") {
                             if (callbacks.getCurrentState().phase == TransferPhase.WAITING_CONNECTION) {
-                                callbacks.onPeerConnected()
+                                callbacks.onPeerConnected(peerLabel(call))
                             }
                             val st = callbacks.getCurrentState()
                             val json = JSONObject().apply {
                                 put("mode", st.mode.name)
                                 put("deviceName", st.deviceName)
+                                put("peerName", peerLabel(call))
                                 put("phase", st.phase.name)
                                 put("totalSize", st.filesToSend.sumOf { it.size })
                                 val arr = JSONArray()
@@ -119,7 +129,7 @@ class AirBridgeServer(
                             call.respondText(json.toString(), ContentType.Application.Json)
                         }
 
-                        // 3. Polling progress real-time untuk sinkronisasi ring Safari
+                        // 3. Polling progress real-time untuk sinkronisasi ring browser
                         get("/api/status") {
                             val st = callbacks.getCurrentState()
                             val json = JSONObject().apply {
@@ -242,13 +252,13 @@ class AirBridgeServer(
                             }
                         }
 
-                        // 6. Tolak transfer dari sisi Safari
+                        // 6. Tolak transfer dari sisi browser
                         post("/api/decline") {
                             callbacks.onTransferDeclinedByPeer()
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 
-                        // 7. iPhone meminta izin mengirim file ke Android
+                        // 7. Perangkat lain meminta izin mengirim file ke Android
                         post("/api/upload/request") {
                             val st = callbacks.getCurrentState()
                             if (st.mode != TransferMode.RECEIVE) {
@@ -256,7 +266,12 @@ class AirBridgeServer(
                             }
                             val body = call.receiveText()
                             val json = JSONObject(body)
-                            val senderName = json.optString("senderName", "iPhone")
+                            val typed = json.optString("senderName").trim()
+                            val senderName = if (typed.isEmpty() || DeviceDetector.isGeneric(typed)) {
+                                peerLabel(call)
+                            } else {
+                                typed
+                            }
                             val filesArr = json.optJSONArray("files") ?: JSONArray()
                             val metas = mutableListOf<IncomingFileMeta>()
                             var totalSize = 0L
@@ -288,7 +303,7 @@ class AirBridgeServer(
                             )
                         }
 
-                        // 8. Safari cek apakah pengguna Android sudah menekan "Terima"
+                        // 8. Browser cek apakah pengguna Android sudah menekan "Terima"
                         get("/api/upload/approval/{id}") {
                             val id = call.parameters["id"] ?: ""
                             val status = callbacks.getApprovalStatus(id)
@@ -305,7 +320,7 @@ class AirBridgeServer(
                                 return@put call.respond(HttpStatusCode.Forbidden, "Belum disetujui")
                             }
                             val fileName = call.request.queryParameters["name"]
-                                ?: "iphone_${System.currentTimeMillis()}"
+                                ?: "airbridge_${System.currentTimeMillis()}"
                             val mime = call.request.queryParameters["mime"]
                                 ?: "application/octet-stream"
 

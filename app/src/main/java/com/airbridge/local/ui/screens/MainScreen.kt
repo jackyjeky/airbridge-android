@@ -81,7 +81,7 @@ fun MainScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
     val isSessionActive = state.phase != TransferPhase.IDLE
 
-    // Pop-up Konfirmasi ala AirDrop ketika iPhone ingin mengirim file
+    // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
         IncomingApprovalDialog(
             request = req,
@@ -113,7 +113,7 @@ fun MainScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${state.deviceName} • 0% Kuota Internet",
+                    text = "${state.deviceName} â€¢ 0% Kuota Internet",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -182,14 +182,14 @@ fun MainScreen(
                 TabSegment(
                     selected = selectedTab == 0,
                     icon = Icons.Rounded.ArrowUpward,
-                    title = "Kirim ke iPhone",
+                    title = "Kirim File",
                     onClick = { selectedTab = 0 },
                     modifier = Modifier.weight(1f)
                 )
                 TabSegment(
                     selected = selectedTab == 1,
                     icon = Icons.Rounded.ArrowDownward,
-                    title = "Terima dari iPhone",
+                    title = "Terima File",
                     onClick = { selectedTab = 1 },
                     modifier = Modifier.weight(1f)
                 )
@@ -255,7 +255,7 @@ fun MainScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Ketuk untuk buka Penghemat Baterai → pilih 'Tanpa pembatasan' agar kirim video besar lancar.",
+                            text = "Ketuk untuk buka Penghemat Baterai â†’ pilih 'Tanpa pembatasan' agar kirim video besar lancar.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -421,14 +421,14 @@ private fun SendIdleCard(
         Spacer(Modifier.height(14.dp))
 
         Text(
-            text = "Kirim Resolusi Asli ke iPhone",
+            text = "Kirim Resolusi Asli",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "iPhone tidak perlu install aplikasi apa pun. Kamu juga bisa langsung klik Share dari Galeri!",
+            text = "Perangkat lain tidak perlu install aplikasi apa pun. Kamu juga bisa langsung klik Share dari Galeri!",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -492,14 +492,14 @@ private fun ReceiveIdleCard(
         Spacer(Modifier.height(14.dp))
 
         Text(
-            text = "Terima File dari iPhone",
+            text = "Terima File dari Perangkat Lain",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Nyalakan radar penerima. Temanmu yang pakai iPhone cukup scan QR, pilih foto/video dari Safari, dan file langsung masuk Galeri Android-mu.",
+            text = "Nyalakan radar penerima. Perangkat lain cukup scan QR, pilih foto/video dari browser, dan file langsung masuk Galeri Android-mu.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -516,7 +516,7 @@ private fun ReceiveIdleCard(
         ) {
             Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Mulai Terima dari iPhone", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("Mulai Terima File", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
     }
 }

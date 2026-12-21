@@ -86,7 +86,7 @@ class ShareActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "AirBridge ke iPhone",
+                            text = "Kirim via AirBridge",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )

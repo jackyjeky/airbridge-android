@@ -1,6 +1,6 @@
 # AirBridge
 
-**Offline, two-way file transfer between Android and iPhone.** No internet, no iOS app, and no re-compression: the files arrive exactly as they left.
+**Offline, two-way file transfer between Android and any other device's browser.** iPhone, iPad, Mac, Windows, Linux or ChromeOS: no internet, no app on the other side, and no re-compression — the files arrive exactly as they left.
 
 **⬇️ [Download the latest APK](https://github.com/jackyjeky/airbridge-android/releases/latest)**
 
@@ -25,7 +25,8 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 ## Features
 
 - **One smart flow.** There is no mode switch: AirBridge uses a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else it turns on its own offline hotspot. During a session you can switch back and forth (`Hotspot Offline` / `Kembali ke Wi-Fi`) without losing the picked files.
-- **Two directions.** Android → iPhone (share sheet or the app) and iPhone → Android (upload from Safari).
+- **Two directions.** Android → any browser (share sheet or the app) and any browser → Android (upload from the page).
+- **Knows who connected.** The Android UI names the other device from its browser: iPhone, iPad, Android, Mac, Windows PC, Linux or ChromeOS.
 - **AirDrop-inspired UI** built with Jetpack Compose: a bottom sheet share screen, progress, and accept/decline cards.
 - **Incoming transfers need your approval.** The Android side shows an accept/decline prompt before a byte is written.
 - **Files land in the right place.** Received media goes to `Pictures/AirBridge`, `Movies/AirBridge`, or `Downloads/AirBridge` through MediaStore.
@@ -48,11 +49,11 @@ flowchart LR
         SERVER --> SAVE
     end
 
-    subgraph iPhone["iPhone - Safari only"]
+    subgraph other["Other device - any browser"]
         SAFARI["Web app served by AirBridge"]
     end
 
-    HOTSPOT -. "Wi-Fi SSID + password<br/>(QR code)" .-> iPhone
+    HOTSPOT -. "Wi-Fi SSID + password<br/>(QR code)" .-> other
     SAFARI <-->|"HTTP on the local network<br/>no internet needed"| SERVER
 ```
 
@@ -62,7 +63,7 @@ flowchart LR
 
 1. Android prepares the network, in this order: a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else its own `LocalOnlyHotspot`.
 2. With `LocalOnlyHotspot` the app shows **two QR codes in order**: QR 1 joins the iPhone to the hotspot's Wi-Fi, QR 2 opens `http://<phone-ip>:8080` in Safari. On a shared Wi-Fi network or an already-running Personal Hotspot there is **one QR only**, the Safari address.
-3. The iPhone scans the QR and opens the page in Safari.
+3. The other device scans the QR and opens the page in its browser.
 4. Choosing files sends an upload request; Android shows accept/decline.
 5. Accepted files are streamed to the phone and saved with MediaStore.
 
@@ -125,9 +126,13 @@ The keystore is decoded outside the repository and deleted after the build. A ta
 
 ## Screenshots
 
-| Home | Sending | Incoming request |
+| Home | Receive | 1 QR (shared Wi-Fi) |
 | :--: | :--: | :--: |
-| _`docs/screenshots/home.png`_ | _`docs/screenshots/sending.png`_ | _`docs/screenshots/incoming.png`_ |
+| ![Home](docs/screenshots/home.jpg) | ![Receive](docs/screenshots/receive.jpg) | ![One QR](docs/screenshots/one-qr.jpg) |
+
+| Hotspot QR 1 (Wi-Fi) | Hotspot QR 2 (browser) |
+| :--: | :--: |
+| ![QR 1](docs/screenshots/hotspot-wifi.jpg) | ![QR 2](docs/screenshots/qr2-browser.jpg) |
 
 ## Known limitations & security
 

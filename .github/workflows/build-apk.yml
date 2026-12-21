@@ -32,6 +32,9 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
       # A version tag must be signed with the permanent key: an unsigned or
       # randomly signed release could never replace the installed app.
       - name: Require release signing secrets

@@ -1,12 +1,13 @@
 # Screenshots
 
-Drop real screenshots here, then the table in the root README picks them up:
+Real captures from a Xiaomi 17T (HyperOS), used by the table in the root README:
 
-| File | What to capture |
+| File | What it shows |
 | --- | --- |
-| `home.png` | the main screen, sending tab |
-| `sending.png` | an active send session with the QR |
-| `incoming.png` | the accept/decline card for an incoming transfer |
-| `safari.png` | the page open in Safari on the iPhone |
+| `home.jpg` | the main screen, send tab, with the version card |
+| `receive.jpg` | the receive tab |
+| `one-qr.jpg` | a session on a shared Wi-Fi: one QR, plus the switch to the offline hotspot |
+| `hotspot-wifi.jpg` | the offline hotspot, QR 1 (join the Wi-Fi) |
+| `qr2-browser.jpg` | the offline hotspot, QR 2 (open the address in the browser) |
 
-Taken on a Xiaomi 17T (HyperOS) and an iPhone; keep the phone's status bar out of the frame when you can.
+A screenshot of the page in the other device's browser is still welcome.

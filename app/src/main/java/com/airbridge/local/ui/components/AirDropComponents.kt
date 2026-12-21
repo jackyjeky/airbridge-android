@@ -272,7 +272,7 @@ fun ActiveSessionPanel(
     var qrStep by remember(state.isUsingHotspot, state.serverUrl) {
         mutableIntStateOf(if (state.isUsingHotspot) 1 else 2)
     }
-    // A connected iPhone folds the QR away; it can always be shown again.
+    // A connected device folds the QR away; it can always be shown again.
     var showQr by remember(state.peerConnected, state.phase) {
         mutableStateOf(!state.peerConnected)
     }
@@ -301,7 +301,7 @@ fun ActiveSessionPanel(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = state.statusMessage.ifBlank { "Menunggu iPhone..." },
+            text = state.statusMessage.ifBlank { "Menunggu perangkat..." },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
@@ -325,7 +325,7 @@ fun ActiveSessionPanel(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "iPhone terhubung",
+                        text = "${state.peerDeviceName} terhubung",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = AppleGreen
@@ -334,7 +334,7 @@ fun ActiveSessionPanel(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Lanjut di Safari iPhone: pilih file untuk dikirim, atau unduh file dari Android.",
+                text = "Lanjut di browser perangkat: pilih file untuk dikirim, atau unduh file dari Android.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -376,7 +376,7 @@ fun ActiveSessionPanel(
                     RoundedQrCode(content = state.serverUrl, size = 200.dp)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "Scan pakai Kamera iPhone → langsung kebuka di Safari",
+                        text = "Scan QR dengan kamera atau buka URL di browser",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -390,7 +390,7 @@ fun ActiveSessionPanel(
                     )
                     TextButton(onClick = onSwitchToHotspot) {
                         Text(
-                            text = "iPhone beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
+                            text = "Perangkat beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
                             style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center
                         )
@@ -463,7 +463,7 @@ private fun HotspotStepSwitcher(
         StepPill(
             selected = step == 2,
             icon = Icons.Rounded.QrCode2,
-            label = "2. Buka Safari",
+            label = "2. Buka Browser",
             onClick = { onSelectStep(2) },
             modifier = Modifier.weight(1f)
         )
@@ -475,7 +475,7 @@ private fun HotspotStepSwitcher(
         RoundedQrCode(content = hotspotInfo.wifiQrPayload, size = 195.dp)
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Langkah 1: Scan di Kamera iPhone → Ketuk Join Wi-Fi",
+            text = "Langkah 1: Scan QR Wi-Fi di perangkat tujuan",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center
@@ -491,7 +491,7 @@ private fun HotspotStepSwitcher(
             onClick = { onSelectStep(2) },
             shape = RoundedCornerShape(14.dp)
         ) {
-            Text("iPhone Sudah Konek → Lanjut QR 2")
+            Text("Perangkat Sudah Konek → Lanjut QR 2")
         }
         if (canReturnToWifi) {
             TextButton(onClick = onSwitchToWifi) {
@@ -502,7 +502,7 @@ private fun HotspotStepSwitcher(
         RoundedQrCode(content = serverUrl, size = 195.dp)
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Langkah 2: Scan QR ini di iPhone untuk membuka pop-up AirDrop di Safari",
+            text = "Langkah 2: Scan QR ini di perangkat tujuan untuk membuka halaman AirBridge di browser",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center

@@ -55,7 +55,7 @@ object TransferController : ServerCallbacks {
     private var transferStartMs = 0L
     private var lastUiEmitMs = 0L
 
-    /** A hotspot that is ready, with the IP the iPhone reaches it on. */
+    /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
     fun startSendSession(context: Context, uris: List<Uri>) {
@@ -221,9 +221,9 @@ object TransferController : ServerCallbacks {
                     peerConnected = false,
                     errorMessage = null,
                     statusMessage = if (isUsingHotspot) {
-                        "Scan QR 1 (Wi-Fi) lalu QR 2 (Safari) di iPhone"
+                        "Scan QR 1 (Wi-Fi) lalu QR 2 (Browser) di perangkat tujuan"
                     } else {
-                        "Satu jaringan terdeteksi • Cukup scan 1 QR di Safari iPhone"
+                        "Satu Wi-Fi terdeteksi • Cukup scan 1 QR atau buka alamat di browser"
                     }
                 )
             }
@@ -279,7 +279,7 @@ object TransferController : ServerCallbacks {
 
     /**
      * Watches the hotspot's /24 subnet while QR 1 is shown and calls
-     * `onPeerSeen` once an iPhone answers (a refused TCP connection counts:
+     * `onPeerSeen` once a device answers (a refused TCP connection counts:
      * the device is up even with nothing on port 80). Runs as a coroutine of
      * its caller; [stopInternal] cancels it too.
      */
@@ -342,7 +342,7 @@ object TransferController : ServerCallbacks {
                     bytesTransferred = 0L,
                     speedBytesPerSec = 0L,
                     pendingApproval = null,
-                    statusMessage = "Menerima file dari ${req?.senderName ?: "iPhone"}..."
+                    statusMessage = "Menerima file dari ${req?.senderName ?: "perangkat"}..."
                 )
             }
         } else {
@@ -383,15 +383,16 @@ object TransferController : ServerCallbacks {
 
     override fun getCurrentState(): TransferUiState = _uiState.value
 
-    override fun onPeerConnected() {
+    override fun onPeerConnected(peerName: String) {
         _uiState.update {
             val busy = it.phase == TransferPhase.TRANSFERRING ||
                 it.phase == TransferPhase.WAITING_APPROVAL ||
                 it.phase == TransferPhase.COMPLETED
             it.copy(
                 peerConnected = true,
+                peerDeviceName = peerName,
                 statusMessage = if (busy) it.statusMessage
-                else "iPhone terhubung • Menunggu tindakan di Safari"
+                else "$peerName terhubung • Menunggu tindakan di browser"
             )
         }
     }
@@ -407,7 +408,7 @@ object TransferController : ServerCallbacks {
                 bytesTransferred = 0L,
                 speedBytesPerSec = 0L,
                 currentFileName = fileName,
-                statusMessage = "Mengirim ke iPhone..."
+                statusMessage = "Mengirim ke ${it.peerDeviceName}..."
             )
         }
     }
@@ -438,7 +439,7 @@ object TransferController : ServerCallbacks {
                 phase = TransferPhase.COMPLETED,
                 bytesTransferred = maxOf(sent, it.totalBytes),
                 speedBytesPerSec = avgSpeed,
-                statusMessage = "Berhasil dikirim ke iPhone (100% Asli)"
+                statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
             )
         }
     }
@@ -447,7 +448,7 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.DECLINED,
-                statusMessage = "Ditolak oleh penerima di iPhone"
+                statusMessage = "Ditolak oleh ${it.peerDeviceName}"
             )
         }
     }
@@ -458,6 +459,7 @@ object TransferController : ServerCallbacks {
             it.copy(
                 phase = TransferPhase.WAITING_APPROVAL,
                 pendingApproval = request,
+                peerDeviceName = request.senderName.ifBlank { it.peerDeviceName },
                 statusMessage = "${request.senderName} ingin mengirim ${request.files.size} file"
             )
         }

@@ -456,7 +456,13 @@
       <div class="card-body">
         <div class="airdrop-kicker">Kirim ke Android</div>
         <h1 class="card-title" id="sendTargetTitle">Kirim ke Xiaomi 17T</h1>
-        <p class="card-subtitle">Pilih foto, video, atau dokumen dari iPhone kamu. Langsung masuk Galeri tanpa kompresi.</p>
+        <p class="card-subtitle">Pilih foto, video, atau dokumen dari perangkat ini. Langsung masuk penyimpanan Android tanpa kompresi.</p>
+
+        <div class="tip-note" style="margin: 0 0 14px; display: flex; align-items: center; gap: 10px;">
+          <span style="flex-shrink: 0; font-weight: 600;">Nama perangkat</span>
+          <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off"
+            style="flex: 1; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; outline: none; text-align: right;" />
+        </div>
 
         <input type="file" id="fileInputAny" multiple class="hidden" />
         <input type="file" id="fileInputMedia" accept="image/*,video/*" multiple class="hidden" />
@@ -468,15 +474,18 @@
         </div>
 
         <button class="btn-secondary" id="btnPickFiles" style="margin-top: 0; margin-bottom: 14px;">
-          📁 Pilih dari Aplikasi Files (RAW / Dokumen)
+          📁 Pilih File Lain (RAW / Dokumen)
         </button>
 
         <div class="file-list hidden" id="selectedFileList"></div>
 
         <button class="btn-primary hidden" id="btnStartUpload">Kirim Sekarang</button>
 
-        <div class="tip-note">
+        <div class="tip-note" id="iosTip">
           <strong>Tips Resolusi Penuh iOS:</strong> Di pemilih foto iPhone, tap <em>Options</em> (pojok bawah) lalu pilih <em>Current</em> jika ingin mengirim format HEIC/ProRAW mentah tanpa konversi Safari.
+        </div>
+        <div class="tip-note hidden" id="generalTip">
+          <strong>Penyimpanan:</strong> file yang diterima akan tersimpan di folder <em>Downloads</em> perangkat ini.
         </div>
       </div>
     </div>
@@ -521,6 +530,41 @@
     let selectedFiles = [];
     let pollTimer = null;
     let wakeLock = null;
+
+    // The device this page runs on: iPhone, iPad, Android, Windows PC, Mac, ChromeOS or Linux.
+    function detectClientDevice() {
+      const ua = navigator.userAgent || '';
+      const platform = navigator.platform || '';
+      // iPadOS in desktop mode says Macintosh; the touch points give it away.
+      if (/iPad/.test(ua) || (platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
+      if (/iPhone/.test(ua)) return 'iPhone';
+      if (/Android/.test(ua)) return 'Android';
+      if (/CrOS/.test(ua)) return 'ChromeOS';
+      if (/Windows/.test(ua)) return 'Windows PC';
+      if (/Macintosh|Mac OS/.test(ua)) return 'Mac';
+      if (/Linux/.test(ua)) return 'Linux';
+      return 'Perangkat';
+    }
+    const CLIENT_DEVICE = detectClientDevice();
+    const IS_IOS = CLIENT_DEVICE === 'iPhone' || CLIENT_DEVICE === 'iPad';
+
+    const deviceNameInput = document.getElementById('deviceNameInput');
+    if (deviceNameInput) {
+      deviceNameInput.value = localStorage.getItem('airbridge_device_name') || CLIENT_DEVICE;
+      deviceNameInput.addEventListener('input', () => {
+        localStorage.setItem('airbridge_device_name', deviceNameInput.value.slice(0, 32));
+      });
+    }
+
+    function senderName() {
+      const typed = deviceNameInput && deviceNameInput.value ? deviceNameInput.value.trim() : '';
+      return (typed || CLIENT_DEVICE).slice(0, 32);
+    }
+
+    if (!IS_IOS) {
+      document.getElementById('iosTip')?.classList.add('hidden');
+      document.getElementById('generalTip')?.classList.remove('hidden');
+    }
 
     const views = [
       'viewLoading', 'viewReceiveOffer', 'viewSendPicker',
@@ -570,7 +614,7 @@
 
     async function loadSession() {
       try {
-        const res = await fetch('/api/info', { cache: 'no-store' });
+        const res = await fetch('/api/info?device=' + encodeURIComponent(CLIENT_DEVICE), { cache: 'no-store' });
         if (!res.ok) throw new Error('Server tidak merespons');
         sessionInfo = await res.json();
 
@@ -583,7 +627,7 @@
           showDone('⏸️', 'Sesi Belum Aktif', 'Pilih file atau aktifkan mode Terima di perangkat ' + dev + ' terlebih dahulu.', false);
         }
       } catch (err) {
-        showDone('⚠️', 'Koneksi Terputus', 'Pastikan iPhone terhubung ke Wi-Fi / Hotspot ' + (sessionInfo?.deviceName || 'Android') + '.', true);
+        showDone('⚠️', 'Koneksi Terputus', 'Pastikan perangkat terhubung ke Wi-Fi / Hotspot ' + (sessionInfo?.deviceName || 'Android') + '.', true);
       }
     }
 
@@ -671,7 +715,7 @@
       showView('viewProgress');
       document.getElementById('progressKicker').textContent = 'Menerima dari ' + (sessionInfo?.deviceName || 'Android');
       document.getElementById('progressTitle').textContent = 'Mengunduh file asli…';
-      document.getElementById('progressDetail').textContent = 'Pilih "Unduh / Download" jika Safari meminta konfirmasi.';
+      document.getElementById('progressDetail').textContent = 'Pilih "Unduh / Download" jika browser meminta konfirmasi.';
       setRingProgress(2, 0);
 
       // Trigger native streaming download (0 RAM overhead on Safari even for 4K multi-GB videos)
@@ -696,7 +740,9 @@
           if (st.phase === 'COMPLETED') {
             setRingProgress(100, st.speedBytesPerSec || 0);
             setTimeout(() => {
-              showDone('✓', 'Berhasil Diterima!', 'Buka aplikasi Files → Downloads di iPhone, lalu ketuk file untuk menyimpannya ke Galeri dengan kualitas 100% asli.', false);
+              showDone('✓', 'Berhasil Diterima!', IS_IOS
+                ? 'Buka aplikasi Files → Downloads di iPhone, lalu ketuk file untuk menyimpannya ke Galeri dengan kualitas 100% asli.'
+                : 'File tersimpan di folder Downloads perangkat ini dengan kualitas 100% asli.', false);
             }, 350);
           }
         } catch (_) {}
@@ -744,7 +790,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            senderName: 'iPhone',
+            senderName: senderName(),
             files: selectedFiles.map(f => ({
               name: f.name,
               size: f.size,
