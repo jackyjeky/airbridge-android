@@ -24,6 +24,7 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.receiveText
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -62,6 +63,7 @@ interface ServerCallbacks {
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean)
     fun onFileDownloadFinished(id: String, size: Long)
     fun onBatchCompleteRequested()
+    fun onTextReceived(text: String)
 }
 
 class AirBridgeServer(
