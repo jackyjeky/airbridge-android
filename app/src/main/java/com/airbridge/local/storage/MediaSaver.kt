@@ -36,6 +36,7 @@ object MediaSaver {
         }
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
     private suspend fun saveWithMediaStoreApi29Plus(
         context: Context,
         fileName: String,
