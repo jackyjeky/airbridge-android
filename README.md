@@ -41,7 +41,10 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **A two-way room.** Once a device connects the session stays open: add files or texts from either side until you close it.
 - **Desktop drag and drop.** Drop files anywhere on the page (Windows, Mac, Linux, ChromeOS) and they go to Android.
 - **Local history.** The last 50 transfers (files and texts) are kept on the phone, with open, copy and resend.
+- **Resumable transfers.** Downloads answer HTTP `Range`, so a dropped download continues where it stopped; uploads of 16 MB and more go in 8 MB chunks kept on the phone until the file is complete.
 - **No paired accounts, no cloud, no telemetry.**
+
+Between two Android phones, Android's own Quick Share is still the quicker way; AirBridge is for the cross-OS cases where the other side only has a browser.
 
 ## Architecture
 

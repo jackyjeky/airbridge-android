@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.airbridge.local.model.IncomingFileMeta
 import com.airbridge.local.model.IncomingTransferRequest
+import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
@@ -39,11 +40,13 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedOutputStream
+import java.io.FileInputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -61,7 +64,8 @@ interface ServerCallbacks {
     fun onIncomingFileSaved(uri: Uri?)
     fun onIncomingUploadCompleted()
     fun onPeerConnected(peerName: String)
-    fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean)
+    fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
+    fun onFileDownloadProgress(id: String, deltaBytes: Long)
     fun onFileDownloadFinished(id: String, size: Long)
     fun onBatchCompleteRequested()
     fun onTextReceived(text: String)
@@ -131,8 +135,69 @@ class AirBridgeServer(
             call.request.queryParameters["device"]
         )
 
+    /**
+     * Copies [length] bytes of [item] from [start] into [channel]. The file
+     * descriptor seeks straight there when the provider allows it; otherwise
+     * the stream skips (or reads and drops) to the offset.
+     */
+    private suspend fun streamFrom(
+        item: SharedFileItem,
+        start: Long,
+        length: Long,
+        channel: ByteWriteChannel,
+        onRead: (Int) -> Unit
+    ) {
+        val buffer = ByteArray(streamBufferSize)
+        var remaining = length
+        val descriptor = runCatching {
+            appContext.contentResolver.openFileDescriptor(item.uri, "r")
+        }.getOrNull()
+        if (descriptor != null) {
+            try {
+                FileInputStream(descriptor.fileDescriptor).use { input ->
+                    if (start > 0L) input.channel.position(start)
+                    while (remaining > 0L) {
+                        val want = minOf(buffer.size.toLong(), remaining).toInt()
+                        val read = input.read(buffer, 0, want)
+                        if (read <= 0) break
+                        channel.writeFully(buffer, 0, read)
+                        remaining -= read
+                        onRead(read)
+                    }
+                }
+                return
+            } catch (_: Exception) {
+                // Not seekable: the stream path below starts over.
+            } finally {
+                runCatching { descriptor.close() }
+            }
+        }
+        appContext.contentResolver.openInputStream(item.uri)?.use { input ->
+            var toSkip = start
+            while (toSkip > 0L) {
+                val skipped = input.skip(toSkip)
+                if (skipped <= 0L) {
+                    if (input.read() == -1) return@use
+                    toSkip -= 1
+                } else {
+                    toSkip -= skipped
+                }
+            }
+            while (remaining > 0L) {
+                val want = minOf(buffer.size.toLong(), remaining).toInt()
+                val read = input.read(buffer, 0, want)
+                if (read <= 0) break
+                channel.writeFully(buffer, 0, read)
+                remaining -= read
+                onRead(read)
+            }
+        }
+    }
+
     fun start(): Int {
         stop()
+        // Old, abandoned partial uploads go at every start.
+        PartialUploads.cleanup(appContext)
         val htmlContent = appContext.assets.open("web/index.html").bufferedReader().use { it.readText() }
 
         var lastError: Exception? = null
@@ -260,17 +325,42 @@ class AirBridgeServer(
                             val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
                             val totalSize = item.size
+                            call.response.header(HttpHeaders.AcceptRanges, "bytes")
+                            call.response.header(HttpHeaders.ETag, "\"${item.id}-$totalSize\"")
                             call.response.header(
                                 HttpHeaders.ContentDisposition,
                                 DownloadNames.contentDisposition(item.name)
                             )
                             call.response.header("X-AirBridge-Bytes", totalSize.toString())
                             call.response.header(HttpHeaders.CacheControl, "no-store")
+
+                            val range = when (
+                                val asked = Resumable.parseRange(
+                                    call.request.headers[HttpHeaders.Range],
+                                    totalSize
+                                )
+                            ) {
+                                is RangeRequest.Partial -> asked.range
+                                RangeRequest.Unsatisfiable -> {
+                                    call.response.header(HttpHeaders.ContentRange, "bytes */$totalSize")
+                                    return@get call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+                                }
+                                RangeRequest.None -> null
+                            }
+                            val start = range?.start ?: 0L
+                            val length = range?.length ?: totalSize
+                            if (range != null) {
+                                call.response.header(
+                                    HttpHeaders.ContentRange,
+                                    "bytes ${range.start}-${range.end}/$totalSize"
+                                )
+                            }
                             callbacks.onFileDownloadStarted(
                                 item.id,
                                 item.name,
                                 totalSize,
-                                call.request.queryParameters["batch"] == "1"
+                                call.request.queryParameters["batch"] == "1",
+                                start
                             )
                             val parsedType = try {
                                 ContentType.parse(item.mimeType)
@@ -278,24 +368,18 @@ class AirBridgeServer(
                                 ContentType.Application.OctetStream
                             }
                             call.respond(object : OutgoingContent.WriteChannelContent() {
+                                override val status: HttpStatusCode? =
+                                    if (range != null) HttpStatusCode.PartialContent else null
                                 override val contentType: ContentType = parsedType
-                                override val contentLength: Long? = if (totalSize > 0L) totalSize else null
+                                override val contentLength: Long? = length.takeIf { it > 0L }
 
                                 override suspend fun writeTo(channel: ByteWriteChannel) {
                                     var written = 0L
                                     try {
                                         withContext(Dispatchers.IO) {
-                                            appContext.contentResolver.openInputStream(item.uri)?.use { input ->
-                                                val buffer = ByteArray(streamBufferSize)
-                                                while (true) {
-                                                    val read = input.read(buffer)
-                                                    if (read == -1) break
-                                                    if (read > 0) {
-                                                        channel.writeFully(buffer, 0, read)
-                                                        written += read
-                                                        callbacks.onProgressDelta(read.toLong(), item.name)
-                                                    }
-                                                }
+                                            streamFrom(item, start, length, channel) { read ->
+                                                written += read
+                                                callbacks.onFileDownloadProgress(item.id, read.toLong())
                                             }
                                         }
                                     } finally {
@@ -473,6 +557,72 @@ class AirBridgeServer(
                             }
                             callbacks.onTextReceived(text)
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
+                        }
+
+                        // 12. Chunked upload (large files): start, or resume a known one
+                        post("/api/upload/chunk/init") {
+                            val json = JSONObject(call.receiveText())
+                            val fingerprint = json.optString("fingerprint").take(120)
+                            val fileName = json.optString("fileName", "airbridge_${System.currentTimeMillis()}")
+                            val mime = json.optString("mimeType", "application/octet-stream")
+                            val totalBytes = json.optLong("totalBytes", -1L)
+                            val chunkSize = json.optInt("chunkSize", PartialUploads.CHUNK_SIZE)
+                            if (fingerprint.isEmpty() || totalBytes <= 0L || chunkSize <= 0) {
+                                return@post call.respond(HttpStatusCode.BadRequest, "Parameter chunk tidak lengkap")
+                            }
+                            val answer = PartialUploads.init(
+                                appContext,
+                                json.optString("uploadId"),
+                                fingerprint,
+                                fileName,
+                                mime,
+                                totalBytes,
+                                chunkSize
+                            )
+                            call.respondText(answer.toString(), ContentType.Application.Json)
+                        }
+
+                        // 12b. One chunk, written at the exact end of the partial file
+                        put("/api/upload/chunk/{uploadId}") {
+                            val id = call.parameters["uploadId"]
+                                ?: return@put call.respond(HttpStatusCode.BadRequest)
+                            val index = call.request.queryParameters["index"]?.toIntOrNull() ?: -1
+                            val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: -1L
+                            when (val outcome = PartialUploads.writeChunk(
+                                appContext,
+                                id,
+                                index,
+                                offset,
+                                call.receiveChannel()
+                            )) {
+                                is ChunkOutcome.Written -> call.respondText(
+                                    """{"ok":true,"uploadedBytes":${outcome.uploadedBytes}}""",
+                                    ContentType.Application.Json
+                                )
+                                is ChunkOutcome.Conflict ->
+                                    call.respond(HttpStatusCode.Conflict, outcome.message)
+                                ChunkOutcome.NotFound ->
+                                    call.respond(HttpStatusCode.NotFound, "Upload tidak ditemukan")
+                            }
+                        }
+
+                        // 12c. The last chunk is in: save it like any received file
+                        post("/api/upload/chunk/{uploadId}/complete") {
+                            val id = call.parameters["uploadId"]
+                                ?: return@post call.respond(HttpStatusCode.BadRequest)
+                            val saved = PartialUploads.complete(appContext, id) { file, name, mime ->
+                                val channel = file.inputStream().toByteReadChannel()
+                                MediaSaver.saveIncomingStream(appContext, name, mime, channel) { written ->
+                                    callbacks.onProgressDelta(written, name)
+                                }
+                            }
+                            if (saved == null) {
+                                call.respond(HttpStatusCode.NotFound, "Upload tidak lengkap atau tidak ditemukan")
+                            } else {
+                                callbacks.onIncomingFileSaved(saved)
+                                callbacks.onIncomingUploadCompleted()
+                                call.respondText("""{"ok":true}""", ContentType.Application.Json)
+                            }
                         }
                         }
                     }

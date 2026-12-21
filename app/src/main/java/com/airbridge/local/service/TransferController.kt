@@ -13,6 +13,7 @@ import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.server.AirBridgeServer
+import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
@@ -68,6 +69,8 @@ object TransferController : ServerCallbacks {
     private val downloadedIds = mutableSetOf<String>()
     private val activeIds = mutableSetOf<String>()
     private var activeDownloads = 0
+    /** Highest byte mark of each file, across resumed requests. */
+    private val fileProgress = mutableMapOf<String, Long>()
 
     /** Where history goes; set when a session starts. */
     private var appContext: Context? = null
@@ -523,6 +526,8 @@ object TransferController : ServerCallbacks {
         TransferForegroundService.stop(appCtx)
 
         if (resetToIdle) {
+            // Every partial upload goes when the user ends the session.
+            appContext?.let { PartialUploads.clear(it) }
             // Everything goes back to the defaults: AUTO, no override, no peer.
             _uiState.update { TransferUiState(deviceName = it.deviceName) }
         }
@@ -538,6 +543,7 @@ object TransferController : ServerCallbacks {
         downloadedIds.clear()
         activeIds.clear()
         activeDownloads = 0
+        fileProgress.clear()
     }
 
     /** Adds one record to the local history and shows a short notice. */
@@ -588,7 +594,7 @@ object TransferController : ServerCallbacks {
     }
 
     @Synchronized
-    override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean) {
+    override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long) {
         if (!activeIds.add(id)) return
         if (activeIds.size == 1) {
             // A new run: one batch over all files, or just this one.
@@ -597,27 +603,57 @@ object TransferController : ServerCallbacks {
             completedBatchBytes = 0L
             batchCompleteRequested = false
             downloadedIds.clear()
+            fileProgress.clear()
             bytesCounter.set(0L)
             transferStartMs = System.currentTimeMillis()
             lastUiEmitMs = 0L
         }
+        // The browser resumes at the offset it kept: that is the truth of what it has.
+        fileProgress[id] = startOffset
         activeDownloads += 1
         _uiState.update {
             it.copy(
                 phase = TransferPhase.TRANSFERRING,
                 totalBytes = batchTotalBytes,
-                bytesTransferred = bytesCounter.get(),
+                bytesTransferred = fileProgress.values.sum(),
                 speedBytesPerSec = 0L,
                 currentFileName = fileName,
-                statusMessage = "Mengirim $fileName ke ${it.peerDeviceName}..."
+                statusMessage = if (startOffset > 0L) {
+                    "Melanjutkan $fileName dari ${startOffset / 1024} KB ke ${it.peerDeviceName}..."
+                } else {
+                    "Mengirim $fileName ke ${it.peerDeviceName}..."
+                }
             )
+        }
+    }
+
+    @Synchronized
+    override fun onFileDownloadProgress(id: String, deltaBytes: Long) {
+        fileProgress[id] = (fileProgress[id] ?: 0L) + deltaBytes
+        val sent = fileProgress.values.sum()
+        bytesCounter.set(sent)
+        val now = System.currentTimeMillis()
+        if (now - lastUiEmitMs >= 120L) {
+            lastUiEmitMs = now
+            val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
+            _uiState.update {
+                it.copy(
+                    bytesTransferred = sent,
+                    totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
+                    speedBytesPerSec = (sent / elapsedSec).toLong()
+                )
+            }
         }
     }
 
     @Synchronized
     override fun onFileDownloadFinished(id: String, size: Long) {
         if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
-        if (downloadedIds.add(id)) completedBatchBytes += size
+        if (downloadedIds.add(id)) {
+            fileProgress[id] = maxOf(fileProgress[id] ?: 0L, size)
+            completedBatchBytes += size
+        }
+        bytesCounter.set(fileProgress.values.sum())
         if (!batchMode && activeDownloads == 0) {
             _uiState.update {
                 it.copy(
