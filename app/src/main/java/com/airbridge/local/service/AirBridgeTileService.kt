@@ -9,6 +9,7 @@ import com.airbridge.local.MainActivity
 /** The Quick Settings tile: one tap opens AirBridge ready to receive. */
 class AirBridgeTileService : TileService() {
 
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, MainActivity::class.java).apply {
