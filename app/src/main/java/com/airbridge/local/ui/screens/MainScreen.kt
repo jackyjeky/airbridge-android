@@ -1026,11 +1026,12 @@ private fun DiagnosticsSheet(
             cardEmulation?.categoryAllowsForegroundPreference(CardEmulation.CATEGORY_OTHER)
         }.getOrDefault(false)
     }
-    val selectionMode: String = remember(cardEmulation) {
+    // getSelectionModeForCategory returns one of the SELECTION_MODE_* ints.
+    val selectionMode: Int = remember(cardEmulation) {
         try {
-            cardEmulation?.getSelectionModeForCategory(CardEmulation.CATEGORY_OTHER) ?: "-"
+            cardEmulation?.getSelectionModeForCategory(CardEmulation.CATEGORY_OTHER) ?: -1
         } catch (_: Exception) {
-            "-"
+            -1
         }
     }
     val hceHardware = remember(context) {
@@ -1097,7 +1098,7 @@ private fun DiagnosticsSheet(
             DiagnosticRow("AID terdaftar", aidsLabel)
             DiagnosticRow("Default AID", defaultForAid.toString())
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
-            DiagnosticRow("Selection mode", selectionMode)
+            DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Band Wi-Fi", WifiBandReader.currentLabel(context))
             DiagnosticRow("Throughput terakhir", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Puncak throughput", speedLabel(TransferMetrics.peakBytesPerSec))
@@ -1230,7 +1231,7 @@ private fun DiagnosticsSheet(
                             appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
                             appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
                             appendLine("HCE AID terdaftar: $aidsLabel")
-                            appendLine("HCE default AID: $defaultForAid • foreground=$foregroundAllowed • selection=$selectionMode")
+                            appendLine("HCE default AID: $defaultForAid • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
                             appendLine(
                                 "Throughput: rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
@@ -1296,3 +1297,10 @@ private fun clock(atMs: Long): String =
 
 private fun speedLabel(bytesPerSec: Long): String =
     if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "belum ada"
+
+private fun selectionModeLabel(mode: Int): String = when (mode) {
+    CardEmulation.SELECTION_MODE_PREFER_DEFAULT -> "prefer default ($mode)"
+    CardEmulation.SELECTION_MODE_ALWAYS_ASK -> "always ask ($mode)"
+    CardEmulation.SELECTION_MODE_ASK_IF_CONFLICT -> "ask if conflict ($mode)"
+    else -> "- ($mode)"
+}
