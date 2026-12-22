@@ -247,7 +247,8 @@ fun MainScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize(AirBridgeMotion.snappy()),
+                    .animateContentSize(AirBridgeMotion.snappy())
+                    .airDropCardBorder(RoundedCornerShape(28.dp)),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp
@@ -272,7 +273,8 @@ fun MainScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize(AirBridgeMotion.snappy()),
+                    .animateContentSize(AirBridgeMotion.snappy())
+                    .airDropCardBorder(RoundedCornerShape(28.dp)),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp
@@ -452,7 +454,9 @@ private fun UpdateBanner(
     onDismiss: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
     ) {
@@ -490,7 +494,9 @@ private fun VersionCard(
     onCheck: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
@@ -660,7 +666,9 @@ private fun ReceiveIdleCard(
 private fun ShareTextCard(onShareText: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
@@ -690,7 +698,11 @@ private fun ShareTextCard(onShareText: (String) -> Unit) {
                 },
                 enabled = text.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                )
             ) {
                 Text("Bagikan Teks")
             }
@@ -783,7 +795,9 @@ private fun StabilityTipCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
