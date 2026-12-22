@@ -2,7 +2,6 @@ package com.airbridge.local.nfc
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -32,9 +31,7 @@ class NfcManifestTest {
         val manifest = doc("src/main/AndroidManifest.xml").documentElement
         val service = elements(manifest, "service").firstOrNull {
             it.getAttributeNS(android, "name") == ".nfc.AirBridgeNfcService"
-        }
-        assertNotNull("AirBridgeNfcService tidak ada di manifest", service)
-        service!!
+        } ?: throw AssertionError("AirBridgeNfcService tidak ada di manifest")
 
         assertEquals("true", service.getAttributeNS(android, "exported"))
         assertEquals(
@@ -52,9 +49,8 @@ class NfcManifestTest {
 
         val meta = elements(service, "meta-data").firstOrNull {
             it.getAttributeNS(android, "name") == "android.nfc.cardemulation.host_apdu_service"
-        }
-        assertNotNull("meta-data HCE tidak ada", meta)
-        assertEquals("@xml/apduservice", meta!!.getAttributeNS(android, "resource"))
+        } ?: throw AssertionError("meta-data HCE tidak ada")
+        assertEquals("@xml/apduservice", meta.getAttributeNS(android, "resource"))
     }
 
     @Test
