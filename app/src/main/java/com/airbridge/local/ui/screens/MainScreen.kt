@@ -1011,6 +1011,11 @@ private fun DiagnosticsSheet(
             cardEmulation?.getAidsForService(component, CardEmulation.CATEGORY_OTHER)
         }.getOrNull()
     }
+    val aidsLabel = when {
+        registeredAids == null -> "tidak terbaca"
+        registeredAids.isEmpty() -> "kosong"
+        else -> registeredAids.joinToString(", ")
+    }
     val defaultForAid = remember(cardEmulation) {
         runCatching {
             cardEmulation?.isDefaultServiceForAid(component, NfcSupport.NDEF_AID)
@@ -1087,10 +1092,7 @@ private fun DiagnosticsSheet(
                 "${component.flattenToShortString()} • " +
                     if (serviceResolved) "terdaftar" else "TIDAK ditemukan"
             )
-            DiagnosticRow(
-                "AID terdaftar",
-                registeredAids?.joinToString(", ")?.ifEmpty { "kosong" } ?: "tidak terbaca"
-            )
+            DiagnosticRow("AID terdaftar", aidsLabel)
             DiagnosticRow("Default AID", defaultForAid.toString())
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
             DiagnosticRow("Selection mode", selectionMode)
@@ -1225,7 +1227,7 @@ private fun DiagnosticsSheet(
                             appendLine("NFC: ${if (adapter == null) "tidak ada" else if (adapter?.isEnabled == true) "aktif" else "mati"}")
                             appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
                             appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
-                            appendLine("HCE AID terdaftar: ${registeredAids?.joinToString(", ") ?: "-"}")
+                            appendLine("HCE AID terdaftar: $aidsLabel")
                             appendLine("HCE default AID: $defaultForAid • foreground=$foregroundAllowed • selection=$selectionMode")
                             appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
                             appendLine(

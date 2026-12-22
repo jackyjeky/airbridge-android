@@ -1,9 +1,7 @@
 package com.airbridge.local.nfc
 
-import android.content.Intent
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
-import android.os.IBinder
 import android.util.Log
 import com.airbridge.local.BuildConfig
 
@@ -29,11 +27,6 @@ class AirBridgeNfcService : HostApduService() {
     override fun onCreate() {
         super.onCreate()
         InMemoryNfcDiagnostics.record("NFC service", "onCreate")
-    }
-
-    override fun onBind(intent: Intent?): IBinder? {
-        InMemoryNfcDiagnostics.record("NFC service", "onBind action=${intent?.action ?: "-"}")
-        return super.onBind(intent)
     }
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
