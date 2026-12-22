@@ -37,12 +37,14 @@ import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.head
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -68,7 +70,14 @@ interface ServerCallbacks {
     fun onPeerConnected(peerName: String)
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
     fun onFileDownloadProgress(id: String, deltaBytes: Long)
-    fun onFileDownloadFinished(id: String, size: Long, reachedEnd: Boolean)
+    fun onFileDownloadFinished(
+        id: String,
+        start: Long,
+        written: Long,
+        expected: Long,
+        totalSize: Long,
+        failure: String?
+    )
     fun getFinishedFileIds(): List<String>
     fun onBatchCompleteRequested()
     fun onPeerFinishedRequested()
@@ -281,6 +290,7 @@ class AirBridgeServer(
 
             override suspend fun writeTo(channel: ByteWriteChannel) {
                 var written = 0L
+                var failure: String? = null
                 try {
                     withContext(Dispatchers.IO) {
                         streamFrom(item, start, length, channel) { read ->
@@ -288,14 +298,49 @@ class AirBridgeServer(
                             callbacks.onFileDownloadProgress(item.id, read.toLong())
                         }
                     }
+                } catch (e: CancellationException) {
+                    failure = "CLIENT_CLOSED"
+                    throw e
+                } catch (e: Exception) {
+                    failure = "ERROR:${e.javaClass.simpleName}"
+                    throw e
                 } finally {
+                    runCatching { channel.flush() }
+                    // A short or aborted stream is never reported as finished.
+                    if (failure == null && written != length) failure = "INCOMPLETE"
                     callbacks.onFileDownloadFinished(
                         item.id,
+                        start,
                         written,
-                        SessionLifecycle.reachedEnd(start, written, totalSize)
+                        length,
+                        totalSize,
+                        failure
                     )
                 }
             }
+        })
+    }
+
+    /** HEAD: the same headers as a GET, without a body and without a callback. */
+    private suspend fun respondFileHeaders(call: ApplicationCall, item: SharedFileItem) {
+        if (sourceState(item) != SourceState.OK) {
+            callbacks.onSourceMissing(item.name)
+            return call.respond(
+                HttpStatusCode.Gone,
+                "File sumber tidak lagi tersedia atau sudah dihapus"
+            )
+        }
+        val totalSize = item.size
+        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+        call.response.header(HttpHeaders.ETag, "\"${item.id}-$totalSize\"")
+        call.response.header(
+            HttpHeaders.ContentDisposition,
+            DownloadNames.contentDisposition(item.name)
+        )
+        call.response.header("X-AirBridge-Bytes", totalSize.toString())
+        call.respond(object : OutgoingContent.NoContent() {
+            override val status: HttpStatusCode = HttpStatusCode.OK
+            override val contentLength: Long = totalSize
         })
     }
 
@@ -526,6 +571,29 @@ class AirBridgeServer(
                             val item = DownloadSelection.fileAt(callbacks.getCurrentState().filesToSend, index)
                                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Indeks file di luar jangkauan")
                             streamFile(call, item)
+                        }
+
+                        // 5b. A HEAD probe only answers headers: never a file
+                        // completion, never a ledger entry.
+                        head("/api/download/{id}") {
+                            if (senderBlocked()) {
+                                return@head call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
+                            val id = call.parameters["id"]
+                                ?: return@head call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                            val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
+                                ?: return@head call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                            respondFileHeaders(call, item)
+                        }
+                        head("/api/file/{index}") {
+                            if (senderBlocked()) {
+                                return@head call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
+                            val index = call.parameters["index"]?.toIntOrNull()
+                                ?: return@head call.respond(HttpStatusCode.BadRequest, "Indeks file tidak valid")
+                            val item = DownloadSelection.fileAt(callbacks.getCurrentState().filesToSend, index)
+                                ?: return@head call.respond(HttpStatusCode.BadRequest, "Indeks file di luar jangkauan")
+                            respondFileHeaders(call, item)
                         }
 
                         // 5b. Opsi ZIP tanpa kompresi: entri STORED (0%), bukan DEFLATE.

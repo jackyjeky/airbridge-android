@@ -3,6 +3,7 @@ package com.airbridge.local.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.airbridge.local.model.Ipv4Binding
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -28,6 +29,31 @@ object NetworkUtils {
         val caps = cm.getNetworkCapabilities(network) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    /**
+     * Every non-loopback IPv4 address with its interface name and prefix,
+     * the snapshot that tells the SoftAP interface apart from the station one.
+     */
+    fun ipv4Bindings(): List<Ipv4Binding> {
+        val out = mutableListOf<Ipv4Binding>()
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return out
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                for (ia in iface.interfaceAddresses) {
+                    val addr = ia.address
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        out.add(Ipv4Binding(iface.name, ip, ia.networkPrefixLength.toInt()))
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // An interface list can fail; an empty snapshot is the same as none.
+        }
+        return out
     }
 
     /** Every non-loopback, non-virtual IPv4 interface with a site-local address. */

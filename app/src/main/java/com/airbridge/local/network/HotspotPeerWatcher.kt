@@ -3,6 +3,7 @@ package com.airbridge.local.network
 import android.content.Context
 import android.net.wifi.WifiManager
 import com.airbridge.local.model.HotspotSubnet
+import com.airbridge.local.model.HotspotInterface
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -154,7 +155,7 @@ class HotspotPeerWatcher(
                     continue
                 }
                 val from = packet.address?.hostAddress ?: continue
-                if (!HotspotSubnet.sameSubnet(from, self)) continue
+                if (!HotspotInterface.isPeerSource(from, self)) continue
                 InMemoryNfcDiagnostics.record("Hotspot", "$label dari ...${HotspotSubnet.lastOctet(from)}")
                 onSignal(signal)
                 return
@@ -173,6 +174,7 @@ class HotspotPeerWatcher(
         while (!stopped) {
             val found = coroutineScope {
                 HotspotSubnet.candidates(self)
+                    .filter { HotspotInterface.isProbeable(it, self) }
                     .map { ip ->
                         async {
                             gate.withPermit {

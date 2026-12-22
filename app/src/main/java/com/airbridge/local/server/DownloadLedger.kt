@@ -3,21 +3,45 @@ package com.airbridge.local.server
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Which files of the current download run already reached the browser.
+ * Which bytes of the current download run already reached the browser.
  *
- * The Ktor engine answers several downloads at once, so the set is
- * concurrent. The one-shot rule stays the same: the session closes when the
- * run covered every file, when the browser said it triggered them all and no
- * stream is still open, or after the last byte of a single file.
+ * A file is finished only when the union of its delivered ranges covers the
+ * whole [0, fileSize): a resumed range or an aborted stream never counts as
+ * done. The Ktor engine answers several downloads at once, so the state is
+ * guarded by one lock.
  */
 class DownloadLedger {
 
+    private val lock = Any()
+    private val ranges = HashMap<String, MutableList<LongRange>>()
     private val finished: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var batchComplete = false
 
-    /** Records one file as fully streamed; false when it was already counted. */
+    /**
+     * Adds the bytes `[start, start + written)` of [id] and returns true only
+     * when the whole file is covered now.
+     */
+    fun markRange(id: String, start: Long, written: Long, fileSize: Long): Boolean {
+        if (written <= 0L) return fileSize == 0L && start <= 0L
+        synchronized(lock) {
+            val list = ranges.getOrPut(id) { mutableListOf() }
+            list.add(start until (start + written))
+            val merged = merge(list)
+            ranges[id] = merged
+            val complete = merged.any { it.first <= 0L && it.last >= fileSize - 1 }
+            if (complete) finished.add(id)
+            return complete
+        }
+    }
+
+    /** Whether this file was already seen in this run (a resume, not a new run). */
+    fun knows(id: String): Boolean = synchronized(lock) {
+        ranges.containsKey(id) || finished.contains(id)
+    }
+
+    /** Records one file as fully delivered; false when it was already counted. */
     fun markFinished(id: String): Boolean = finished.add(id)
 
     /** The browser asked to end the session (all downloads were triggered). */
@@ -36,6 +60,7 @@ class DownloadLedger {
     fun containsAll(ids: Collection<String>): Boolean = finished.containsAll(ids)
 
     fun reset() {
+        synchronized(lock) { ranges.clear() }
         finished.clear()
         batchComplete = false
     }
@@ -48,6 +73,21 @@ class DownloadLedger {
             reachedEnd = reachedEnd,
             batchComplete = batchComplete && activeDownloads == 0
         )
+
+    /** Sorted, merged intervals: [0,10) + [11,20) stays two ranges. */
+    private fun merge(intervals: List<LongRange>): MutableList<LongRange> {
+        val sorted = intervals.sortedBy { it.first }
+        val out = mutableListOf<LongRange>()
+        for (range in sorted) {
+            val last = out.lastOrNull()
+            if (last != null && range.first <= last.last + 1) {
+                out[out.size - 1] = last.first..maxOf(last.last, range.last)
+            } else {
+                out.add(range)
+            }
+        }
+        return out
+    }
 }
 
 /** Position-based download URLs: an index outside the list is never a file. */

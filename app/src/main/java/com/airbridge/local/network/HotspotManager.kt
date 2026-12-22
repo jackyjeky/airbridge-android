@@ -9,6 +9,8 @@ import android.os.Looper
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
+import com.airbridge.local.model.HotspotInterface
+import com.airbridge.local.model.HotspotSubnet
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -20,6 +22,14 @@ class HotspotIncompatibleModeException(message: String) : IllegalStateException(
 class HotspotManager(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+
+    /** The SoftAP address found right after onStarted, and how it was found. */
+    var softApIp: String? = null
+        private set
+    var softApInterface: String? = null
+        private set
+    var detectionMode: String = "-"
+        private set
 
     @SuppressLint("MissingPermission")
     suspend fun startHotspot(
@@ -36,6 +46,8 @@ class HotspotManager(private val context: Context) {
             "Hotspot",
             "startLocalOnlyHotspot • wifiEnabled=${wifiManager.isWifiEnabled}"
         )
+        // What the network looks like before the AP appears: the diff is the AP.
+        val before = NetworkUtils.ipv4Bindings()
 
         return suspendCancellableCoroutine { cont ->
             try {
@@ -44,6 +56,11 @@ class HotspotManager(private val context: Context) {
                         override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
                             reservation = res
                             val (ssid, pass) = extractCredentials(res)
+                            val after = NetworkUtils.ipv4Bindings()
+                            val ap = HotspotInterface.softApFrom(before, after)
+                            softApIp = ap?.address
+                            softApInterface = ap?.name
+                            detectionMode = if (ap != null) "diff" else "fallback"
                             val info = HotspotInfo(
                                 ssid = ssid,
                                 password = pass,
@@ -51,6 +68,11 @@ class HotspotManager(private val context: Context) {
                                 band = band
                             )
                             InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot OK • SSID=$ssid")
+                            InMemoryNfcDiagnostics.record(
+                                "Hotspot",
+                                "SoftAP interface=${ap?.name ?: "tidak terdeteksi"} • " +
+                                    "subnet=${HotspotSubnet.prefix(ap?.address.orEmpty()) ?: "?"}.0/24 • mode=$detectionMode"
+                            )
                             if (cont.isActive) cont.resume(info)
                         }
 
@@ -121,6 +143,9 @@ class HotspotManager(private val context: Context) {
         } catch (_: Exception) {
         } finally {
             reservation = null
+            softApIp = null
+            softApInterface = null
+            detectionMode = "-"
         }
     }
 }

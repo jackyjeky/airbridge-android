@@ -65,6 +65,42 @@ class DownloadLedgerTest {
         assertFalse(ledger.isBatchComplete())
         assertEquals(0, ledger.finishedCount())
     }
+
+    @Test
+    fun a_half_sent_video_is_not_finished() {
+        val ledger = DownloadLedger()
+        val total = 327_540_000L
+        assertFalse(ledger.markRange("video", 0L, 256_940_000L, total))
+        assertFalse(ledger.hasFinished())
+        assertFalse(ledger.shouldClose(fileCount = 1, activeDownloads = 0, reachedEnd = false))
+        // The browser resumes from where it stopped.
+        assertTrue(ledger.markRange("video", 256_940_000L, total - 256_940_000L, total))
+        assertTrue(ledger.hasFinished())
+        assertTrue(ledger.shouldClose(fileCount = 1, activeDownloads = 0, reachedEnd = true))
+    }
+
+    @Test
+    fun ranges_out_of_order_still_cover_the_file() {
+        val ledger = DownloadLedger()
+        assertFalse(ledger.markRange("f", 100L, 100L, 200L))
+        assertFalse(ledger.markRange("f", 0L, 50L, 200L))
+        assertTrue(ledger.markRange("f", 50L, 50L, 200L))
+    }
+
+    @Test
+    fun a_head_or_empty_answer_never_finishes_a_file() {
+        val ledger = DownloadLedger()
+        assertFalse(ledger.markRange("f", 0L, 0L, 200L))
+        assertFalse(ledger.hasFinished())
+    }
+
+    @Test
+    fun a_known_id_is_a_resume_not_a_new_run() {
+        val ledger = DownloadLedger()
+        assertFalse(ledger.knows("f"))
+        ledger.markRange("f", 0L, 10L, 200L)
+        assertTrue(ledger.knows("f"))
+    }
 }
 
 class DownloadSelectionTest {

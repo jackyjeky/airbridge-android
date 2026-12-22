@@ -20,6 +20,7 @@ import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.TextNote
+import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
@@ -451,16 +452,23 @@ object TransferController : ServerCallbacks {
         _uiState.update { it.copy(statusMessage = "Menyalakan Hotspot Lokal (0% Kuota)...") }
         val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
         val info = hm.startHotspot()
-        // Give ap0/swlan0 a moment to get its IPv4 address.
+        // Give the AP interface a moment to get its IPv4 address.
         delay(650)
-        var ip: String? = null
+        var ip: String? = hm.softApIp
         for (attempt in 0 until 7) {
-            ip = NetworkUtils.findActivePersonalHotspotIp()
-                ?: NetworkUtils.findBestLocalIp(preferHotspot = true)
             if (ip != null) break
-            delay(350)
+            // A Personal Hotspot already running is the only other source.
+            // The station wlan0 address is never used for the hotspot.
+            ip = NetworkUtils.findActivePersonalHotspotIp()
+            if (ip == null) delay(350)
         }
-        val resolved = ip ?: throw IllegalStateException("Gagal mendeteksi IP hotspot lokal.")
+        val resolved = ip ?: throw IllegalStateException(
+            "IP hotspot lokal tidak terbaca. Pastikan Wi-Fi/Lokasi aktif, lalu coba lagi."
+        )
+        InMemoryNfcDiagnostics.record(
+            "Hotspot",
+            "server IP=$resolved • interface=${hm.softApInterface ?: "-"} • mode=${hm.detectionMode}"
+        )
         return StartedHotspot(info, resolved)
     }
 
@@ -497,9 +505,19 @@ object TransferController : ServerCallbacks {
      */
     fun scheduleSessionAutoClose(reason: SessionCloseReason, delayMs: Long) {
         autoCloseJob?.cancel()
+        InMemoryNfcDiagnostics.record("Transfer", "autoClose mulai ${delayMs}ms ($reason)")
         autoCloseJob = scope.launch {
             delay(delayMs)
             closeNetworkKeepingCard(reason)
+        }
+    }
+
+    /** A new request means the browser is back: the goodbye countdown stops. */
+    private fun cancelAutoClose(reason: String) {
+        if (autoCloseJob?.isActive == true) {
+            autoCloseJob?.cancel()
+            autoCloseJob = null
+            InMemoryNfcDiagnostics.record("Transfer", "autoClose dibatalkan ($reason)")
         }
     }
 
@@ -768,6 +786,8 @@ object TransferController : ServerCallbacks {
     override fun getCurrentState(): TransferUiState = _uiState.value
 
     override fun onPeerConnected(peerName: String) {
+        // The page is back: do not close the session under it.
+        cancelAutoClose("request HTTP baru")
         _uiState.update {
             val busy = it.phase == TransferPhase.TRANSFERRING ||
                 it.phase == TransferPhase.WAITING_APPROVAL ||
@@ -789,10 +809,11 @@ object TransferController : ServerCallbacks {
     override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
+        cancelAutoClose("unduhan mulai")
         acquireTransferLocks()
         syncTile()
         if (!activeIds.add(id)) return
-        if (activeIds.size == 1 && !downloads.hasFinished()) {
+        if (activeIds.size == 1 && !downloads.hasFinished() && !downloads.knows(id)) {
             // A new run: one batch over all files, or just this one. A later
             // file of the same run must not wipe what already finished.
             batchMode = batch
@@ -833,7 +854,7 @@ object TransferController : ServerCallbacks {
         if (uiThrottle.shouldEmit(now, deltaBytes)) {
             val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
             val speed = (sent / elapsedSec).toLong()
-            TransferMetrics.sample(speed)
+            TransferMetrics.sample(speed, now - transferStartMs, sent)
             _uiState.update {
                 it.copy(
                     bytesTransferred = sent,
@@ -845,30 +866,55 @@ object TransferController : ServerCallbacks {
     }
 
     @Synchronized
-    override fun onFileDownloadFinished(id: String, size: Long, reachedEnd: Boolean) {
+    override fun onFileDownloadFinished(
+        id: String,
+        start: Long,
+        written: Long,
+        expected: Long,
+        totalSize: Long,
+        failure: String?
+    ) {
         if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
-        if (downloads.markFinished(id)) {
-            fileProgress[id] = maxOf(fileProgress[id] ?: 0L, size)
-            completedBatchBytes += size
-        }
+        fileProgress[id] = maxOf(fileProgress[id] ?: 0L, start + written)
         bytesCounter.set(fileProgress.values.sum())
+        // A file counts only when the union of its ranges covers all of it.
+        val covered = failure == null &&
+            (totalSize == 0L || downloads.markRange(id, start, written, totalSize))
+        val reason = failure ?: if (covered) "OK" else "INCOMPLETE"
+        InMemoryNfcDiagnostics.record(
+            "Transfer",
+            "HTTP ${if (start > 0L) 206 else 200} • range=$start..${start + written - 1} • " +
+                "$written/$expected B • total=$totalSize • alasan=$reason • autoClose=" +
+                if (covered) "mulai" else "tidak"
+        )
+        if (!covered) {
+            // Keep the server and the hotspot: the browser can resume.
+            _uiState.update {
+                it.copy(
+                    phase = TransferPhase.TRANSFERRING,
+                    statusMessage = "Terhenti di ${formatFileSize(start + written)} / " +
+                        "${formatFileSize(totalSize)} — menunggu lanjut"
+                )
+            }
+            if (activeDownloads == 0) scheduleIdleTimeout(connectedTimeoutMs())
+            return
+        }
         if (!batchMode && activeDownloads == 0) {
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.COMPLETED,
-                    totalBytes = size,
-                    bytesTransferred = size,
+                    totalBytes = totalSize,
+                    bytesTransferred = maxOf(bytesCounter.get(), totalSize),
                     statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
                 )
             }
             val item = _uiState.value.filesToSend.firstOrNull { it.id == id }
-            recordSentFiles(1, size, item?.name ?: "File", item?.uri?.toString())
-            if (reachedEnd) {
-                scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
-            }
+            recordSentFiles(1, totalSize, item?.name ?: "File", item?.uri?.toString())
             releaseTransferLocks()
             val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
             TransferMetrics.complete((bytesCounter.get() / elapsedSec).toLong())
+            // A resume request may still come: the countdown can be cancelled.
+            scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
             return
         }
         finishBatchIfDone()
@@ -1020,12 +1066,13 @@ object TransferController : ServerCallbacks {
         // A short pause so the browser can paint its final state first.
         TransferMetrics.complete((sent / elapsedSec).toLong())
         releaseTransferLocks()
-        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
     }
 
     override fun onDownloadStarted(totalBytes: Long, fileName: String) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
+        cancelAutoClose("ZIP mulai")
         acquireTransferLocks()
         syncTile()
         bytesCounter.set(0L)
@@ -1050,7 +1097,7 @@ object TransferController : ServerCallbacks {
         if (uiThrottle.shouldEmit(now, deltaBytes)) {
             val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
             val speed = (totalSent / elapsedSec).toLong()
-            TransferMetrics.sample(speed)
+            TransferMetrics.sample(speed, now - transferStartMs, totalSent)
             emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
             val eta = Eta.formatEta((batchTotalBytes - totalSent).coerceAtLeast(0L), emaSpeed)
             _uiState.update {
@@ -1086,7 +1133,7 @@ object TransferController : ServerCallbacks {
         )
         TransferMetrics.complete(avgSpeed)
         releaseTransferLocks()
-        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
     }
 
     override fun onTransferDeclinedByPeer() {
@@ -1121,6 +1168,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onIncomingUploadStarted(fileName: String) {
+        cancelAutoClose("upload mulai")
         acquireTransferLocks()
         TransferMetrics.reset()
         uiThrottle.reset()
@@ -1172,13 +1220,15 @@ object TransferController : ServerCallbacks {
         lastSavedUri = null
         TransferMetrics.complete(avgSpeed)
         releaseTransferLocks()
-        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
     }
 }
 
 /** Why a one-shot session is being closed automatically. */
 enum class SessionCloseReason { COMPLETED, DECLINED, ERROR, TIMEOUT }
 
+/** The browser gets this long to send a new request before the session closes. */
+internal const val COMPLETION_GRACE_MS = 15_000L
 /** Idle countdowns: before the peer shows up, and while it only looks around. */
 internal const val UNSCANNED_TIMEOUT_MS = 3 * 60_000L
 internal const val CONNECTED_IDLE_TIMEOUT_MS = 5 * 60_000L

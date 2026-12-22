@@ -1136,6 +1136,7 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Band Wi-Fi", WifiBandReader.currentLabel(context))
             DiagnosticRow("Throughput terakhir", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Puncak throughput", speedLabel(TransferMetrics.peakBytesPerSec))
+            DiagnosticRow("Kecepatan live", speedLabel(TransferMetrics.lastSampleBytesPerSec))
             DiagnosticRow(
                 "URL sesi",
                 activeUrl?.let { InMemoryNfcDiagnostics.sanitize(it) } ?: "tidak ada (pakai URL uji)"
@@ -1269,7 +1270,8 @@ private fun DiagnosticsSheet(
                             appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
                             appendLine(
-                                "Throughput: rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
+                                "Throughput: live=${speedLabel(TransferMetrics.lastSampleBytesPerSec)}" +
+                                    " rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
                                     " puncak=${speedLabel(TransferMetrics.peakBytesPerSec)}"
                             )
                             simulation?.let { r ->
