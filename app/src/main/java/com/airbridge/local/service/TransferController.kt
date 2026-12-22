@@ -37,6 +37,7 @@ import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
