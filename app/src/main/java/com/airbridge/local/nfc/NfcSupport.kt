@@ -36,6 +36,7 @@ object NfcSupport {
                 ComponentName(activity, AirBridgeNfcService::class.java)
             )
         }.getOrDefault(false)
+        InMemoryNfcDiagnostics.recordPreferredService(result)
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "setPreferredService -> $result")
         }
@@ -43,13 +44,14 @@ object NfcSupport {
     }
 
     /** Gives NFC back to its normal behaviour. */
-    fun release(activity: Activity) {
+    fun release(activity: Activity, reason: String = "manual") {
         val adapter = adapter(activity) ?: return
         val result = runCatching {
             CardEmulation.getInstance(adapter).unsetPreferredService(activity)
         }
+        InMemoryNfcDiagnostics.recordReleased(reason)
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "unsetPreferredService -> ${result.isSuccess}")
+            Log.d(TAG, "unsetPreferredService ($reason) -> ${result.isSuccess}")
         }
     }
 }

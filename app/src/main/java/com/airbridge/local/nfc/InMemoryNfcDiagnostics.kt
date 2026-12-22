@@ -1,0 +1,89 @@
+package com.airbridge.local.nfc
+
+import java.text.SimpleDateFormat
+import java.util.ArrayDeque
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The last NFC events, kept in memory only: a ring buffer of 20 entries that
+ * survives no process death and is never written to disk or to release
+ * logcat. The hidden self-test panel reads it; the token inside a URL is
+ * masked in the copied report.
+ */
+object InMemoryNfcDiagnostics {
+
+    data class Event(val atMs: Long, val kind: String, val detail: String)
+
+    private const val CAPACITY = 20
+
+    private val events = ArrayDeque<Event>()
+
+    @Volatile
+    private var lastPreferredService: Boolean? = null
+
+    @Volatile
+    private var lastHeld: Boolean = false
+
+    @Synchronized
+    fun record(kind: String, detail: String) {
+        events.addLast(Event(System.currentTimeMillis(), kind, detail))
+        while (events.size > CAPACITY) events.removeFirst()
+    }
+
+    fun recordPreferredService(result: Boolean) {
+        lastPreferredService = result
+        lastHeld = result
+        record("setPreferredService", "hasil=$result • nfcHeld=$result")
+    }
+
+    fun recordReleased(reason: String) {
+        lastHeld = false
+        record("unsetPreferredService", reason)
+    }
+
+    fun recordApdu(apdu: ByteArray, response: ByteArray) {
+        val cla = apdu.getOrNull(0)?.toInt()?.and(0xFF) ?: 0
+        val ins = apdu.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
+        val p1 = apdu.getOrNull(2)?.toInt()?.and(0xFF) ?: 0
+        val p2 = apdu.getOrNull(3)?.toInt()?.and(0xFF) ?: 0
+        val sw = response.takeLast(2).joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+        record(
+            "APDU",
+            "CLA=%02X INS=%02X P1=%02X P2=%02X • len=%d • SW=%s"
+                .format(cla, ins, p1, p2, apdu.size, sw)
+        )
+    }
+
+    fun lastPreferredServiceResult(): Boolean? = lastPreferredService
+
+    fun isHeld(): Boolean = lastHeld
+
+    @Synchronized
+    fun snapshot(): List<Event> = events.toList()
+
+    @Synchronized
+    fun clear() {
+        events.clear()
+        lastPreferredService = null
+        lastHeld = false
+    }
+
+    /** A short text report; session tokens and PINs are masked. */
+    fun report(): String {
+        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+        val lines = ArrayList<String>()
+        lines += "AirBridge NFC diagnostics"
+        lines += "setPreferredService terakhir: ${lastPreferredService?.toString() ?: "-"}"
+        lines += "nfcHeld: $lastHeld"
+        lines += snapshot().map { event ->
+            "${time.format(Date(event.atMs))}  ${event.kind}: ${sanitize(event.detail)}"
+        }
+        return lines.joinToString("\n")
+    }
+
+    /** `/s/<token>` becomes `/s/****`, and a PIN query value is dropped. */
+    fun sanitize(text: String): String = text
+        .replace(Regex("/s/[A-Za-z0-9_-]+"), "/s/****")
+        .replace(Regex("([?&]pin=)[^&\\s]+"), "$1****")
+}

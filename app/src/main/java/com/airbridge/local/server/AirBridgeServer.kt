@@ -394,11 +394,7 @@ class AirBridgeServer(
                                 .replace("<script>", "<script nonce=\"$nonce\">")
                             call.response.header(
                                 "Content-Security-Policy",
-                                "default-src 'self'; script-src 'self' 'nonce-$nonce'; " +
-                                    "style-src 'self' 'nonce-$nonce' 'unsafe-inline'; " +
-                                    "img-src 'self' data: blob:; connect-src 'self'; " +
-                                    "object-src 'none'; base-uri 'none'; " +
-                                    "frame-ancestors 'none'; form-action 'self'"
+                                WebPageSecurity.contentSecurityPolicy(nonce)
                             )
                             call.respondText(page, ContentType.Text.Html)
                         }

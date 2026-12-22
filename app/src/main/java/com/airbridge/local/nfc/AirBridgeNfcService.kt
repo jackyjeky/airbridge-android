@@ -12,12 +12,20 @@ import com.airbridge.local.BuildConfig
  */
 class AirBridgeNfcService : HostApduService() {
 
-    private val session = Type4TagSession(onNdefReadComplete = { ActiveNfcSession.notifyTagRead() })
+    private val session = Type4TagSession(onNdefReadComplete = {
+        ActiveNfcSession.notifyTagRead()
+        ActiveNfcSession.current()?.let { url ->
+            val file = NdefUrlEncoder.buildNdefFile(url)
+            val nlen = ((file[0].toInt() and 0xFF) shl 8) or (file[1].toInt() and 0xFF)
+            InMemoryNfcDiagnostics.record("NDEF", "E104=${file.size} B • NLEN=$nlen")
+        }
+    })
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
         if (commandApdu == null) return Type4TagSession.SW_UNKNOWN
         val url = ActiveNfcSession.current()
         val response = session.process(commandApdu, url)
+        InMemoryNfcDiagnostics.recordApdu(commandApdu, response)
         if (BuildConfig.DEBUG) {
             logExchange(commandApdu, response, url)
         }
@@ -46,6 +54,7 @@ class AirBridgeNfcService : HostApduService() {
     }
 
     override fun onDeactivated(reason: Int) {
+        InMemoryNfcDiagnostics.record("onDeactivated", "reason=$reason")
         session.reset()
     }
 

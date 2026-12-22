@@ -26,4 +26,27 @@ class WebAssetSecurityTest {
         assertTrue(html.contains("function isSafeHttpUrl"))
         assertTrue(html.contains("noopener"))
     }
+
+    @Test
+    fun the_multi_file_offer_has_all_its_actions() {
+        listOf("offerFileList", "btnDownloadAll", "btnDownloadSelected", "btnZipDownload")
+            .forEach { id ->
+                assertTrue("missing #$id", html.contains("id=\"$id\""))
+            }
+        // Each row downloads by position through the validated index route.
+        assertTrue(html.contains("'/api/file/' + index"))
+        assertTrue(html.contains("?batch=1"))
+        // And the page still carries no inline handler.
+        assertTrue(!html.contains("onclick="))
+    }
+
+    @Test
+    fun the_page_offers_the_uncompressed_zip_and_a_finish() {
+        assertTrue(html.contains("Unduh Semua"))
+        assertTrue(html.contains("Unduh sebagai ZIP (0% kompresi)"))
+        // The split button becomes "Selesai" for several files.
+        assertTrue(html.contains("files.length === 1 ? 'Unduh' : 'Selesai'"))
+        // The finish route of the server.
+        assertTrue(html.contains("API + '/finish'"))
+    }
 }

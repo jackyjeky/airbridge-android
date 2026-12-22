@@ -280,7 +280,7 @@ class ShareActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (nfcHeld) {
-            NfcSupport.release(this)
+            NfcSupport.release(this, "onPause")
             nfcHeld = false
         }
     }
@@ -300,7 +300,7 @@ class ShareActivity : ComponentActivity() {
         if (ActiveNfcSession.current() != null) {
             nfcHeld = NfcSupport.hold(this)
         } else if (nfcHeld) {
-            NfcSupport.release(this)
+            NfcSupport.release(this, "URL sesi dikosongkan")
             nfcHeld = false
         }
     }

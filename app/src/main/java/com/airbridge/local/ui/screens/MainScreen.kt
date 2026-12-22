@@ -3,6 +3,8 @@ package com.airbridge.local.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InsertDriveFile
@@ -56,6 +59,7 @@ import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +73,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,21 +86,32 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.airbridge.local.BuildConfig
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.nfc.ActiveNfcSession
+import com.airbridge.local.nfc.InMemoryNfcDiagnostics
+import com.airbridge.local.nfc.IosCoreNfcSimulator
+import com.airbridge.local.nfc.NfcSupport
+import com.airbridge.local.nfc.SimulationResult
 import com.airbridge.local.storage.TransferRecord
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.components.IncomingApprovalDialog
+import com.airbridge.local.ui.components.NfcTapGlowOverlay
 import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AppleGreen
@@ -141,6 +157,11 @@ fun MainScreen(
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
     val isSessionActive = state.phase != TransferPhase.IDLE
+
+    // Five quick taps on the device line open the hidden self-test panel.
+    var diagnosticsOpen by remember { mutableStateOf(false) }
+    var secretTaps by remember { mutableIntStateOf(0) }
+    var lastSecretTapAt by remember { mutableLongStateOf(0L) }
 
     // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
@@ -192,7 +213,19 @@ fun MainScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        val now = SystemClock.elapsedRealtime()
+                        secretTaps = if (now - lastSecretTapAt > 1500L) 1 else secretTaps + 1
+                        lastSecretTapAt = now
+                        if (secretTaps >= 5) {
+                            secretTaps = 0
+                            diagnosticsOpen = true
+                        }
+                    }
                 )
             }
 
@@ -334,6 +367,13 @@ fun MainScreen(
             }
         }
     }
+    }
+
+    if (diagnosticsOpen) {
+        DiagnosticsSheet(
+            installedVersion = installedVersion,
+            onClose = { diagnosticsOpen = false }
+        )
     }
 }
 
@@ -934,3 +974,258 @@ private fun HistoryRow(
         }
     }
 }
+
+/**
+ * The hidden self-test panel: build and NFC state, a full simulated iPhone
+ * read, a NameDrop animation preview and the last HCE events. Everything stays
+ * in memory; the copied report masks the session token.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiagnosticsSheet(
+    installedVersion: String,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    val adapter = remember(context) { NfcSupport.adapter(context) }
+    val batteryIgnored = remember(context) {
+        runCatching {
+            (context.getSystemService(android.content.Context.POWER_SERVICE) as PowerManager)
+                .isIgnoringBatteryOptimizations(context.packageName)
+        }.getOrDefault(false)
+    }
+    val activeUrl = remember { ActiveNfcSession.current() }
+    val testUrl = activeUrl ?: "http://192.168.1.10:8080/s/SELFTEST01"
+    var simulation by remember { mutableStateOf<SimulationResult?>(null) }
+    var events by remember { mutableStateOf(InMemoryNfcDiagnostics.snapshot()) }
+    var previewTrigger by remember { mutableLongStateOf(0L) }
+    var previewVisible by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                text = "Diagnostik Mandiri",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Panel tersembunyi: ketuk 5× cepat baris perangkat di layar utama untuk membukanya lagi.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+
+            DiagnosticRow("Versi", "$installedVersion (${BuildConfig.VERSION_CODE})")
+            DiagnosticRow(
+                "NFC",
+                when {
+                    adapter == null -> "Tidak ada hardware"
+                    adapter?.isEnabled == true -> "Ada • aktif"
+                    else -> "Ada • mati"
+                }
+            )
+            DiagnosticRow("Baterai", if (batteryIgnored) "Tanpa pembatasan" else "Dioptimalkan sistem")
+            DiagnosticRow(
+                "setPreferredService",
+                InMemoryNfcDiagnostics.lastPreferredServiceResult()?.toString() ?: "belum dipanggil"
+            )
+            DiagnosticRow("nfcHeld", InMemoryNfcDiagnostics.isHeld().toString())
+            DiagnosticRow(
+                "URL sesi",
+                activeUrl?.let { InMemoryNfcDiagnostics.sanitize(it) } ?: "tidak ada (pakai URL uji)"
+            )
+
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    simulation = IosCoreNfcSimulator.run(testUrl)
+                    events = InMemoryNfcDiagnostics.snapshot()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Simulasi Tap iPhone (Self-Test)", fontWeight = FontWeight.SemiBold)
+            }
+
+            simulation?.let { result ->
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "${if (result.passed) "Lulus" else "Gagal"} • ${result.passedCount}/${result.steps.size} langkah",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (result.passed) AppleGreen else MaterialTheme.colorScheme.error
+                )
+                Text(
+                    text = "URL decode: ${result.decodedUrl ?: "-"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "NLEN: ${result.nlen}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                result.steps.forEach { step ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = if (step.passed) Icons.Rounded.Check else Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = if (step.passed) AppleGreen else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(step.label, style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                text = step.detail,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        previewVisible = true
+                        previewTrigger = SystemClock.elapsedRealtime()
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Preview Animasi NFC")
+                }
+            }
+
+            if (previewVisible) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    NfcTapGlowOverlay(
+                        tapTrigger = previewTrigger,
+                        nfcReady = true,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Riwayat HCE terakhir",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (events.isEmpty()) {
+                Text(
+                    text = "Belum ada event. Tempel iPhone/Android lain ke area NFC saat sesi aktif.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                events.asReversed().forEach { event ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Text(
+                        text = "${clock(event.atMs)}  ${event.kind}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = InMemoryNfcDiagnostics.sanitize(event.detail),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        val report = buildString {
+                            appendLine("AirBridge $installedVersion (${BuildConfig.VERSION_CODE})")
+                            appendLine("NFC: ${if (adapter == null) "tidak ada" else if (adapter?.isEnabled == true) "aktif" else "mati"}")
+                            appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
+                            simulation?.let { r ->
+                                appendLine("Self-test: ${r.passedCount}/${r.steps.size} lulus")
+                                appendLine("URL decode: ${r.decodedUrl ?: "-"}")
+                                r.steps.forEach { s ->
+                                    appendLine("${if (s.passed) "PASS" else "FAIL"} ${s.label} • ${s.detail}")
+                                }
+                            }
+                            append(InMemoryNfcDiagnostics.report())
+                        }
+                        clipboard.setText(AnnotatedString(InMemoryNfcDiagnostics.sanitize(report)))
+                        copied = true
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (copied) "Tersalin" else "Salin Laporan")
+                }
+                OutlinedButton(
+                    onClick = {
+                        InMemoryNfcDiagnostics.clear()
+                        events = InMemoryNfcDiagnostics.snapshot()
+                    },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Bersihkan")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+private fun clock(atMs: Long): String =
+    java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(atMs))

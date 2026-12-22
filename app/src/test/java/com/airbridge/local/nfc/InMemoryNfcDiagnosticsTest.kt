@@ -1,0 +1,51 @@
+package com.airbridge.local.nfc
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InMemoryNfcDiagnosticsTest {
+
+    @Test
+    fun the_ring_buffer_keeps_only_the_last_events() {
+        InMemoryNfcDiagnostics.clear()
+        for (i in 1..25) {
+            InMemoryNfcDiagnostics.record("EV$i", "detail $i")
+        }
+        val events = InMemoryNfcDiagnostics.snapshot()
+        assertEquals(20, events.size)
+        assertEquals("EV25", events.last().kind)
+        assertEquals("EV6", events.first().kind)
+        InMemoryNfcDiagnostics.clear()
+        assertTrue(InMemoryNfcDiagnostics.snapshot().isEmpty())
+    }
+
+    @Test
+    fun the_report_masks_the_session_token_and_the_pin() {
+        val text = InMemoryNfcDiagnostics.sanitize(
+            "buka http://192.168.43.1:8080/s/abcDEF123?pin=1234 lalu selesai"
+        )
+        assertTrue(text, text.contains("/s/****"))
+        assertFalse(text, text.contains("abcDEF123"))
+        assertFalse(text, text.contains("1234"))
+        assertTrue(text, text.contains("pin=****"))
+        // The address itself is not a secret.
+        assertTrue(text, text.contains("192.168.43.1:8080"))
+    }
+
+    @Test
+    fun the_preferred_service_result_is_remembered() {
+        InMemoryNfcDiagnostics.clear()
+        assertEquals(null, InMemoryNfcDiagnostics.lastPreferredServiceResult())
+        InMemoryNfcDiagnostics.recordPreferredService(true)
+        assertEquals(true, InMemoryNfcDiagnostics.lastPreferredServiceResult())
+        assertTrue(InMemoryNfcDiagnostics.isHeld())
+        InMemoryNfcDiagnostics.recordReleased("URL sesi dikosongkan")
+        assertFalse(InMemoryNfcDiagnostics.isHeld())
+        val last = InMemoryNfcDiagnostics.snapshot().last()
+        assertEquals("unsetPreferredService", last.kind)
+        assertEquals("URL sesi dikosongkan", last.detail)
+        InMemoryNfcDiagnostics.clear()
+    }
+}
