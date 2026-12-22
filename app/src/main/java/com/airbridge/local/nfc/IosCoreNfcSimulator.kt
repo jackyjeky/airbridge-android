@@ -111,7 +111,10 @@ object IosCoreNfcSimulator {
             offset += data.size
         }
         val last = expectedFile.size - 1
-        val tail = exchange("READ BINARY @$last Le=00", apdu(0x00, 0xB0, 0x00, last, 0x00))
+        val tail = exchange(
+            "READ BINARY @$last Le=00",
+            apdu(0x00, 0xB0, (last shr 8) and 0xFF, last and 0xFF, 0x00)
+        )
         steps += SimulationStep("Le=00 clamp 1 byte", tail.size == 1 + 2, "data ${tail.size - 2} B")
 
         // 6. Past the end is a bad offset, not a missing file.
