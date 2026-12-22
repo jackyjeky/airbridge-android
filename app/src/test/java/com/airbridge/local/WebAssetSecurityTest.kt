@@ -39,6 +39,28 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun the_multi_file_list_has_thumbs_with_a_vector_fallback() {
+        // A real thumbnail when it loads...
+        assertTrue(html.contains("class = 'file-thumb'") || html.contains("className = 'file-thumb'"))
+        assertTrue(html.contains("/api/thumb/"))
+        // ...and a generated SVG icon on error or when there is no thumb:
+        // never an empty white box.
+        assertTrue(html.contains("function fileIcon()"))
+        assertTrue(html.contains("addEventListener('error'"))
+        assertTrue(html.contains("thumb.append(fileIcon())"))
+    }
+
+    @Test
+    fun the_multi_file_view_is_compact() {
+        // The big preview is hidden when there are several files.
+        assertTrue(html.contains("document.getElementById('previewBox').classList.add('hidden')"))
+        // No repeated "Menunggu" row label and no raw byte count.
+        assertTrue(!html.contains("status.textContent = 'Menunggu'"))
+        assertTrue(!html.contains("formatBytesExact"))
+        assertTrue(!html.contains("' byte')"))
+    }
+
+    @Test
     fun the_page_offers_the_uncompressed_zip_and_a_finish() {
         assertTrue(html.contains("Unduh Semua"))
         assertTrue(html.contains("Unduh sebagai ZIP (0% kompresi)"))
