@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" width="112" alt="AirBridge logo: an emerald glassy squircle with two concentric frosted wave arcs opening upward and a white center dot">
+</p>
+
 # AirBridge
 
 **Offline, lossless file transfer between Android and any browser.**
