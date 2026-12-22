@@ -22,6 +22,7 @@ enum class TransferPhase {
     TRANSFERRING,
     COMPLETED,
     DECLINED,
+    TIMEOUT,
     ERROR
 }
 
@@ -93,7 +94,9 @@ data class TransferUiState(
     /** Perangkat lain sudah membuka halaman AirBridge di browser. */
     val peerConnected: Boolean = false,
     /** Sesi sekarang di Hotspot Offline karena dipilih pengguna, bukan otomatis. */
-    val manualHotspotOverride: Boolean = false
+    val manualHotspotOverride: Boolean = false,
+    /** When the idle session closes, on the elapsed-realtime clock (immune to clock changes). */
+    val idleTimeoutAtElapsedMs: Long? = null
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {

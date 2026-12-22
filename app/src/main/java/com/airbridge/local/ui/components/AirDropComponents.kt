@@ -1,5 +1,7 @@
 package com.airbridge.local.ui.components
 
+import android.os.SystemClock
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.QrCode2
@@ -53,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +87,7 @@ import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.AppleRed
@@ -90,6 +95,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.delay
 
 @Composable
 fun AirDropRadarRing(
@@ -256,6 +262,15 @@ fun AirDropRadarRing(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Gagal",
                         tint = AppleRed,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+                TransferPhase.TIMEOUT -> {
+                    // Not a failure: the session simply rested too long.
+                    Icon(
+                        imageVector = Icons.Rounded.AccessTime,
+                        contentDescription = "Waktu habis",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(40.dp)
                     )
                 }
@@ -472,6 +487,9 @@ fun ActiveSessionPanel(
         }
     }
 
+    // A new step restarts the idle countdown.
+    LaunchedEffect(qrStep) { TransferController.onQrStepChanged() }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -643,6 +661,29 @@ fun ActiveSessionPanel(
             }
         }
 
+        if (state.phase == TransferPhase.WAITING_CONNECTION && state.idleTimeoutAtElapsedMs != null) {
+            var now by remember(state.idleTimeoutAtElapsedMs) {
+                mutableLongStateOf(SystemClock.elapsedRealtime())
+            }
+            LaunchedEffect(state.idleTimeoutAtElapsedMs) {
+                while (true) {
+                    now = SystemClock.elapsedRealtime()
+                    delay(1000)
+                }
+            }
+            val countdown = SessionLifecycle.countdownText(
+                SessionLifecycle.remainingMs(state.idleTimeoutAtElapsedMs, now)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = countdown?.let { "Otomatis ditutup dalam $it" }
+                    ?: "Otomatis ditutup bila tidak digunakan",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+
         Spacer(Modifier.height(20.dp))
 
         OutlinedButton(
@@ -655,7 +696,8 @@ fun ActiveSessionPanel(
             Text(
                 text = when {
                     state.phase == TransferPhase.COMPLETED ||
-                        state.phase == TransferPhase.DECLINED -> "Selesai"
+                        state.phase == TransferPhase.DECLINED ||
+                        state.phase == TransferPhase.TIMEOUT -> "Selesai"
                     else -> "Batalkan Sesi"
                 },
                 fontWeight = FontWeight.SemiBold,

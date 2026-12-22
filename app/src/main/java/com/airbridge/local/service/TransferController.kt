@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.os.SystemClock
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.NetworkChoice
@@ -17,6 +18,7 @@ import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
+import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.storage.TransferHistoryStore
@@ -59,6 +61,8 @@ object TransferController : ServerCallbacks {
     private var probeJob: Job? = null
     /** Pending automatic close after a finished or refused transfer. */
     private var autoCloseJob: Job? = null
+    /** The idle countdown of a waiting session. */
+    private var idleTimeoutJob: Job? = null
 
     private val approvalMap = ConcurrentHashMap<String, String>()
     private val bytesCounter = AtomicLong(0L)
@@ -374,6 +378,8 @@ object TransferController : ServerCallbacks {
                 )
             }
             TransferForegroundService.updateNotification(appCtx, "AirBridge Aktif • Siap Transfer")
+            // Nothing scanned yet: the hotspot is not left on for ever.
+            scheduleIdleTimeout(UNSCANNED_TIMEOUT_MS)
         } catch (e: Exception) {
             hotspotManager?.stopHotspot()
             server?.stop()
@@ -493,6 +499,7 @@ object TransferController : ServerCallbacks {
      * cleared, so the old /s/<token> URL serves nothing.
      */
     private fun closeNetworkKeepingCard(reason: SessionCloseReason) {
+        cancelIdleTimeout()
         server?.stop()
         server = null
         hotspotManager?.stopHotspot()
@@ -502,15 +509,51 @@ object TransferController : ServerCallbacks {
             SessionCloseReason.COMPLETED -> "Selesai • sesi ditutup"
             SessionCloseReason.DECLINED -> "Transfer ditolak • sesi ditutup"
             SessionCloseReason.ERROR -> "Terjadi kesalahan • sesi ditutup"
+            SessionCloseReason.TIMEOUT -> "Sesi berakhir otomatis karena tidak ada aktivitas"
         }
         _uiState.update {
             it.copy(
                 sessionToken = "",
                 serverUrl = null,
                 peerConnected = false,
+                idleTimeoutAtElapsedMs = null,
+                phase = if (reason == SessionCloseReason.TIMEOUT) TransferPhase.TIMEOUT else it.phase,
                 statusMessage = message
             )
         }
+    }
+
+    /**
+     * (Re)starts the idle countdown. The deadline uses elapsedRealtime, so a
+     * clock change cannot stretch or cut it.
+     */
+    private fun scheduleIdleTimeout(durationMs: Long) {
+        cancelIdleTimeout()
+        val deadline = SystemClock.elapsedRealtime() + durationMs
+        _uiState.update { it.copy(idleTimeoutAtElapsedMs = deadline) }
+        idleTimeoutJob = scope.launch {
+            delay(durationMs)
+            // The transfer may have started in the very last second: never cut it.
+            if (!SessionLifecycle.idleTimeoutMayClose(_uiState.value.phase)) return@launch
+            closeNetworkKeepingCard(SessionCloseReason.TIMEOUT)
+        }
+    }
+
+    private fun cancelIdleTimeout() {
+        idleTimeoutJob?.cancel()
+        idleTimeoutJob = null
+        if (_uiState.value.idleTimeoutAtElapsedMs != null) {
+            _uiState.update { it.copy(idleTimeoutAtElapsedMs = null) }
+        }
+    }
+
+    /** The QR step changed (1 -> 2), so the countdown starts again. */
+    fun onQrStepChanged() {
+        val state = _uiState.value
+        if (state.phase != TransferPhase.WAITING_CONNECTION) return
+        scheduleIdleTimeout(
+            if (state.peerConnected) CONNECTED_IDLE_TIMEOUT_MS else UNSCANNED_TIMEOUT_MS
+        )
     }
 
     fun respondToIncomingApproval(transferId: String, approved: Boolean) {
@@ -552,6 +595,7 @@ object TransferController : ServerCallbacks {
     }
 
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
+        cancelIdleTimeout()
         autoCloseJob?.cancel()
         autoCloseJob = null
         probeJob?.cancel()
@@ -631,10 +675,15 @@ object TransferController : ServerCallbacks {
                 else "$peerName terhubung • Menunggu tindakan di browser"
             )
         }
+        // A page was opened: the idle window is longer now.
+        if (_uiState.value.phase == TransferPhase.WAITING_CONNECTION) {
+            scheduleIdleTimeout(CONNECTED_IDLE_TIMEOUT_MS)
+        }
     }
 
     @Synchronized
     override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long) {
+        cancelIdleTimeout()
         if (!activeIds.add(id)) return
         if (activeIds.size == 1) {
             // A new run: one batch over all files, or just this one.
@@ -720,6 +769,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onTextReceived(text: String) {
+        cancelIdleTimeout()
         _uiState.update {
             it.copy(incomingTexts = (it.incomingTexts + TextNote(text)).takeLast(20))
         }
@@ -745,6 +795,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onTextAcknowledged() {
+        cancelIdleTimeout()
         _uiState.update {
             it.copy(
                 phase = TransferPhase.COMPLETED,
@@ -779,6 +830,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onDownloadStarted(totalBytes: Long, fileName: String) {
+        cancelIdleTimeout()
         bytesCounter.set(0L)
         transferStartMs = System.currentTimeMillis()
         lastUiEmitMs = 0L
@@ -835,6 +887,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onTransferDeclinedByPeer() {
+        cancelIdleTimeout()
         _uiState.update {
             it.copy(
                 phase = TransferPhase.DECLINED,
@@ -845,6 +898,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onIncomingUploadRequest(request: IncomingTransferRequest) {
+        cancelIdleTimeout()
         approvalMap[request.transferId] = "PENDING"
         _uiState.update {
             it.copy(
@@ -912,4 +966,8 @@ object TransferController : ServerCallbacks {
 }
 
 /** Why a one-shot session is being closed automatically. */
-enum class SessionCloseReason { COMPLETED, DECLINED, ERROR }
+enum class SessionCloseReason { COMPLETED, DECLINED, ERROR, TIMEOUT }
+
+/** Idle countdowns: before the peer shows up, and while it only looks around. */
+internal const val UNSCANNED_TIMEOUT_MS = 3 * 60_000L
+internal const val CONNECTED_IDLE_TIMEOUT_MS = 5 * 60_000L

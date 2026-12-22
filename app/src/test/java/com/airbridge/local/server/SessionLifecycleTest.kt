@@ -1,6 +1,8 @@
 package com.airbridge.local.server
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,5 +70,26 @@ class SessionLifecycleTest {
     @Test
     fun an_empty_file_never_counts_as_reaching_the_end() {
         assertFalse(SessionLifecycle.reachedEnd(0, 0, 0))
+    }
+
+    @Test
+    fun the_idle_countdown_is_hidden_until_the_last_minute() {
+        assertEquals(90_000L, SessionLifecycle.remainingMs(100_000L, 10_000L))
+        assertEquals(0L, SessionLifecycle.remainingMs(100_000L, 150_000L))
+        assertEquals(0L, SessionLifecycle.remainingMs(null, 10_000L))
+
+        assertNull(SessionLifecycle.countdownText(61_000L))
+        assertEquals("1:00", SessionLifecycle.countdownText(60_000L))
+        assertEquals("0:59", SessionLifecycle.countdownText(59_000L))
+        assertEquals("0:01", SessionLifecycle.countdownText(1L))
+        assertEquals("0:00", SessionLifecycle.countdownText(0L))
+    }
+
+    @Test
+    fun only_a_waiting_session_may_time_out() {
+        assertTrue(SessionLifecycle.idleTimeoutMayClose(TransferPhase.WAITING_CONNECTION))
+        assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.TRANSFERRING))
+        assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.COMPLETED))
+        assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.TIMEOUT))
     }
 }
