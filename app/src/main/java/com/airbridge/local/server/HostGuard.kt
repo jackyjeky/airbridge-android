@@ -12,7 +12,8 @@ object HostGuard {
      */
     fun isAllowedHostHeader(hostHeader: String?, serverIp: String, port: Int): Boolean {
         if (hostHeader.isNullOrBlank()) return false
-        val host = hostHeader.trim()
+        // No trimming: any whitespace in the authority is refused.
+        val host = hostHeader
         if (host.isEmpty() || host.any { it in FORBIDDEN || it == '\r' || it == '\n' || it.code < 0x20 }) {
             return false
         }

@@ -8,7 +8,7 @@ class FileNamesTest {
 
     @Test
     fun control_characters_and_separators_go() {
-        assertEquals("abcd.txt", FileNames.sanitize("a\r\nb\u0000c/d\\d.txt"))
+        assertEquals("abcdd.txt", FileNames.sanitize("a\r\nb\u0000c/d\\d.txt"))
         val clean = FileNames.sanitize("evil\r\nInjected: x\u0000/../\\name.jpg")
         assertTrue(clean, !clean.contains('\r') && !clean.contains('\n') && !clean.contains('\u0000'))
         assertTrue(clean, !clean.contains('/') && !clean.contains('\\'))
