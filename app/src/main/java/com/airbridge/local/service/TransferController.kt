@@ -342,7 +342,7 @@ object TransferController : ServerCallbacks {
 
     private suspend fun bootNetworkAndServer(appCtx: Context, choice: NetworkChoice) {
         try {
-            TransferForegroundService.start(appCtx)
+            TransferForegroundService.start(appCtx, _uiState.value.filesToSend.map { it.uri })
             watchNetwork(appCtx)
 
             var hotspotInfo: HotspotInfo? = null

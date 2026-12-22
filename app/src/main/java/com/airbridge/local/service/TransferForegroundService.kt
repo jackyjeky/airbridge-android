@@ -5,10 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -166,8 +168,16 @@ class TransferForegroundService : Service() {
             context.getSystemService(NotificationManager::class.java)?.notify(DONE_ID, notification)
         }
 
-        fun start(context: Context) {
+        fun start(context: Context, uris: List<Uri> = emptyList()) {
             val intent = Intent(context, TransferForegroundService::class.java)
+            if (uris.isNotEmpty()) {
+                // Carries the gallery's read grant into the service, which
+                // outlives the share sheet.
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val clip = ClipData.newRawUri("AirBridge", uris.first())
+                uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                intent.clipData = clip
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

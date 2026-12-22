@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,9 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,11 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
+import com.airbridge.local.model.SharePayload
+import com.airbridge.local.model.SharePayloadMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.components.ActiveSessionPanel
+import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.theme.AirBridgeTheme
 
 /**
@@ -49,6 +57,7 @@ class ShareActivity : ComponentActivity() {
 
     private var pendingUris: List<Uri> = emptyList()
     private var pendingText: String? = null
+    private var unreadable = false
     /** Whether this window holds the NFC HCE preference right now. */
     private var nfcHeld = false
 
@@ -64,8 +73,42 @@ class ShareActivity : ComponentActivity() {
 
         pendingUris = extractSharedUris(intent)
         pendingText = extractSharedText(intent)
-        if (pendingUris.isEmpty() && pendingText.isNullOrBlank()) {
-            finish()
+        unreadable = SharePayload.modeFor(pendingUris.size, !pendingText.isNullOrBlank()) ==
+            SharePayloadMode.EMPTY
+
+        if (unreadable) {
+            // Nothing to transfer: a short explanation with one way out.
+            setContent {
+                AirBridgeTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "File tidak bisa dibaca",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "File mungkin masih di cloud atau sudah dipindahkan. Coba unduh dulu di Galeri, lalu bagikan lagi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Button(onClick = { finish() }) { Text("Tutup") }
+                        }
+                    }
+                }
+            }
             return
         }
 
@@ -91,12 +134,25 @@ class ShareActivity : ComponentActivity() {
 
                 ModalBottomSheet(
                     onDismissRequest = {
-                        TransferController.stopSession(this)
+                        // A running transfer survives the sheet: the service keeps it.
+                        val phase = TransferController.uiState.value.phase
+                        val busy = phase == TransferPhase.WAITING_CONNECTION ||
+                            phase == TransferPhase.WAITING_APPROVAL ||
+                            phase == TransferPhase.TRANSFERRING
+                        if (!busy) {
+                            TransferController.stopSession(this)
+                        } else {
+                            Toast.makeText(
+                                this,
+                                "Transfer tetap berjalan di notifikasi",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                         finish()
                     },
                     sheetState = sheetState,
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     dragHandle = { BottomSheetDefaults.DragHandle() }
                 ) {
                     Column(
@@ -104,7 +160,8 @@ class ShareActivity : ComponentActivity() {
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(horizontal = 22.dp)
-                            .padding(bottom = 24.dp),
+                            .padding(bottom = 24.dp)
+                            .animateContentSize(AirBridgeMotion.snappy()),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -142,6 +199,15 @@ class ShareActivity : ComponentActivity() {
                             onGrantSenderApproval = { TransferController.grantSenderApproval() },
                             onDenySenderApproval = { TransferController.denySenderApproval() }
                         )
+
+                        if (uiState.phase == TransferPhase.ERROR) {
+                            TextButton(onClick = {
+                                TransferController.stopSession(this@ShareActivity)
+                                finish()
+                            }) {
+                                Text("Tutup")
+                            }
+                        }
                     }
                 }
             }
@@ -168,11 +234,10 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun startPending() {
-        val text = pendingText
-        if (pendingUris.isNotEmpty()) {
-            TransferController.startSendSession(this, pendingUris)
-        } else if (!text.isNullOrBlank()) {
-            TransferController.startTextSession(this, text)
+        when (SharePayload.modeFor(pendingUris.size, !pendingText.isNullOrBlank())) {
+            SharePayloadMode.FILES -> TransferController.startSendSession(this, pendingUris)
+            SharePayloadMode.TEXT -> TransferController.startTextSession(this, pendingText.orEmpty())
+            SharePayloadMode.EMPTY -> finish()
         }
     }
 
@@ -212,9 +277,14 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Every URI the share carries, from EXTRA_STREAM (one or a list) and from
+     * clipData (some galleries fill only that), each once. The API-level safe
+     * IntentCompat readers avoid the deprecated overloads.
+     */
     private fun extractSharedUris(intent: Intent?): List<Uri> {
         if (intent == null) return emptyList()
-        val result = linkedSetOf<Uri>()
+        val result = mutableListOf<Uri>()
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
@@ -226,10 +296,10 @@ class ShareActivity : ComponentActivity() {
             }
         }
         intent.clipData?.let { clip ->
-            for (i in 0 until clip.itemCount) {
-                clip.getItemAt(i).uri?.let { result.add(it) }
+            for (index in 0 until clip.itemCount) {
+                clip.getItemAt(index).uri?.let { result.add(it) }
             }
         }
-        return result.toList()
+        return SharePayload.dedupe(result)
     }
 }
