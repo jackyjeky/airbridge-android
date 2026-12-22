@@ -54,14 +54,6 @@ class ShareActivity : ComponentActivity() {
         startPending()
     }
 
-    private val addFilesLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            TransferController.addOutgoingFiles(this, uris)
-        }
-    }
-
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,10 +131,6 @@ class ShareActivity : ComponentActivity() {
                             onSwitchToWifi = {
                                 TransferController.switchSessionNetwork(this@ShareActivity, false)
                             },
-                            onAddFiles = {
-                                addFilesLauncher.launch(arrayOf("*/*"))
-                            },
-                            onAddText = { text -> TransferController.addOutgoingText(text) },
                             onRestartSession = {
                                 TransferController.restartSession(this@ShareActivity)
                             }

@@ -114,8 +114,6 @@ fun MainScreen(
     onCheckUpdate: () -> Unit,
     onShareText: (String) -> Unit,
     onToggleRequirePin: (Boolean) -> Unit,
-    onAddFiles: () -> Unit,
-    onAddText: (String) -> Unit,
     onRestartSession: () -> Unit,
     permissionsDenied: Boolean,
     onOpenAppSettings: () -> Unit,
@@ -242,8 +240,6 @@ fun MainScreen(
                     onStop = onStopSession,
                     onSwitchToHotspot = onSwitchToHotspot,
                     onSwitchToWifi = onSwitchToWifi,
-                    onAddFiles = onAddFiles,
-                    onAddText = onAddText,
                     onRestartSession = onRestartSession,
                     modifier = Modifier.padding(22.dp)
                 )

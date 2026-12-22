@@ -24,7 +24,8 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 
 ## Features
 
-- **One smart flow.** There is no mode switch: AirBridge uses a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else it turns on its own offline hotspot. During a session you can switch back and forth (`Hotspot Offline` / `Kembali ke Wi-Fi`) without losing the picked files.
+- **One smart flow.** There is no mode switch: AirBridge uses a Personal Hotspot that is already on, else the Wi-Fi the phone is on, else it turns on its own offline hotspot. Before the other device connects you can still switch between the shared Wi-Fi and the offline hotspot.
+- **One shot per transfer, like AirDrop.** One session moves one thing one way. When the transfer finishes or is refused, the network closes itself and the final card stays until you press Selesai; the next transfer starts a new session with a new token.
 - **Two directions.** Android → any browser (share sheet or the app) and any browser → Android (upload from the page).
 - **Knows who connected.** The Android UI names the other device from its browser: iPhone, iPad, Android, Mac, Windows PC, Linux or ChromeOS.
 - **AirDrop-inspired UI** built with Jetpack Compose: a bottom sheet share screen, progress, and accept/decline cards.
@@ -38,8 +39,7 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Session token and optional PIN.** Every session has a random token in its URL (`/s/<token>`); a 4-digit PIN can be required on top (off by default, shown next to the QR).
 - **Texts and links.** Share a link or a note from Android, or send one from the browser; it lands as a card with Copy and Open.
 - **Quick Settings tile.** One tap from Android's panel opens AirBridge ready to receive.
-- **A two-way room.** Once a device connects the session stays open: add files or texts from either side until you close it.
-- **Desktop drag and drop.** Drop files anywhere on the page (Windows, Mac, Linux, ChromeOS) and they go to Android.
+- **Desktop drag and drop.** Drop files anywhere on the page while Android is receiving (Windows, Mac, Linux, ChromeOS) and they go to Android.
 - **Local history.** The last 50 transfers (files and texts) are kept on the phone, with open, copy and resend.
 - **Resumable transfers.** Downloads answer HTTP `Range`, so a dropped download continues where it stopped; uploads of 16 MB and more go in 8 MB chunks kept on the phone until the file is complete.
 - **No paired accounts, no cloud, no telemetry.**

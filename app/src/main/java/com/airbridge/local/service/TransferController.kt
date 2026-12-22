@@ -57,6 +57,8 @@ object TransferController : ServerCallbacks {
 
     /** The QR auto-continue probe, so stopping the session also stops it. */
     private var probeJob: Job? = null
+    /** Pending automatic close after a finished or refused transfer. */
+    private var autoCloseJob: Job? = null
 
     private val approvalMap = ConcurrentHashMap<String, String>()
     private val bytesCounter = AtomicLong(0L)
@@ -210,64 +212,11 @@ object TransferController : ServerCallbacks {
         }
     }
 
-    /** Adds more files to the running session without touching its network or token. */
-    fun addOutgoingFiles(context: Context, uris: List<Uri>) {
-        val appCtx = context.applicationContext
-        appContext = appCtx
-        scope.launch {
-            val resolved = FileResolver.resolveUris(appCtx, uris)
-            if (resolved.isEmpty()) return@launch
-            _uiState.update {
-                val files = it.filesToSend + resolved
-                it.copy(
-                    filesToSend = files,
-                    totalBytes = files.sumOf { f -> f.size },
-                    outgoingRevision = it.outgoingRevision + 1,
-                    statusMessage = "${resolved.size} file ditambahkan ke sesi"
-                )
-            }
-        }
-    }
-
-    /** Adds a text or link to the running session. */
-    fun addOutgoingText(text: String) {
-        val note = text.trim()
-        if (note.isEmpty()) return
-        _uiState.update {
-            it.copy(
-                outgoingTexts = it.outgoingTexts + TextNote(note),
-                outgoingRevision = it.outgoingRevision + 1
-            )
-        }
-        val state = _uiState.value
-        remember(
-            TransferRecord(
-                id = UUID.randomUUID().toString(),
-                direction = TransferRecord.SENT,
-                type = TransferRecord.TEXT,
-                title = note.take(60),
-                itemCount = 1,
-                totalBytes = note.toByteArray().size.toLong(),
-                durationMs = 0,
-                avgSpeedBytesPerSec = 0,
-                peerDeviceName = state.peerDeviceName,
-                timestampMs = System.currentTimeMillis(),
-                textContent = note
-            ),
-            "Teks dikirim ke ${state.peerDeviceName}",
-            note.take(80)
-        )
-    }
-
-    /** Adds text to the running session, or starts one for it. */
+    /** Shares a text or link as its own one-shot session. */
     fun shareText(context: Context, text: String) {
         val note = text.trim()
         if (note.isEmpty()) return
-        if (_uiState.value.phase == TransferPhase.IDLE) {
-            startTextSession(context, note)
-        } else {
-            addOutgoingText(note)
-        }
+        startTextSession(context, note)
     }
 
     /**
@@ -525,6 +474,45 @@ object TransferController : ServerCallbacks {
         }
     }
 
+    /**
+     * Closes the network a short grace period after a transfer ends, leaving
+     * the final card on screen until the user presses Selesai. A newer call
+     * replaces an older one, and an explicit stop cancels it.
+     */
+    fun scheduleSessionAutoClose(reason: SessionCloseReason, delayMs: Long) {
+        autoCloseJob?.cancel()
+        autoCloseJob = scope.launch {
+            delay(delayMs)
+            closeNetworkKeepingCard(reason)
+        }
+    }
+
+    /**
+     * Gives the network back (token, server, hotspot, service and locks) but
+     * keeps the COMPLETED / DECLINED / ERROR card visible. The token is
+     * cleared, so the old /s/<token> URL serves nothing.
+     */
+    private fun closeNetworkKeepingCard(reason: SessionCloseReason) {
+        server?.stop()
+        server = null
+        hotspotManager?.stopHotspot()
+        stopWatchingNetwork()
+        appContext?.let { TransferForegroundService.stop(it) }
+        val message = when (reason) {
+            SessionCloseReason.COMPLETED -> "Selesai • sesi ditutup"
+            SessionCloseReason.DECLINED -> "Transfer ditolak • sesi ditutup"
+            SessionCloseReason.ERROR -> "Terjadi kesalahan • sesi ditutup"
+        }
+        _uiState.update {
+            it.copy(
+                sessionToken = "",
+                serverUrl = null,
+                peerConnected = false,
+                statusMessage = message
+            )
+        }
+    }
+
     fun respondToIncomingApproval(transferId: String, approved: Boolean) {
         approvalMap[transferId] = if (approved) "APPROVED" else "DECLINED"
         if (approved) {
@@ -545,11 +533,13 @@ object TransferController : ServerCallbacks {
         } else {
             _uiState.update {
                 it.copy(
-                    phase = TransferPhase.WAITING_CONNECTION,
+                    phase = TransferPhase.DECLINED,
                     pendingApproval = null,
-                    statusMessage = "Permintaan ditolak • Menunggu koneksi lain"
+                    statusMessage = "Permintaan ditolak • sesi ditutup"
                 )
             }
+            // The browser gets a moment to poll the refusal before the server goes.
+            scheduleSessionAutoClose(SessionCloseReason.DECLINED, delayMs = 1200L)
         }
     }
 
@@ -562,6 +552,8 @@ object TransferController : ServerCallbacks {
     }
 
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
+        autoCloseJob?.cancel()
+        autoCloseJob = null
         probeJob?.cancel()
         probeJob = null
         stopWatchingNetwork()
@@ -695,7 +687,7 @@ object TransferController : ServerCallbacks {
     }
 
     @Synchronized
-    override fun onFileDownloadFinished(id: String, size: Long) {
+    override fun onFileDownloadFinished(id: String, size: Long, reachedEnd: Boolean) {
         if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
         if (downloadedIds.add(id)) {
             fileProgress[id] = maxOf(fileProgress[id] ?: 0L, size)
@@ -713,6 +705,9 @@ object TransferController : ServerCallbacks {
             }
             val item = _uiState.value.filesToSend.firstOrNull { it.id == id }
             recordSentFiles(1, size, item?.name ?: "File", item?.uri?.toString())
+            if (reachedEnd) {
+                scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
+            }
             return
         }
         finishBatchIfDone()
@@ -746,6 +741,17 @@ object TransferController : ServerCallbacks {
             "Teks diterima dari ${state.peerDeviceName}",
             text.take(80)
         )
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
+    }
+
+    override fun onTextAcknowledged() {
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.COMPLETED,
+                statusMessage = "Teks disalin di ${it.peerDeviceName}"
+            )
+        }
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1000L)
     }
 
     /** Ends the batch once every file went, or the browser said it triggered them all. */
@@ -769,6 +775,7 @@ object TransferController : ServerCallbacks {
             batchRecorded = true
             recordSentFiles(downloadedIds.size, batchTotalBytes, "${downloadedIds.size} file", null)
         }
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
     }
 
     override fun onDownloadStarted(totalBytes: Long, fileName: String) {
@@ -824,6 +831,7 @@ object TransferController : ServerCallbacks {
             if (files.size == 1) files.first().name else "ZIP ${files.size} file",
             null
         )
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
     }
 
     override fun onTransferDeclinedByPeer() {
@@ -833,6 +841,7 @@ object TransferController : ServerCallbacks {
                 statusMessage = "Ditolak oleh ${it.peerDeviceName}"
             )
         }
+        scheduleSessionAutoClose(SessionCloseReason.DECLINED, delayMs = 1000L)
     }
 
     override fun onIncomingUploadRequest(request: IncomingTransferRequest) {
@@ -898,5 +907,9 @@ object TransferController : ServerCallbacks {
             "${state.receivedCount} file"
         )
         lastSavedUri = null
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
     }
 }
+
+/** Why a one-shot session is being closed automatically. */
+enum class SessionCloseReason { COMPLETED, DECLINED, ERROR }

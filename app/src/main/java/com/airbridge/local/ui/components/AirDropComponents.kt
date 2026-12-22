@@ -418,8 +418,6 @@ fun ActiveSessionPanel(
     onStop: () -> Unit,
     onSwitchToHotspot: () -> Unit,
     onSwitchToWifi: () -> Unit,
-    onAddFiles: () -> Unit,
-    onAddText: (String) -> Unit,
     onRestartSession: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -430,8 +428,6 @@ fun ActiveSessionPanel(
     var showQr by remember(state.peerConnected, state.phase) {
         mutableStateOf(!state.peerConnected)
     }
-    var textOpen by remember { mutableStateOf(false) }
-    var roomText by remember { mutableStateOf("") }
 
     // A short shake when the transfer fails, drawn as an offset only.
     val shake = remember { Animatable(0f) }
@@ -647,54 +643,6 @@ fun ActiveSessionPanel(
             }
         }
 
-        if (state.peerConnected) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Ruang sesi dua arah • tetap terbuka sampai ditutup",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = onAddFiles, modifier = Modifier.weight(1f)) {
-                    Text("+ Kirim File")
-                }
-                OutlinedButton(onClick = { textOpen = !textOpen }, modifier = Modifier.weight(1f)) {
-                    Text("+ Kirim Teks")
-                }
-            }
-            if (textOpen) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = roomText,
-                    onValueChange = { roomText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Teks atau link...") },
-                    maxLines = 3,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = {
-                        val note = roomText.trim()
-                        if (note.isNotEmpty()) {
-                            onAddText(note)
-                            roomText = ""
-                            textOpen = false
-                        }
-                    },
-                    enabled = roomText.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Kirim")
-                }
-            }
-        }
-
         Spacer(Modifier.height(20.dp))
 
         OutlinedButton(
@@ -706,8 +654,8 @@ fun ActiveSessionPanel(
         ) {
             Text(
                 text = when {
-                    state.peerConnected -> "Tutup Sesi"
-                    state.phase == TransferPhase.COMPLETED -> "Selesai"
+                    state.phase == TransferPhase.COMPLETED ||
+                        state.phase == TransferPhase.DECLINED -> "Selesai"
                     else -> "Batalkan Sesi"
                 },
                 fontWeight = FontWeight.SemiBold,

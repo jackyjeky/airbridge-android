@@ -566,17 +566,6 @@
         <button class="btn-secondary hidden" id="btnZipDownload" style="margin-top: 10px;">
           Unduh sebagai 1 ZIP (Store 0%, tanpa kompresi)
         </button>
-
-        <div class="tip-note" style="text-align: left;">
-          <strong style="display: block; margin-bottom: 8px;">Kirim balik ke Android</strong>
-          <input type="file" id="backFileInput" multiple class="hidden" />
-          <button class="btn-secondary" id="btnBackFiles" style="margin-top: 0;">Pilih File untuk Dikirim Balik</button>
-          <textarea id="backTextInput" rows="2" placeholder="Teks atau link…"
-            style="width: 100%; box-sizing: border-box; border: 1px solid var(--divider); border-radius: 12px;
-            padding: 10px; margin-top: 8px; font: inherit; font-size: 14px; background: var(--surface-sub);
-            color: var(--text-primary); resize: vertical;"></textarea>
-          <button class="btn-secondary" id="btnBackText" style="margin-top: 8px;">Kirim Teks</button>
-        </div>
       </div>
 
       <div class="action-split">
@@ -813,8 +802,6 @@
         }
         if (!res.ok) throw new Error('Server tidak merespons');
         sessionInfo = await res.json();
-        lastRevision = sessionInfo.outgoingRevision ?? 0;
-        startRoomPolling();
 
         const dev = sessionInfo.deviceName || 'Android';
         if (sessionInfo.mode === 'SEND') {
@@ -840,6 +827,8 @@
           : files.length + ' file (masing-masing asli)';
       document.getElementById('offerSubtitle').textContent = countLabel;
       document.getElementById('offerSizeChip').textContent = formatBytesExact(info.totalSize);
+      const accept = document.getElementById('btnAccept');
+      accept.textContent = files.length === 0 && (info.texts || []).length > 0 ? 'Terima & Salin' : 'Terima';
 
       const previewImg = document.getElementById('previewImg');
       const placeholder = document.getElementById('previewPlaceholder');
@@ -958,7 +947,11 @@
       await acquireWakeLock();
       const files = sessionInfo?.files || [];
       if (files.length === 0) {
-        showDone('✓', 'Teks diterima', 'Salin dari kartu pesan di atas.', false);
+        // A text-only offer: the Android side closes once it hears the ack.
+        try {
+          await fetch(API + '/api/text/ack', { method: 'POST', headers: authHeaders() });
+        } catch (_) {}
+        showDone('✓', 'Selesai', 'Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.', false);
         return;
       }
       showView('viewProgress');
@@ -985,9 +978,7 @@
       if (files.length > 1) {
         setTimeout(() => fetch(API + '/api/download/complete', { method: 'POST', headers: authHeaders() }).catch(() => {}), 2500);
       }
-      startProgressPolling(IS_IOS
-        ? 'Cek folder Downloads di aplikasi Files: Safari menyimpan per file.'
-        : 'File tersimpan di folder Downloads perangkat ini dengan kualitas 100% asli.');
+      startProgressPolling('Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.');
     });
 
     document.getElementById('btnZipDownload').addEventListener('click', async () => {
@@ -1003,12 +994,12 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      startProgressPolling('ZIP tersimpan di Downloads; ekstrak untuk semua file aslinya.');
+      startProgressPolling('Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.');
     });
 
     document.getElementById('btnDecline').addEventListener('click', async () => {
       try { await fetch(API + '/api/decline', { method: 'POST', headers: authHeaders() }); } catch (_) {}
-      showDone('✕', 'Transfer Ditolak', 'Kamu menolak pengiriman file ini.', true);
+      showDone('✕', 'Transfer Ditolak', 'Transfer ditolak — sesi telah ditutup.', true);
     });
 
     // --- SEND MODE ACTIONS (iPhone -> Android) ---
@@ -1329,47 +1320,7 @@
       setTimeout(() => { button.textContent = 'Kirim Teks ke Android'; }, 1800);
     });
 
-    // --- THE TWO-WAY ROOM ---
-    // New files or texts from Android show up without a reload. Polls only
-    // while the tab is visible.
-    let lastRevision = 0;
-    let roomTimer = null;
-
-    async function roomTick() {
-      if (document.visibilityState !== 'visible' || !sessionInfo) return;
-      try {
-        const res = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
-        if (!res.ok) return;
-        const status = await res.json();
-        const revision = status.outgoingRevision ?? 0;
-        if (revision !== lastRevision) {
-          lastRevision = revision;
-          await refreshLists();
-        }
-      } catch (_) {}
-    }
-
-    async function refreshLists() {
-      try {
-        const res = await fetch(API + '/api/info?device=' + encodeURIComponent(CLIENT_DEVICE), { cache: 'no-store', headers: authHeaders() });
-        if (!res.ok) return;
-        const info = await res.json();
-        sessionInfo = info;
-        if (!document.getElementById('viewReceiveOffer').classList.contains('hidden')) {
-          renderReceiveOffer(info.deviceName || 'Android', info);
-        }
-      } catch (_) {}
-    }
-
-    function startRoomPolling() {
-      if (roomTimer) clearInterval(roomTimer);
-      roomTimer = setInterval(roomTick, 1500);
-    }
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') roomTick();
-    });
-
-    // --- SEND BACK FROM THE BROWSER ---
+    // --- TEXT AND FILES TO ANDROID (the receive mode) ---
     async function postText(text) {
       try {
         const res = await fetch(API + '/api/text', {
@@ -1383,27 +1334,16 @@
       }
     }
 
-    document.getElementById('btnBackFiles').addEventListener('click', () => {
-      document.getElementById('backFileInput').click();
-    });
-    document.getElementById('backFileInput').addEventListener('change', (event) => {
-      const files = Array.from(event.target.files || []);
-      event.target.value = '';
-      if (files.length > 0) startUpload(files);
-    });
-    document.getElementById('btnBackText').addEventListener('click', async () => {
-      const input = document.getElementById('backTextInput');
-      const text = input.value.trim();
-      if (text && await postText(text)) input.value = '';
-    });
-
     document.getElementById('offerFileList').addEventListener('click', (event) => {
       if (event.target.closest('a.file-get')) toast('Mengunduh file…');
     });
 
-    // --- DRAG AND DROP (desktop browsers) ---
+    // Desktop only, and only while the Android side is receiving: dropped
+    // files go to Android, never in the middle of a send session.
     if (!/iPhone|iPad|Android/i.test(navigator.userAgent)) {
       const overlay = document.getElementById('dropOverlay');
+      const receiving = () =>
+        !document.getElementById('viewSendPicker').classList.contains('hidden');
       let depth = 0;
       const hide = () => {
         depth = 0;
@@ -1411,7 +1351,7 @@
       };
       window.addEventListener('dragenter', (event) => {
         const types = Array.from(event.dataTransfer?.types || []);
-        if (!types.includes('Files')) return;
+        if (!types.includes('Files') || !receiving()) return;
         event.preventDefault();
         depth += 1;
         overlay.classList.remove('hidden');
@@ -1425,6 +1365,7 @@
       window.addEventListener('drop', (event) => {
         event.preventDefault();
         hide();
+        if (!receiving()) return;
         const files = Array.from(event.dataTransfer?.files || []);
         if (files.length > 0) startUpload(files);
       });

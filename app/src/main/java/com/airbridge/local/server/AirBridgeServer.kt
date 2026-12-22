@@ -69,6 +69,7 @@ interface ServerCallbacks {
     fun onFileDownloadFinished(id: String, size: Long)
     fun onBatchCompleteRequested()
     fun onTextReceived(text: String)
+    fun onTextAcknowledged()
 }
 
 class AirBridgeServer(
@@ -259,7 +260,6 @@ class AirBridgeServer(
                                 put("deviceName", st.deviceName)
                                 put("peerName", peerLabel(call))
                                 put("pinRequired", st.pinRequired)
-                                put("outgoingRevision", st.outgoingRevision)
                                 val texts = JSONArray()
                                 st.outgoingTexts.forEach { note ->
                                     texts.put(JSONObject().put("text", note.text).put("at", note.at))
@@ -291,7 +291,6 @@ class AirBridgeServer(
                                 put("totalBytes", st.totalBytes)
                                 put("speedBytesPerSec", st.speedBytesPerSec)
                                 put("currentFileName", st.currentFileName)
-                                put("outgoingRevision", st.outgoingRevision)
                                 val texts = JSONArray()
                                 st.outgoingTexts.forEach { note ->
                                     texts.put(JSONObject().put("text", note.text).put("at", note.at))
@@ -393,7 +392,11 @@ class AirBridgeServer(
                                             }
                                         }
                                     } finally {
-                                        callbacks.onFileDownloadFinished(item.id, written)
+                                        callbacks.onFileDownloadFinished(
+                                            item.id,
+                                            written,
+                                            SessionLifecycle.reachedEnd(start, written, totalSize)
+                                        )
                                     }
                                 }
                             })
@@ -566,6 +569,12 @@ class AirBridgeServer(
                                 return@post call.respond(HttpStatusCode.BadRequest, "Teks kosong")
                             }
                             callbacks.onTextReceived(text)
+                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
+                        }
+
+                        // 11b. The browser read and copied the text: the session may close
+                        post("/api/text/ack") {
+                            callbacks.onTextAcknowledged()
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 

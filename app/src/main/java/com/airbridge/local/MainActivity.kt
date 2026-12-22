@@ -61,23 +61,14 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 50)
     ) { uris ->
         if (uris.isNotEmpty()) {
-            if (TransferController.uiState.value.phase == TransferPhase.IDLE) {
-                TransferController.startSendSession(this, uris)
-            } else {
-                TransferController.addOutgoingFiles(this, uris)
-            }
+            TransferController.startSendSession(this, uris)
         }
     }
-
     private val pickDocumentsLauncher = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            if (TransferController.uiState.value.phase == TransferPhase.IDLE) {
-                TransferController.startSendSession(this, uris)
-            } else {
-                TransferController.addOutgoingFiles(this, uris)
-            }
+            TransferController.startSendSession(this, uris)
         }
     }
 
@@ -168,12 +159,6 @@ class MainActivity : ComponentActivity() {
                         requirePin = on
                         prefs.edit().putBoolean(REQUIRE_PIN, on).apply()
                     },
-                    onAddFiles = {
-                        runWithRequiredPermissions {
-                            pickDocumentsLauncher.launch(arrayOf("*/*"))
-                        }
-                    },
-                    onAddText = { text -> TransferController.addOutgoingText(text) },
                     onRestartSession = { TransferController.restartSession(this) },
                     permissionsDenied = permissionsDenied.value,
                     onOpenAppSettings = {
