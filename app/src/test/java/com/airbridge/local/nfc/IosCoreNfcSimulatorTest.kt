@@ -27,7 +27,7 @@ class IosCoreNfcSimulatorTest {
         assertTrue("langkah gagal: $failed", result.passed)
         assertEquals(url, result.decodedUrl)
         // The SR step inside the run proves the bit matches the payload length.
-        val srStep = result.steps.first { it.label == "SR bit sesuai panjang" }
+        val srStep = result.steps.first { it.label == "SR bit matches the payload length" }
         assertTrue(srStep.detail, srStep.detail.contains("SR=false"))
     }
 
