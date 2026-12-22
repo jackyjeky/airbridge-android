@@ -232,7 +232,8 @@ class AirBridgeServer(
                                 port
                             )
                         ) {
-                            call.respond(HttpStatusCode.MisdirectedRequest, "Host tidak dikenal")
+                            // Ktor 2 has no named 421 constant.
+                            call.respond(HttpStatusCode(421, "Misdirected Request"), "Host tidak dikenal")
                             finish()
                             return@intercept
                         }
