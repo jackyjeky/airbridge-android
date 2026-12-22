@@ -9,7 +9,6 @@ import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.NetworkChoice
-import com.airbridge.local.model.PeerFilter
 import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.Eta
 import com.airbridge.local.model.TransferMode
@@ -27,28 +26,24 @@ import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.security.SessionSecurity
+import com.airbridge.local.network.HotspotPeerWatcher
+import com.airbridge.local.network.HotspotSignal
 import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import java.net.ConnectException
-import java.net.InetSocketAddress
-import java.net.Socket
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -461,52 +456,27 @@ object TransferController : ServerCallbacks {
     }
 
     /**
-     * Watches the hotspot's /24 subnet while QR 1 is shown and calls
-     * `onPeerSeen` once a device answers (a refused TCP connection counts:
-     * the device is up even with nothing on port 80). Runs as a coroutine of
-     * its caller; [stopInternal] cancels it too.
+     * Waits for the first device on the hotspot while QR 1 is shown: a passive
+     * mDNS packet, a TCP/RST answer or an HTTP request, whichever comes first.
+     * Cancelling the caller stops the watcher and releases its multicast lock.
      */
-    suspend fun probeHotspotPeer(serverUrl: String, onPeerSeen: () -> Unit) {
-        val host = runCatching { java.net.URI(serverUrl).host }.getOrNull() ?: return
-        val parts = host.split('.')
-        if (parts.size != 4) return
-        val prefix = parts.take(3).joinToString(".")
+    suspend fun awaitHotspotPeer(
+        context: Context,
+        serverUrl: String,
+        onSignal: (HotspotSignal) -> Unit
+    ) {
+        val found = CompletableDeferred<HotspotSignal>()
+        val watcher = HotspotPeerWatcher(context.applicationContext, serverUrl) { signal ->
+            onSignal(signal)
+            found.complete(signal)
+        }
         val job = coroutineContext[Job]
         probeJob = job
-        val gate = Semaphore(16)
         try {
-            while (coroutineContext.isActive) {
-                val found = coroutineScope {
-                    (1..254)
-                        .map { last -> "$prefix.$last" }
-                        .filter { ip -> PeerFilter.isCandidate(ip, host) }
-                        .map { ip ->
-                            async {
-                                gate.withPermit {
-                                    try {
-                                        Socket().use { socket ->
-                                            socket.connect(InetSocketAddress(ip, 80), 150)
-                                        }
-                                        true
-                                    } catch (e: ConnectException) {
-                                        // A fast RST means the host exists; a timeout or no route does not.
-                                        e.message?.contains("refused", ignoreCase = true) == true
-                                    } catch (_: Exception) {
-                                        false
-                                    }
-                                }
-                            }
-                        }
-                        .awaitAll()
-                        .any { it }
-                }
-                if (found) {
-                    onPeerSeen()
-                    return
-                }
-                delay(1200)
-            }
+            withContext(Dispatchers.IO) { watcher.start() }
+            found.await()
         } finally {
+            watcher.stop()
             if (probeJob === job) probeJob = null
         }
     }

@@ -558,7 +558,7 @@ class AirBridgeServer(
                                         for (item in files) {
                                             StoredZip.putEntry(
                                                 zipOut,
-                                                uniqueEntryName(item.name, usedNames),
+                                                ZipEntryNames.unique(item.name, usedNames),
                                                 { appContext.contentResolver.openInputStream(item.uri) }
                                             ) { read ->
                                                 callbacks.onProgressDelta(read.toLong(), item.name)
@@ -824,19 +824,6 @@ class AirBridgeServer(
         } catch (_: Exception) {
         } finally {
             engine = null
-        }
-    }
-
-    private fun uniqueEntryName(name: String, used: MutableSet<String>): String {
-        val clean = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "file" }
-        if (used.add(clean)) return clean
-        val base = clean.substringBeforeLast('.', clean)
-        val ext = clean.substringAfterLast('.', "")
-        var i = 1
-        while (true) {
-            val candidate = if (ext.isNotEmpty() && base != clean) "$base ($i).$ext" else "$base ($i)"
-            if (used.add(candidate)) return candidate
-            i++
         }
     }
 }

@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Passive mDNS listen on the LocalOnlyHotspot while QR 1 is shown. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <!-- Tap NFC untuk membuka URL sesi (opsional: APK tetap jalan tanpa NFC) -->
     <uses-permission android:name="android.permission.NFC" />

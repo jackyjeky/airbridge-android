@@ -48,4 +48,14 @@ class InMemoryNfcDiagnosticsTest {
         assertEquals("URL sesi dikosongkan", last.detail)
         InMemoryNfcDiagnostics.clear()
     }
+
+    @Test
+    fun a_hotspot_signal_keeps_only_the_last_octet() {
+        InMemoryNfcDiagnostics.clear()
+        InMemoryNfcDiagnostics.record("Hotspot", "mDNS dari ...57")
+        val report = InMemoryNfcDiagnostics.report()
+        assertTrue(report.contains("...57"))
+        assertFalse(report.contains("192.168.232.57"))
+        InMemoryNfcDiagnostics.clear()
+    }
 }

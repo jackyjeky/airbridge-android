@@ -101,6 +101,7 @@ import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.nfc.ActiveNfcSession
+import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
@@ -539,15 +540,17 @@ fun ActiveSessionPanel(
     }
 
     // WIFI -> LINK by itself once a device really appears on the hotspot:
-    // a light TCP probe, never a blind timer, with a short debounce.
+    // a passive mDNS listener, a dynamic TCP probe and the HTTP request,
+    // never a blind timer, with a short debounce and one step per session.
+    val context = LocalContext.current
     LaunchedEffect(state.phase, state.isUsingHotspot, stage, state.serverUrl) {
         val url = state.serverUrl
         if (state.phase == TransferPhase.WAITING_CONNECTION &&
             state.isUsingHotspot && stage == QrStage.WIFI && url != null
         ) {
-            TransferController.probeHotspotPeer(url) {
+            TransferController.awaitHotspotPeer(context, url) {
                 scope.launch {
-                    delay(500)
+                    delay(450)
                     if (stageMachine.peerSeen()) {
                         stage = stageMachine.stage
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -557,11 +560,22 @@ fun ActiveSessionPanel(
         }
     }
 
+    // The page was opened on the other device: that is the surest signal.
+    LaunchedEffect(state.peerConnected, state.isUsingHotspot, stage) {
+        if (state.peerConnected && state.isUsingHotspot && stage == QrStage.WIFI) {
+            InMemoryNfcDiagnostics.record("Hotspot", "HTTP dari peer (halaman dibuka)")
+            delay(450)
+            if (stageMachine.peerSeen()) {
+                stage = stageMachine.stage
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+        }
+    }
+
     // A new stage restarts the idle countdown.
     LaunchedEffect(stage) { TransferController.onQrStepChanged() }
 
     // --- NameDrop-style NFC feedback ---
-    val context = LocalContext.current
     val nfcAdapter = remember(context) { NfcSupport.adapter(context) }
     val nfcReady = nfcAdapter?.isEnabled == true
     val view = LocalView.current

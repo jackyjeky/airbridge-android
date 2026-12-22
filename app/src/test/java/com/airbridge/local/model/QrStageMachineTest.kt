@@ -28,4 +28,15 @@ class QrStageMachineTest {
         assertFalse(machine.peerSeen())
         assertEquals(QrStage.WIFI, machine.stage)
     }
+
+    @Test
+    fun after_a_manual_return_the_auto_step_never_fires_again() {
+        val machine = QrStageMachine().apply { start(true) }
+        assertTrue(machine.peerSeen())
+        assertEquals(QrStage.LINK, machine.stage)
+        // The user goes back to the Wi-Fi QR on purpose.
+        machine.showWifi()
+        assertFalse(machine.peerSeen())
+        assertEquals(QrStage.WIFI, machine.stage)
+    }
 }

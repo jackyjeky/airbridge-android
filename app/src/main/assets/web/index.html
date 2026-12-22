@@ -582,6 +582,8 @@
           <span class="chip green">0% Kompresi • Asli</span>
         </div>
 
+        <button class="btn-primary hidden" id="btnIosZipPrimary">Unduh Semua (ZIP • 0% Kompresi)</button>
+        <div class="tip-note hidden" id="iosZipNote">1× konfirmasi di Safari • kualitas asli. Setelah selesai, ketuk file .zip di aplikasi Files untuk ekstrak.</div>
         <div class="file-list hidden" id="offerFileList"></div>
         <div class="file-list hidden" id="offerTextList"></div>
         <button class="btn-primary hidden" id="btnDownloadAll" style="margin-bottom: 8px;">Unduh Semua</button>
@@ -592,6 +594,11 @@
         <button class="btn-secondary hidden" id="btnDownloadSelected" style="margin-top: 10px;">
           Unduh Pilihan
         </button>
+        <details class="hidden" id="sequentialBox" style="margin-top: 12px;">
+          <summary style="cursor: pointer; font-size: 12px; color: var(--text-secondary);">Unduh satu per satu otomatis</summary>
+          <p class="tip-note" style="margin-top: 8px;">Safari meminta izin Unduh untuk tiap file.</p>
+          <button class="btn-secondary" id="btnDownloadSequential">Unduh Berurutan</button>
+        </details>
       </div>
 
       <div class="action-split">
@@ -731,7 +738,8 @@
       return 'Perangkat';
     }
     const CLIENT_DEVICE = detectClientDevice();
-    const IS_IOS = CLIENT_DEVICE === 'iPhone' || CLIENT_DEVICE === 'iPad';
+    const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     const deviceNameInput = document.getElementById('deviceNameInput');
     if (deviceNameInput) {
@@ -900,23 +908,34 @@
       const zipButton = document.getElementById('btnZipDownload');
       const allButton = document.getElementById('btnDownloadAll');
       const selectedButton = document.getElementById('btnDownloadSelected');
+      const iosZipPrimary = document.getElementById('btnIosZipPrimary');
+      const iosZipNote = document.getElementById('iosZipNote');
+      const sequentialBox = document.getElementById('sequentialBox');
       listEl.replaceChildren();
       if (files.length > 1) {
         files.forEach((f, i) => listEl.append(buildOfferRow(f, i)));
         listEl.classList.remove('hidden');
-        note.textContent = IS_IOS
-          ? 'Jika Safari meminta izin beberapa unduhan, ketuk Izinkan. Bila diblokir, pakai ZIP.'
-          : 'Jika browser meminta izin multiple downloads, klik Izinkan agar semua file masuk utuh tanpa ZIP.';
-        note.classList.remove('hidden');
-        zipButton.classList.remove('hidden');
-        allButton.classList.remove('hidden');
         updateSelectedButton();
+        if (IS_IOS) {
+          // One Safari confirmation for everything; the file list stays secondary.
+          iosZipPrimary.classList.remove('hidden');
+          iosZipNote.classList.remove('hidden');
+          sequentialBox.classList.remove('hidden');
+          allButton.classList.add('hidden');
+          zipButton.classList.add('hidden');
+          note.classList.add('hidden');
+        } else {
+          iosZipPrimary.classList.add('hidden');
+          iosZipNote.classList.add('hidden');
+          sequentialBox.classList.add('hidden');
+          allButton.classList.remove('hidden');
+          zipButton.classList.remove('hidden');
+          note.textContent = 'Jika browser meminta izin multiple downloads, klik Izinkan agar semua file masuk utuh tanpa ZIP.';
+          note.classList.remove('hidden');
+        }
       } else {
-        listEl.classList.add('hidden');
-        note.classList.add('hidden');
-        zipButton.classList.add('hidden');
-        allButton.classList.add('hidden');
-        selectedButton.classList.add('hidden');
+        [listEl, note, zipButton, allButton, selectedButton, iosZipPrimary, iosZipNote, sequentialBox]
+          .forEach(el => el.classList.add('hidden'));
       }
 
       showView('viewReceiveOffer');
@@ -1162,7 +1181,7 @@
         .filter(r => r.querySelector('.file-pick')?.checked));
     });
 
-    document.getElementById('btnZipDownload').addEventListener('click', async () => {
+    async function startZipDownload() {
       await acquireWakeLock();
       showView('viewProgress');
       document.getElementById('progressKicker').textContent = 'Menerima ZIP dari ' + (sessionInfo?.deviceName || 'Android');
@@ -1176,6 +1195,12 @@
       a.click();
       a.remove();
       startProgressPolling('Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.');
+    }
+
+    document.getElementById('btnZipDownload').addEventListener('click', startZipDownload);
+    document.getElementById('btnIosZipPrimary').addEventListener('click', startZipDownload);
+    document.getElementById('btnDownloadSequential').addEventListener('click', () => {
+      downloadRows(Array.from(document.querySelectorAll('#offerFileList .file-row')));
     });
 
     document.getElementById('btnDecline').addEventListener('click', async () => {

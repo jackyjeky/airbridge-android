@@ -49,4 +49,27 @@ class WebAssetSecurityTest {
         // The finish route of the server.
         assertTrue(html.contains("API + '/finish'"))
     }
+
+    @Test
+    fun ios_gets_the_zip_as_the_primary_action() {
+        assertTrue(html.contains("id=\"btnIosZipPrimary\""))
+        assertTrue(html.contains("Unduh Semua (ZIP • 0% Kompresi)"))
+        assertTrue(html.contains("1× konfirmasi di Safari"))
+        assertTrue(html.contains("ketuk file .zip di aplikasi Files untuk ekstrak"))
+        assertTrue(html.contains("Unduh satu per satu otomatis"))
+        assertTrue(html.contains("Safari meminta izin Unduh untuk tiap file."))
+        // The iOS detection the task asked for.
+        assertTrue(html.contains("/iPhone|iPad|iPod/i.test(navigator.userAgent)"))
+        assertTrue(html.contains("navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1"))
+    }
+
+    @Test
+    fun the_non_ios_path_keeps_its_order() {
+        assertTrue(html.contains("id=\"btnDownloadAll\""))
+        assertTrue(html.contains("id=\"btnZipDownload\""))
+        assertTrue(html.contains("id=\"btnDownloadSelected\""))
+        assertTrue(html.contains("if (IS_IOS) {"))
+        // The sequential option is hidden again outside iOS.
+        assertTrue(html.contains("sequentialBox.classList.add('hidden')"))
+    }
 }
