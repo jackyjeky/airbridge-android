@@ -799,7 +799,7 @@
 
     function formatBytes(bytes) {
       if (!bytes || bytes <= 0) return '0 B';
-      const units = ['B', 'KB', 'MB', 'GB'];
+      const units = ['B', 'KiB', 'MiB', 'GiB'];
       let i = 0;
       let val = bytes;
       while (val >= 1024 && i < units.length - 1) {
@@ -1093,24 +1093,36 @@
     function startProgressPolling(doneMessage) {
       if (pollTimer) clearInterval(pollTimer);
       let smoothSpeed = 0;
+      let lastPct = 0;
+      const finish = () => {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = null;
+        setRingProgress(100, 0);
+        setTimeout(() => showDone('✓', 'Selesai', doneMessage, false), 350);
+      };
       pollTimer = setInterval(async () => {
         try {
           const r = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
+          if (!r.ok) {
+            // The one-shot session closed: at 100% that is success, below it is a cut.
+            if (lastPct >= 99.9) {
+              finish();
+            } else {
+              showDone('⚠️', 'Koneksi Ditutup', 'Sesi ditutup sebelum unduhan selesai.', true);
+            }
+            return;
+          }
           const st = await r.json();
           const total = st.totalBytes || 1;
-          const pct = Math.min(100, (st.bytesTransferred / total) * 100);
+          const pct = Math.max(0, Math.min(100, (st.bytesTransferred / total) * 100));
+          lastPct = pct;
           setRingProgress(pct, st.speedBytesPerSec || 0);
           const speed = st.speedBytesPerSec || 0;
           smoothSpeed = smoothSpeed > 0 ? smoothSpeed * 0.8 + speed * 0.2 : speed;
           const eta = formatEta(Math.max(0, (st.totalBytes || 0) - (st.bytesTransferred || 0)), smoothSpeed);
           document.getElementById('progressDetail').textContent =
             `${formatBytes(st.bytesTransferred)} / ${formatBytes(st.totalBytes)}` + (eta ? ` • ${eta}` : '');
-          if (st.phase === 'COMPLETED') {
-            setRingProgress(100, st.speedBytesPerSec || 0);
-            clearInterval(pollTimer);
-            pollTimer = null;
-            setTimeout(() => showDone('✓', 'Berhasil Diterima!', doneMessage, false), 350);
-          }
+          if (st.phase === 'COMPLETED') finish();
         } catch (_) {}
       }, 300);
     }

@@ -857,7 +857,7 @@ object TransferController : ServerCallbacks {
             TransferMetrics.sample(speed, now - transferStartMs, sent)
             _uiState.update {
                 it.copy(
-                    bytesTransferred = sent,
+                    bytesTransferred = if (it.totalBytes > 0L) sent.coerceAtMost(it.totalBytes) else sent,
                     totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
                     speedBytesPerSec = speed
                 )
@@ -875,28 +875,40 @@ object TransferController : ServerCallbacks {
         failure: String?
     ) {
         if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
-        fileProgress[id] = maxOf(fileProgress[id] ?: 0L, start + written)
+        // Every delivered interval counts, even from a connection that closed:
+        // three parallel ranges can cover the file together. Completion is
+        // still decided only by the union covering [0, fileSize).
+        val complete = totalSize == 0L || downloads.markRange(id, start, written, totalSize)
+        val coveredBytes = downloads.coveredBytes(id, totalSize)
+        fileProgress[id] = coveredBytes
         bytesCounter.set(fileProgress.values.sum())
-        // A file counts only when the union of its ranges covers all of it.
-        val covered = failure == null &&
-            (totalSize == 0L || downloads.markRange(id, start, written, totalSize))
-        val reason = failure ?: if (covered) "OK" else "INCOMPLETE"
+        val reason = when {
+            complete -> "OK"
+            failure != null -> failure
+            else -> "INCOMPLETE"
+        }
         InMemoryNfcDiagnostics.record(
             "Transfer",
             "HTTP ${if (start > 0L) 206 else 200} • range=$start..${start + written - 1} • " +
-                "$written/$expected B • total=$totalSize • alasan=$reason • autoClose=" +
-                if (covered) "mulai" else "tidak"
+                "$written/$expected B • unique=$coveredBytes/$totalSize • alasan=$reason • " +
+                "autoClose=" + if (complete) "mulai" else "tidak"
         )
-        if (!covered) {
+        if (!complete) {
             // Keep the server and the hotspot: the browser can resume.
-            _uiState.update {
-                it.copy(
-                    phase = TransferPhase.TRANSFERRING,
-                    statusMessage = "Terhenti di ${formatFileSize(start + written)} / " +
-                        "${formatFileSize(totalSize)} — menunggu lanjut"
-                )
+            if (activeDownloads == 0) {
+                _uiState.update {
+                    it.copy(
+                        phase = TransferPhase.TRANSFERRING,
+                        statusMessage = if (coveredBytes < totalSize) {
+                            "Terhenti di ${formatFileSize(coveredBytes)} / " +
+                                "${formatFileSize(totalSize)} — menunggu lanjut"
+                        } else {
+                            "Hampir selesai • menunggu konfirmasi akhir"
+                        }
+                    )
+                }
+                scheduleIdleTimeout(connectedTimeoutMs())
             }
-            if (activeDownloads == 0) scheduleIdleTimeout(connectedTimeoutMs())
             return
         }
         if (!batchMode && activeDownloads == 0) {
@@ -1102,7 +1114,7 @@ object TransferController : ServerCallbacks {
             val eta = Eta.formatEta((batchTotalBytes - totalSent).coerceAtLeast(0L), emaSpeed)
             _uiState.update {
                 it.copy(
-                    bytesTransferred = totalSent,
+                    bytesTransferred = if (it.totalBytes > 0L) totalSent.coerceAtMost(it.totalBytes) else totalSent,
                     totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
                     speedBytesPerSec = speed,
                     etaText = eta,

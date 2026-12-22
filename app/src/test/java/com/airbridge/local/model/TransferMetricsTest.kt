@@ -36,4 +36,16 @@ class TransferMetricsTest {
         TransferMetrics.complete(12_000_000L)
         assertEquals(12_000_000L, TransferMetrics.lastAverageBytesPerSec)
     }
+
+    @Test
+    fun parallel_connections_keep_the_peak_and_the_average() {
+        TransferMetrics.reset()
+        TransferMetrics.sample(13_900_000L, elapsedMs = 1_500L, sentBytes = 20_000_000L)
+        TransferMetrics.sample(32_600_000L, elapsedMs = 2_500L, sentBytes = 60_000_000L)
+        TransferMetrics.sample(20_000_000L, elapsedMs = 4_000L, sentBytes = 100_000_000L)
+        assertEquals(32_600_000L, TransferMetrics.peakBytesPerSec)
+        assertEquals(20_000_000L, TransferMetrics.lastSampleBytesPerSec)
+        TransferMetrics.complete(81_000_000L)
+        assertEquals(81_000_000L, TransferMetrics.lastAverageBytesPerSec)
+    }
 }

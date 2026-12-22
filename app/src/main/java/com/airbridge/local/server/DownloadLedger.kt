@@ -41,6 +41,19 @@ class DownloadLedger {
         ranges.containsKey(id) || finished.contains(id)
     }
 
+    /**
+     * The unique bytes covered so far, clamped to `[0, fileSize]`: parallel
+     * connections that overlap are never counted twice.
+     */
+    fun coveredBytes(id: String, fileSize: Long): Long = synchronized(lock) {
+        val merged = ranges[id] ?: return@synchronized 0L
+        merged.sumOf { range ->
+            val start = range.first.coerceIn(0L, fileSize)
+            val end = (range.last + 1).coerceIn(0L, fileSize)
+            (end - start).coerceAtLeast(0L)
+        }.coerceIn(0L, fileSize)
+    }
+
     /** Records one file as fully delivered; false when it was already counted. */
     fun markFinished(id: String): Boolean = finished.add(id)
 

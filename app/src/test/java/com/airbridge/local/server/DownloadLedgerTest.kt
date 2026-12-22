@@ -101,6 +101,39 @@ class DownloadLedgerTest {
         ledger.markRange("f", 0L, 10L, 200L)
         assertTrue(ledger.knows("f"))
     }
+
+    @Test
+    fun three_parallel_ranges_cover_the_video_once() {
+        // The exact 5473.mp4 log: 327_541_511 B over 3 overlapping connections.
+        val ledger = DownloadLedger()
+        val total = 327_541_511L
+        assertFalse(ledger.markRange("5473", 0L, 118_226_944L, total)) // CLIENT_CLOSED
+        assertFalse(ledger.markRange("5473", 109_180_503L, 120_586_240L, total)) // IOException
+        assertTrue(ledger.markRange("5473", 218_361_006L, 109_180_505L, total)) // OK
+        assertTrue(ledger.hasFinished())
+        // Unique bytes, never the raw 347_993_689 sum.
+        assertEquals(total, ledger.coveredBytes("5473", total))
+    }
+
+    @Test
+    fun a_one_byte_gap_keeps_the_file_open() {
+        val ledger = DownloadLedger()
+        val total = 327_541_511L
+        assertFalse(ledger.markRange("f", 0L, 109_180_502L, total)) // one byte early
+        assertFalse(ledger.markRange("f", 109_180_503L, 120_586_240L, total))
+        assertFalse(ledger.markRange("f", 218_361_006L, 109_180_505L, total))
+        assertFalse("a 1-byte gap is not complete", ledger.hasFinished())
+        assertTrue(ledger.coveredBytes("f", total) < total)
+    }
+
+    @Test
+    fun a_single_cut_stream_is_not_finished() {
+        val ledger = DownloadLedger()
+        val total = 327_541_511L
+        assertFalse(ledger.markRange("f", 0L, 118_226_944L, total))
+        assertFalse(ledger.hasFinished())
+        assertEquals(118_226_944L, ledger.coveredBytes("f", total))
+    }
 }
 
 class DownloadSelectionTest {

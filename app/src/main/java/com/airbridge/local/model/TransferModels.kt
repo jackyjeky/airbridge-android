@@ -137,7 +137,7 @@ sealed interface UpdateCheckResult {
 
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    val units = arrayOf("B", "KiB", "MiB", "GiB", "TiB")
     var value = bytes.toDouble()
     var idx = 0
     while (value >= 1024.0 && idx < units.lastIndex) {
