@@ -26,7 +26,7 @@ class SessionSecurityTest {
         assertFalse(SessionSecurity.validToken("$token!"))
         assertFalse(SessionSecurity.validToken(token.replace(token[0], '/')))
         assertFalse(SessionSecurity.validToken(""))
-        assertTrue(SessionSecurity.validToken("abcDEF1234"))
+        assertTrue(SessionSecurity.validToken("abcDEF1234567890"))
     }
 
     @Test
@@ -46,5 +46,15 @@ class SessionSecurityTest {
         assertFalse(SessionSecurity.constantTimeEquals(null, "1234"))
         assertFalse(SessionSecurity.constantTimeEquals("1234", null))
         assertNotEquals("0427", "427")
+    }
+
+    @Test
+    fun a_pin_is_four_digits_only() {
+        assertTrue(SessionSecurity.validPinFormat("0427"))
+        assertTrue(SessionSecurity.validPinFormat("9999"))
+        assertFalse(SessionSecurity.validPinFormat("427"))
+        assertFalse(SessionSecurity.validPinFormat("12345"))
+        assertFalse(SessionSecurity.validPinFormat("12a4"))
+        assertFalse(SessionSecurity.validPinFormat(""))
     }
 }

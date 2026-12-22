@@ -16,6 +16,7 @@ import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
+import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
@@ -135,6 +136,7 @@ object TransferController : ServerCallbacks {
                     pendingApproval = null,
                     errorMessage = null,
                     peerConnected = false,
+                    senderApprovalGranted = false,
                     canReturnToWifi = false,
                     manualHotspotOverride = false,
                     sessionToken = token,
@@ -168,6 +170,7 @@ object TransferController : ServerCallbacks {
                     pendingApproval = null,
                     errorMessage = null,
                     peerConnected = false,
+                    senderApprovalGranted = false,
                     canReturnToWifi = false,
                     manualHotspotOverride = false,
                     sessionToken = token,
@@ -203,6 +206,7 @@ object TransferController : ServerCallbacks {
                     pendingApproval = null,
                     errorMessage = null,
                     peerConnected = false,
+                    senderApprovalGranted = false,
                     canReturnToWifi = false,
                     manualHotspotOverride = false,
                     sessionToken = token,
@@ -357,12 +361,15 @@ object TransferController : ServerCallbacks {
                 appCtx,
                 this,
                 session.sessionToken,
+                resolvedIp,
                 session.sessionPin.takeIf { session.pinRequired }
             )
             val port = srv.start()
             server = srv
 
             val url = "http://$resolvedIp:$port/s/${session.sessionToken}"
+            // A Wi-Fi router shared with others, not our own hotspot: ask before showing files.
+            val sharedWifi = !isUsingHotspot && NetworkUtils.findActivePersonalHotspotIp() == null
             // A tap on NFC opens the same URL the QR shows, while the session waits.
             ActiveNfcSession.setUrl(url)
             _uiState.update {
@@ -372,6 +379,7 @@ object TransferController : ServerCallbacks {
                     hotspotInfo = hotspotInfo,
                     serverUrl = url,
                     peerConnected = false,
+                    isSharedWifiNetwork = sharedWifi,
                     errorMessage = null,
                     statusMessage = if (isUsingHotspot) {
                         "Scan QR 1 (Wi-Fi) lalu QR 2 (Browser) di perangkat tujuan"
@@ -558,6 +566,33 @@ object TransferController : ServerCallbacks {
         scheduleIdleTimeout(
             if (state.peerConnected) CONNECTED_IDLE_TIMEOUT_MS else UNSCANNED_TIMEOUT_MS
         )
+    }
+
+    fun grantSenderApproval() {
+        _uiState.update {
+            if (it.phase == TransferPhase.WAITING_APPROVAL && it.mode == TransferMode.SEND) {
+                it.copy(
+                    senderApprovalGranted = true,
+                    phase = TransferPhase.WAITING_CONNECTION,
+                    statusMessage = "Akses diizinkan • Menunggu tindakan di browser"
+                )
+            } else {
+                it
+            }
+        }
+        if (_uiState.value.phase == TransferPhase.WAITING_CONNECTION) {
+            scheduleIdleTimeout(CONNECTED_IDLE_TIMEOUT_MS)
+        }
+    }
+
+    fun denySenderApproval() {
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.DECLINED,
+                statusMessage = "Permintaan ditolak • sesi ditutup"
+            )
+        }
+        scheduleSessionAutoClose(SessionCloseReason.DECLINED, delayMs = 1200L)
     }
 
     fun respondToIncomingApproval(transferId: String, approved: Boolean) {
@@ -799,6 +834,34 @@ object TransferController : ServerCallbacks {
             text.take(80)
         )
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
+    }
+
+    override fun onSenderApprovalRequested(peerName: String) {
+        val state = _uiState.value
+        if (state.senderApprovalGranted || state.phase == TransferPhase.WAITING_APPROVAL) return
+        cancelIdleTimeout()
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.WAITING_APPROVAL,
+                peerConnected = true,
+                peerDeviceName = peerName,
+                statusMessage = "$peerName meminta akses kiriman"
+            )
+        }
+        appContext?.let {
+            TransferForegroundService.updateNotification(it, "Menunggu persetujuan pengirim")
+        }
+    }
+
+    override fun onPinLocked() {
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.ERROR,
+                errorMessage = "Sesi ditutup: terlalu banyak percobaan PIN salah",
+                statusMessage = "Sesi ditutup: terlalu banyak percobaan PIN salah"
+            )
+        }
+        scheduleSessionAutoClose(SessionCloseReason.ERROR, delayMs = 800L)
     }
 
     override fun onTextAcknowledged() {

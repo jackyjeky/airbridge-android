@@ -137,8 +137,5 @@ object MediaSaver {
         return Uri.fromFile(targetFile)
     }
 
-    private fun sanitizeFileName(raw: String): String {
-        val cleaned = raw.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
-        return cleaned.ifBlank { "airbridge_${System.currentTimeMillis()}" }
-    }
+    private fun sanitizeFileName(raw: String): String = FileNames.sanitize(raw)
 }

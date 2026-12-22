@@ -9,6 +9,7 @@ import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.network.DeviceDetector
+import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.storage.MediaSaver
@@ -70,6 +71,8 @@ interface ServerCallbacks {
     fun onBatchCompleteRequested()
     fun onTextReceived(text: String)
     fun onTextAcknowledged()
+    fun onSenderApprovalRequested(peerName: String)
+    fun onPinLocked()
 }
 
 class AirBridgeServer(
@@ -77,6 +80,8 @@ class AirBridgeServer(
     private val callbacks: ServerCallbacks,
     /** Every URL of the session carries it: `/s/<token>/...`. */
     private val sessionToken: String,
+    /** The address the server bound to, for Host and Origin checks. */
+    private val serverIp: String,
     /** The optional 4-digit PIN; null when the setting is off. */
     private val pin: String? = null
 ) {
@@ -86,10 +91,8 @@ class AirBridgeServer(
 
     private val streamBufferSize = 256 * 1024 // 256 KB high-speed Wi-Fi buffer
 
-    /** Bad PIN tries per address, for the one-minute limit. */
-    private val pinAttempts = ConcurrentHashMap<String, Attempt>()
-
-    private data class Attempt(val count: Int, val since: Long)
+    /** Bad PIN tries for this session, shared by every endpoint. */
+    private val pinFailures = PinLimiter()
 
     /** The token in the path, if the path is under one. */
     private fun tokenOf(path: String): String? =
@@ -99,34 +102,38 @@ class AirBridgeServer(
     private fun pinFailure(call: ApplicationCall): HttpStatusCode? {
         val expected = pin
         if (expected.isNullOrEmpty()) return null
-        val ip = call.request.origin.remoteHost
-        // A header from fetch, or the query for plain downloads (an <a> sends no header).
+        if (pinFailures.locked()) return HttpStatusCode.TooManyRequests
         val given = call.request.headers["X-AirBridge-Pin"] ?: call.request.queryParameters["pin"]
-        if (SessionSecurity.constantTimeEquals(given, expected)) {
-            pinAttempts.remove(ip)
+        if (given != null &&
+            SessionSecurity.validPinFormat(given) &&
+            SessionSecurity.constantTimeEquals(given, expected)
+        ) {
             return null
         }
-        val now = System.currentTimeMillis()
-        val old = pinAttempts[ip]
-        val attempt = if (old == null || now - old.since > 60_000) {
-            Attempt(1, now)
-        } else {
-            Attempt(old.count + 1, old.since)
-        }
-        pinAttempts[ip] = attempt
-        if (pinAttempts.size > 64) {
-            for (key in pinAttempts.keys) {
-                if (now - (pinAttempts[key]?.since ?: 0) > 60_000) pinAttempts.remove(key)
-            }
-        }
-        return if (attempt.count > 5) HttpStatusCode.TooManyRequests else HttpStatusCode.Unauthorized
+        return if (pinFailures.onFailure()) HttpStatusCode.TooManyRequests else HttpStatusCode.Unauthorized
     }
 
-    /** A browser request from another site, sent to a changing endpoint. */
-    private fun crossSite(call: ApplicationCall): Boolean {
-        val origin = call.request.headers["Origin"] ?: return false
-        val host = call.request.headers["Host"] ?: return true
-        return runCatching { java.net.URI(origin).authority }.getOrNull() != host
+    /** True while a shared-Wi-Fi send waits for the sender's OK. */
+    private fun senderBlocked(): Boolean {
+        val state = callbacks.getCurrentState()
+        return SenderGate.requiresApproval(
+            state.mode,
+            state.isSharedWifiNetwork,
+            state.senderApprovalGranted
+        )
+    }
+
+    /** Asks the Android side to show its approval card, once per pending request. */
+    private fun maybeRequestSenderApproval(call: ApplicationCall) {
+        if (senderBlocked()) callbacks.onSenderApprovalRequested(peerLabel(call))
+    }
+
+    /** Reads a small JSON/text body; null past [maxBytes] (the route answers 413). */
+    private suspend fun ApplicationCall.readSmallBody(maxBytes: Int = MAX_JSON_BYTES): String? {
+        val declared = request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (declared != null && declared > maxBytes) return null
+        val text = receiveText()
+        return text.takeIf { it.toByteArray(Charsets.UTF_8).size <= maxBytes }
     }
 
     /** The device name from the request's User-Agent or the page's hint. */
@@ -210,8 +217,40 @@ class AirBridgeServer(
                     // plain 403 page. API calls also pass the optional PIN,
                     // and changing endpoints refuse a foreign Origin.
                     intercept(ApplicationCallPipeline.Call) {
+                        // Security headers on every answer: HTML, JSON, errors, files.
+                        call.response.header("Referrer-Policy", "no-referrer")
+                        call.response.header(HttpHeaders.CacheControl, "no-store, no-cache, must-revalidate")
+                        call.response.header("Pragma", "no-cache")
+                        call.response.header("X-Content-Type-Options", "nosniff")
+                        call.response.header("X-Frame-Options", "DENY")
+
+                        // Only this server's own address may be addressed: no
+                        // DNS rebinding, no localhost, no foreign domain.
+                        if (!HostGuard.isAllowedHostHeader(
+                                call.request.headers[HttpHeaders.Host],
+                                serverIp,
+                                port
+                            )
+                        ) {
+                            call.respond(HttpStatusCode.MisdirectedRequest, "Host tidak dikenal")
+                            finish()
+                            return@intercept
+                        }
+                        if (call.request.httpMethod in MUTATING &&
+                            !HostGuard.isSameOrigin(
+                                call.request.headers[HttpHeaders.Origin],
+                                call.request.headers["Sec-Fetch-Site"],
+                                serverIp,
+                                port
+                            )
+                        ) {
+                            call.respond(HttpStatusCode.Forbidden, "Origin tidak dikenal")
+                            finish()
+                            return@intercept
+                        }
                         val path = call.request.path()
-                        if (tokenOf(path) != sessionToken) {
+                        // Constant-time token comparison.
+                        if (!SessionSecurity.constantTimeEquals(tokenOf(path), sessionToken)) {
                             call.respondText(
                                 INVALID_SESSION_PAGE,
                                 ContentType.Text.Html,
@@ -220,22 +259,24 @@ class AirBridgeServer(
                             finish()
                             return@intercept
                         }
-                        if (call.request.httpMethod in MUTATING && crossSite(call)) {
-                            call.respond(HttpStatusCode.Forbidden, "Origin tidak dikenal")
-                            finish()
-                            return@intercept
-                        }
                         val api = path.removePrefix("/s/$sessionToken").startsWith("/api/")
-                        when (if (api) pinFailure(call) else null) {
-                            HttpStatusCode.Unauthorized -> {
-                                call.respond(HttpStatusCode.Unauthorized, "PIN salah")
-                                finish()
+                        if (api) {
+                            when (pinFailure(call)) {
+                                HttpStatusCode.Unauthorized -> {
+                                    call.respond(HttpStatusCode.Unauthorized, "PIN salah")
+                                    finish()
+                                }
+                                HttpStatusCode.TooManyRequests -> {
+                                    // Five wrong PINs end the session, not just this request.
+                                    callbacks.onPinLocked()
+                                    call.respond(
+                                        HttpStatusCode.TooManyRequests,
+                                        "Sesi dikunci: terlalu banyak percobaan PIN salah"
+                                    )
+                                    finish()
+                                }
+                                else -> {}
                             }
-                            HttpStatusCode.TooManyRequests -> {
-                                call.respond(HttpStatusCode.TooManyRequests, "Terlalu banyak percobaan PIN")
-                                finish()
-                            }
-                            else -> {}
                         }
                     }
 
@@ -243,14 +284,46 @@ class AirBridgeServer(
                         route("/s/{token}") {
                         // 1. Halaman web bergaya AirDrop
                         get {
+                            maybeRequestSenderApproval(call)
                             if (callbacks.getCurrentState().phase == TransferPhase.WAITING_CONNECTION) {
                                 callbacks.onPeerConnected(peerLabel(call))
                             }
-                            call.respondText(htmlContent, ContentType.Text.Html)
+                            // A fresh nonce per page, so only our script can run.
+                            val nonce = SessionSecurity.newNonce()
+                            val page = htmlContent
+                                .replace("<style>", "<style nonce=\"$nonce\">")
+                                .replace("<script>", "<script nonce=\"$nonce\">")
+                            call.response.header(
+                                "Content-Security-Policy",
+                                "default-src 'self'; script-src 'self' 'nonce-$nonce'; " +
+                                    "style-src 'self' 'nonce-$nonce' 'unsafe-inline'; " +
+                                    "img-src 'self' data: blob:; connect-src 'self'; " +
+                                    "object-src 'none'; base-uri 'none'; " +
+                                    "frame-ancestors 'none'; form-action 'self'"
+                            )
+                            call.respondText(page, ContentType.Text.Html)
                         }
 
                         // 2. Info sesi aktif (Mode Kirim / Mode Terima)
                         get("/api/info") {
+                            maybeRequestSenderApproval(call)
+                            if (senderBlocked()) {
+                                // Nothing about the files leaks before the sender agrees.
+                                val waiting = JSONObject()
+                                    .put(
+                                        "phase",
+                                        if (callbacks.getCurrentState().phase == TransferPhase.DECLINED) {
+                                            "declined"
+                                        } else {
+                                            "waiting_sender_approval"
+                                        }
+                                    )
+                                    .put("peerName", peerLabel(call))
+                                return@get call.respondText(
+                                    waiting.toString(),
+                                    ContentType.Application.Json
+                                )
+                            }
                             if (callbacks.getCurrentState().phase == TransferPhase.WAITING_CONNECTION) {
                                 callbacks.onPeerConnected(peerLabel(call))
                             }
@@ -302,6 +375,9 @@ class AirBridgeServer(
 
                         // 4. Thumbnail ringan (tidak pernah mengubah file asli)
                         get("/api/thumb/{id}") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
                             val id = call.parameters["id"] ?: return@get call.respond(HttpStatusCode.NotFound)
                             val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
                                 ?: return@get call.respond(HttpStatusCode.NotFound)
@@ -320,6 +396,9 @@ class AirBridgeServer(
 
                         // 5. Download satu file asli per item (default AirDrop-style, tanpa ZIP)
                         get("/api/download/{id}") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
                             val st = callbacks.getCurrentState()
                             val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
@@ -341,7 +420,6 @@ class AirBridgeServer(
                                 DownloadNames.contentDisposition(item.name)
                             )
                             call.response.header("X-AirBridge-Bytes", totalSize.toString())
-                            call.response.header(HttpHeaders.CacheControl, "no-store")
 
                             val range = when (
                                 val asked = Resumable.parseRange(
@@ -403,7 +481,11 @@ class AirBridgeServer(
                         }
 
                         // 5b. Opsi ZIP tanpa kompresi: entri STORED (0%), bukan DEFLATE.
-                        get("/api/zip") {                            val st = callbacks.getCurrentState()
+                        get("/api/zip") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
+                            val st = callbacks.getCurrentState()
                             val files = st.filesToSend
                             if (st.mode != TransferMode.SEND || files.isEmpty()) {
                                 return@get call.respond(HttpStatusCode.NotFound, "Tidak ada file untuk diunduh")
@@ -437,11 +519,17 @@ class AirBridgeServer(
 
                         // The old single path stays as an alias of the ZIP.
                         get("/api/download") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
                             call.respondRedirect("/s/$sessionToken/api/zip")
                         }
 
                         // 5c. Byte count and SHA-256 of one original file, computed when asked.
                         get("/api/verify/{id}") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                            }
                             val st = callbacks.getCurrentState()
                             val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
@@ -481,7 +569,8 @@ class AirBridgeServer(
                             if (st.mode != TransferMode.RECEIVE) {
                                 return@post call.respond(HttpStatusCode.Conflict, "Mode Terima tidak aktif")
                             }
-                            val body = call.receiveText()
+                            val body = call.readSmallBody()
+                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")
                             val json = JSONObject(body)
                             val typed = json.optString("senderName").trim()
                             val senderName = if (typed.isEmpty() || DeviceDetector.isGeneric(typed)) {
@@ -563,7 +652,9 @@ class AirBridgeServer(
 
                         // 11. Teks / link dari browser ke Android
                         post("/api/text") {
-                            val json = JSONObject(call.receiveText())
+                            val body = call.readSmallBody()
+                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Teks terlalu besar")
+                            val json = JSONObject(body)
                             val text = json.optString("text").trim().take(4000)
                             if (text.isEmpty()) {
                                 return@post call.respond(HttpStatusCode.BadRequest, "Teks kosong")
@@ -580,7 +671,9 @@ class AirBridgeServer(
 
                         // 12. Chunked upload (large files): start, or resume a known one
                         post("/api/upload/chunk/init") {
-                            val json = JSONObject(call.receiveText())
+                            val body = call.readSmallBody()
+                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")
+                            val json = JSONObject(body)
                             val fingerprint = json.optString("fingerprint").take(120)
                             val fileName = json.optString("fileName", "airbridge_${System.currentTimeMillis()}")
                             val mime = json.optString("mimeType", "application/octet-stream")
@@ -607,6 +700,10 @@ class AirBridgeServer(
                                 ?: return@put call.respond(HttpStatusCode.BadRequest)
                             val index = call.request.queryParameters["index"]?.toIntOrNull() ?: -1
                             val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: -1L
+                            val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                            if (declared != null && declared > MAX_CHUNK_BYTES) {
+                                return@put call.respond(HttpStatusCode.PayloadTooLarge, "Chunk terlalu besar")
+                            }
                             when (val outcome = PartialUploads.writeChunk(
                                 appContext,
                                 id,
@@ -686,6 +783,11 @@ class AirBridgeServer(
 
 /** Methods that change something: a foreign Origin on them is refused. */
 private val MUTATING = setOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Delete)
+
+/** Bodies of JSON/text metadata are small; anything larger is refused with 413. */
+private const val MAX_JSON_BYTES = 64 * 1024
+/** One chunk request is 8 MB by design; 16 MB is the hard ceiling. */
+private const val MAX_CHUNK_BYTES = 16 * 1024 * 1024
 
 /** What a wrong or missing session token shows. */
 private const val INVALID_SESSION_PAGE = """<!doctype html>

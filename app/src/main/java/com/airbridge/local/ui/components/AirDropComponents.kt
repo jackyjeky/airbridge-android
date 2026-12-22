@@ -86,12 +86,14 @@ import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferPhase
+import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.theme.AppleGreen
+import com.airbridge.local.ui.theme.AppleAmber
 import com.airbridge.local.ui.theme.AppleRed
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -436,6 +438,8 @@ fun ActiveSessionPanel(
     onSwitchToHotspot: () -> Unit,
     onSwitchToWifi: () -> Unit,
     onRestartSession: () -> Unit,
+    onGrantSenderApproval: () -> Unit,
+    onDenySenderApproval: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var qrStep by remember(state.isUsingHotspot, state.serverUrl) {
@@ -520,6 +524,53 @@ fun ActiveSessionPanel(
         ) {
             Spacer(Modifier.height(10.dp))
             FileStack(state.filesToSend)
+        }
+
+        if (state.isSharedWifiNetwork && state.phase == TransferPhase.WAITING_CONNECTION) {
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppleAmber.copy(alpha = 0.14f)
+            ) {
+                Text(
+                    text = "Wi-Fi bersama • Untuk file sensitif, gunakan Hotspot Offline atau aktifkan PIN",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        if (state.mode == TransferMode.SEND && state.phase == TransferPhase.WAITING_APPROVAL) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "${state.peerDeviceName} meminta akses kiriman",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Setujui hanya jika kamu memang mengirim ke perangkat ini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onDenySenderApproval) { Text("Tolak") }
+                        Button(onClick = onGrantSenderApproval) { Text("Izinkan") }
+                    }
+                }
+            }
         }
 
         if (state.peerConnected && state.phase == TransferPhase.WAITING_CONNECTION) {

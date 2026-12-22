@@ -96,7 +96,11 @@ data class TransferUiState(
     /** Sesi sekarang di Hotspot Offline karena dipilih pengguna, bukan otomatis. */
     val manualHotspotOverride: Boolean = false,
     /** When the idle session closes, on the elapsed-realtime clock (immune to clock changes). */
-    val idleTimeoutAtElapsedMs: Long? = null
+    val idleTimeoutAtElapsedMs: Long? = null,
+    /** The session runs on a shared Wi-Fi router, not our own hotspot. */
+    val isSharedWifiNetwork: Boolean = false,
+    /** On shared Wi-Fi, the sender allowed this browser to see the files. */
+    val senderApprovalGranted: Boolean = false
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {

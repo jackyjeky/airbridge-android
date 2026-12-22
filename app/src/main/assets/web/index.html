@@ -803,6 +803,19 @@
         if (!res.ok) throw new Error('Server tidak merespons');
         sessionInfo = await res.json();
 
+        if (sessionInfo.phase === 'waiting_sender_approval') {
+          document.getElementById('waitingTitle').textContent = 'Menunggu persetujuan di HP pengirim…';
+          document.getElementById('waitingSubtitle').textContent =
+            'Buka AirBridge di Android dan tekan Izinkan untuk melihat file.';
+          showView('viewWaitingApproval');
+          setTimeout(loadSession, 1600);
+          return;
+        }
+        if (sessionInfo.phase === 'declined') {
+          showDone('✕', 'Transfer Ditolak', 'Transfer ditolak — sesi telah ditutup.', true);
+          return;
+        }
+
         const dev = sessionInfo.deviceName || 'Android';
         if (sessionInfo.mode === 'SEND') {
           renderReceiveOffer(dev, sessionInfo);
@@ -847,14 +860,28 @@
       const listEl = document.getElementById('offerFileList');
       const note = document.getElementById('multiDownloadNote');
       const zipButton = document.getElementById('btnZipDownload');
+      listEl.replaceChildren();
       if (files.length > 1) {
-        listEl.innerHTML = files.map((f, i) =>
-          `<div class="file-row" data-file-id="${escapeHtml(f.id)}" style="animation-delay:${i * 35}ms">
-             <span class="file-name">${escapeHtml(f.name)}</span>
-             <span class="file-size" title="${escapeHtml(formatBytesExact(f.size))}">${formatBytes(f.size)}</span>
-             <a class="file-get" href="${withPin(API + '/api/download/' + encodeURIComponent(f.id))}" download="${escapeHtml(f.name)}">Unduh</a>
-           </div>`
-        ).join('');
+        files.forEach((f, i) => {
+          const row = document.createElement('div');
+          row.className = 'file-row';
+          row.dataset.fileId = f.id;
+          row.style.animationDelay = (i * 35) + 'ms';
+          const name = document.createElement('span');
+          name.className = 'file-name';
+          name.textContent = f.name;
+          const size = document.createElement('span');
+          size.className = 'file-size';
+          size.title = formatBytesExact(f.size);
+          size.textContent = formatBytes(f.size);
+          const link = document.createElement('a');
+          link.className = 'file-get';
+          link.href = withPin(API + '/api/download/' + encodeURIComponent(f.id));
+          link.download = f.name;
+          link.textContent = 'Unduh';
+          row.append(name, size, link);
+          listEl.append(row);
+        });
         listEl.classList.remove('hidden');
         note.textContent = IS_IOS
           ? 'Safari akan meminta konfirmasi per file. Untuk banyak file sekaligus, kamu juga bisa memilih opsi ZIP (Store 0%) di bawah.'
@@ -886,9 +913,18 @@
         return;
       }
       const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
-      listEl.innerHTML = selectedFiles.map(f =>
-        `<div class="file-row"><span class="file-name">${escapeHtml(f.name)}</span><span class="file-size">${formatBytes(f.size)}</span></div>`
-      ).join('');
+      listEl.replaceChildren(...selectedFiles.map(f => {
+        const row = document.createElement('div');
+        row.className = 'file-row';
+        const name = document.createElement('span');
+        name.className = 'file-name';
+        name.textContent = f.name;
+        const size = document.createElement('span');
+        size.className = 'file-size';
+        size.textContent = formatBytes(f.size);
+        row.append(name, size);
+        return row;
+      }));
       listEl.classList.remove('hidden');
       btnUpload.textContent = `Kirim ${selectedFiles.length} File (${formatBytes(totalSize)})`;
       btnUpload.classList.remove('hidden');
@@ -918,6 +954,16 @@
       return String(str).replace(/[&<>"']/g, s => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[s]));
+    }
+
+    // Only real web links are offered as links: never javascript:, data: or file:.
+    function isSafeHttpUrl(raw) {
+      try {
+        const url = new URL(raw);
+        return url.protocol === 'http:' || url.protocol === 'https:';
+      } catch (_) {
+        return false;
+      }
     }
 
     // --- RECEIVE MODE ACTIONS (Android -> this device) ---
@@ -1271,7 +1317,7 @@
         list.classList.add('hidden');
         return;
       }
-      list.innerHTML = '';
+      list.replaceChildren();
       texts.forEach((note) => {
         const row = document.createElement('div');
         row.className = 'file-row';
@@ -1286,7 +1332,7 @@
         copy.textContent = 'Salin';
         copy.addEventListener('click', () => copyText(note.text));
         row.append(text, copy);
-        if (/^https?:\/\/\S+$/i.test(note.text)) {
+        if (/^https?:\/\/\S+$/i.test(note.text) && isSafeHttpUrl(note.text)) {
           const open = document.createElement('a');
           open.className = 'file-get';
           open.href = note.text;

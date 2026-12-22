@@ -167,6 +167,8 @@ class MainActivity : ComponentActivity() {
                         prefs.edit().putBoolean(REQUIRE_PIN, on).apply()
                     },
                     onRestartSession = { TransferController.restartSession(this) },
+                    onGrantSenderApproval = { TransferController.grantSenderApproval() },
+                    onDenySenderApproval = { TransferController.denySenderApproval() },
                     permissionsDenied = permissionsDenied.value,
                     onOpenAppSettings = {
                         startActivity(

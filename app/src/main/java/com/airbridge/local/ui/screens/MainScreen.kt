@@ -115,6 +115,8 @@ fun MainScreen(
     onShareText: (String) -> Unit,
     onToggleRequirePin: (Boolean) -> Unit,
     onRestartSession: () -> Unit,
+    onGrantSenderApproval: () -> Unit,
+    onDenySenderApproval: () -> Unit,
     permissionsDenied: Boolean,
     onOpenAppSettings: () -> Unit,
     history: List<TransferRecord>,
@@ -241,6 +243,8 @@ fun MainScreen(
                     onSwitchToHotspot = onSwitchToHotspot,
                     onSwitchToWifi = onSwitchToWifi,
                     onRestartSession = onRestartSession,
+                    onGrantSenderApproval = onGrantSenderApproval,
+                    onDenySenderApproval = onDenySenderApproval,
                     modifier = Modifier.padding(22.dp)
                 )
             }

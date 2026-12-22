@@ -153,9 +153,17 @@ The keystore is decoded outside the repository and deleted after the build. A ta
 ## Known limitations & security
 
 - **Plain HTTP on the local network.** Transfers have no TLS: anyone on the same Wi-Fi or hotspot could read the traffic. The session token keeps other pages out, but it is not encryption. Use it on networks you trust.
-- **The PIN is optional.** Off by default. When on, the browser sends it with every request and five wrong tries a minute are refused per address; a 4-digit PIN is still short, so it is a speed bump, not a lock.
+- **The PIN is optional.** Off by default. When on, the browser sends it with every request and five wrong tries end the session; a 4-digit PIN is still short, so it is a speed bump, not a lock.
 - **No auto-resume.** A transfer that breaks midway must be started again from the beginning.
 - **Platform limits.** iOS installs no app outside the App Store, which is why the iPhone side is a Safari page. Background limits on both systems can still end a very long transfer unless the foreground service (and HyperOS's battery setting) keeps it alive.
+
+## Security
+
+- Every session URL carries a random 16-character token (`/s/<token>`); other paths get a 403 page, and the `Host` header must be the server's own address (no DNS rebinding).
+- An optional 4-digit PIN can be required; five wrong tries close the session.
+- On a shared Wi-Fi the sender must approve the browser before any file name is shown.
+- Responses carry strict security headers and a per-page CSP nonce, and the page has no inline event handlers.
+- Backups and device transfer are off (`allowBackup="false"` plus extraction rules), and incoming names are cleaned before they reach a header or the disk.
 
 ## License
 

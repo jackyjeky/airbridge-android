@@ -138,7 +138,9 @@ class ShareActivity : ComponentActivity() {
                             },
                             onRestartSession = {
                                 TransferController.restartSession(this@ShareActivity)
-                            }
+                            },
+                            onGrantSenderApproval = { TransferController.grantSenderApproval() },
+                            onDenySenderApproval = { TransferController.denySenderApproval() }
                         )
                     }
                 }
