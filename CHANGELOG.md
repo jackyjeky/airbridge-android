@@ -1,0 +1,60 @@
+# Changelog
+
+All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
+
+## [2.0.0] - 2026-12-22
+
+### Security
+- Chunked upload endpoints now require an active Receive session **and** the receiver's approval (`403`/`409` otherwise).
+- The upload batch is marked complete only after every file, not after the first.
+- `JSONException` answers `400 Bad Request` instead of `500`.
+- CI: `contents: read` at the top level, `contents: write` only on the release job; the temporary keystore is `chmod 600` and a `SHA256SUMS` file ships with the APK.
+
+### Changed
+- Text and link sharing removed: file transfer only.
+- Receiver page for several files: compact summary instead of a large preview, real thumbnails with a vector fallback, per-row status that only appears on change, and a friendlier bottom bar.
+- File sizes use decimal units (KB / MB / GB), matching Android's Download Manager and iOS Files.
+- README and repository documents are in English; MIT license.
+
+### Added
+- Bounded LRU thumbnail cache, Wi-Fi/CPU locks on chunked uploads, ETA on the per-file path.
+- Unit tests for the upload gate, the LRU cache, decimal sizes and the manifest AID group.
+
+### Kept
+- NFC HCE (Type 4 Tag v1.0 + v2.0), sharp Wi-Fi QR, SoftAP interface diff polling, interval-union download accounting, `HEAD`/`Range 206`, 15 s grace period, 0% ZIP (STORED), hidden Diagnostics panel.
+
+## [1.19.0]
+- Removed Text & Link transfer; receiver page rework; decimal size labels.
+
+## [1.18.3]
+- Unique covered bytes across parallel range downloads; progress clamped to the file size.
+
+## [1.18.2]
+- SoftAP interface found by polling the `NetworkInterface` diff up to 6 s; broader interface name filter.
+
+## [1.18.1]
+- SoftAP bound to the real interface (never the station `wlan0`); files count as finished only when the whole byte range was delivered.
+
+## [1.18.0]
+- SSDP hotspot signal, sharp Wi-Fi QR, hotspot failure diagnostics.
+
+## [1.17.5]
+- Type 4 Tag v1.0 AID fallback (`D2760000850100`) next to v2.0 (`D2760000850101`).
+
+## [1.17.4]
+- HCE preference re-claimed on every resume; `serviceAlive` in the diagnostics.
+
+## [1.17.3]
+- Card emulation diagnostics (AID registration, default AID, selection mode).
+
+## [1.17.2]
+- Passive mDNS hotspot auto-advance; ZIP-first iOS download UI.
+
+## [1.17.1]
+- Hidden self-test diagnostics; strict iPhone APDU simulator.
+
+## [1.17.0]
+- iOS Type 4 Tag hardening (`requireDeviceUnlock=false`, dual AID).
+
+## [1.16.0]
+- AirDrop-style UI polish, single auto-advancing QR card.

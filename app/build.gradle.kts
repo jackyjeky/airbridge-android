@@ -24,8 +24,8 @@ android {
         applicationId = "com.airbridge.local"
         minSdk = 26
         targetSdk = 34
-        versionCode = 28
-        versionName = "1.19.0"
+        versionCode = 29
+        versionName = "2.0.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -110,7 +110,6 @@ dependencies {
     // Ktor High-Speed Local HTTP Server (CIO Engine)
     implementation("io.ktor:ktor-server-core:2.3.12")
     implementation("io.ktor:ktor-server-cio:2.3.12")
-    implementation("io.ktor:ktor-server-cors:2.3.12")
     implementation("org.slf4j:slf4j-nop:1.7.36")
 
     // QR Code Generator

@@ -1,0 +1,71 @@
+name: Bug report
+description: Something broke while transferring a file.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste session tokens, URLs with `/s/...`, or PINs.
+        The Diagnostics export already masks them.
+
+  - type: input
+    id: app_version
+    attributes:
+      label: AirBridge version
+      placeholder: "2.0.0 (29)"
+    validations:
+      required: true
+
+  - type: input
+    id: rom
+    attributes:
+      label: Android phone and ROM
+      placeholder: "Xiaomi 17T, HyperOS 3.x"
+    validations:
+      required: true
+
+  - type: input
+    id: peer
+    attributes:
+      label: Other device and browser
+      placeholder: "iPhone 13 Safari / Poco F3 NFC Tools / Windows Chrome"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Direction
+      options:
+        - Android to other device
+        - Other device to Android
+        - NFC tap
+        - Offline hotspot / QR
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open AirBridge, tap Receive
+        2. Scan the QR on the iPhone
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics export
+      description: Tap the device line 5 times, then "Copy report".
+      render: text
