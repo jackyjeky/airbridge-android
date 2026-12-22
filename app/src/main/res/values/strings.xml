@@ -73,4 +73,47 @@
     <string name="file_line">• %1$s (%2$s)</string>
     <string name="more_files">... and %1$d more files</string>
     <string name="accept">Accept</string>
+
+    <!-- Main screen, idle cards, history and Wi-Fi warning -->
+    <string name="history_desc">Transfer history</string>
+    <string name="local_no_data">Local • No Data</string>
+    <string name="battery_tips">Battery Stability Tips</string>
+    <string name="add_quick_tile">Add AirBridge to Quick Settings</string>
+    <string name="tab_send">Send Files</string>
+    <string name="tab_receive">Receive Files</string>
+    <string name="update_available">Update v%1$s available</string>
+    <string name="apk_from_github">APK from GitHub Releases</string>
+    <string name="download">Download</string>
+    <string name="later">Later</string>
+    <string name="version_label">Version %1$s</string>
+    <string name="update_checking">Checking for updates...</string>
+    <string name="update_current">Already up to date</string>
+    <string name="update_idle">Check for updates on GitHub Releases</string>
+    <string name="check_update">Check Update</string>
+    <string name="send_original_title">Send Original Quality</string>
+    <string name="send_original_sub">No app needed on the receiver • original quality.</string>
+    <string name="pick_media">Pick Photos &amp; Videos</string>
+    <string name="pick_all_files">Pick Any File Type</string>
+    <string name="receive_title">Receive Files from Another Device</string>
+    <string name="receive_sub">The sending device just scans the QR or taps NFC.</string>
+    <string name="start_receive">Start Receiving Files</string>
+    <string name="permissions_title">Permission needed</string>
+    <string name="permissions_body">AirBridge needs nearby Wi-Fi (or location on older Android) and notification permission to start the hotspot and send files.</string>
+    <string name="open_app_settings">Open App Settings</string>
+    <string name="battery_tip_title">Battery Stability Tip</string>
+    <string name="battery_tip_body">Open Battery Saver and choose Unrestricted so large video transfers keep running.</string>
+    <string name="open_setting">Open</string>
+    <string name="dismiss_tips">Dismiss tips</string>
+    <string name="require_pin_title">Require a 4-digit PIN</string>
+    <string name="require_pin_sub">A random PIN per session is shown next to the QR and asked for in the browser.</string>
+    <string name="history_title">Transfer History</string>
+    <string name="clear_all">Clear All</string>
+    <string name="history_empty">No transfers yet.</string>
+    <string name="copy">Copy</string>
+    <string name="open">Open</string>
+    <string name="resend">Send Again</string>
+    <string name="wifi_off_title">Wi-Fi is off</string>
+    <string name="wifi_off_body">Turn Wi-Fi on first so the Offline Hotspot can start and QR 1 can be scanned.</string>
+    <string name="open_wifi_settings">Open Wi-Fi Settings</string>
+    <string name="continue_without_wifi">Try anyway without Wi-Fi</string>
 </resources>

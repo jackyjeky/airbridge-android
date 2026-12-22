@@ -73,4 +73,47 @@
     <string name="file_line">• %1$s (%2$s)</string>
     <string name="more_files">... dan %1$d file lainnya</string>
     <string name="accept">Terima</string>
+
+    <!-- Layar utama, kartu idle, riwayat, dan peringatan Wi-Fi -->
+    <string name="history_desc">Riwayat transfer</string>
+    <string name="local_no_data">Lokal • Tanpa Kuota</string>
+    <string name="battery_tips">Tips Stabilitas Baterai</string>
+    <string name="add_quick_tile">Tambah AirBridge ke Pengaturan Cepat</string>
+    <string name="tab_send">Kirim File</string>
+    <string name="tab_receive">Terima File</string>
+    <string name="update_available">Update v%1$s tersedia</string>
+    <string name="apk_from_github">APK dari GitHub Releases</string>
+    <string name="download">Unduh</string>
+    <string name="later">Nanti</string>
+    <string name="version_label">Versi %1$s</string>
+    <string name="update_checking">Memeriksa update...</string>
+    <string name="update_current">Sudah versi terbaru</string>
+    <string name="update_idle">Cek update dari GitHub Releases</string>
+    <string name="check_update">Cek Update</string>
+    <string name="send_original_title">Kirim Resolusi Asli</string>
+    <string name="send_original_sub">Tanpa aplikasi di penerima • kualitas asli.</string>
+    <string name="pick_media">Pilih Foto &amp; Video</string>
+    <string name="pick_all_files">Pilih Semua Jenis File</string>
+    <string name="receive_title">Terima File dari Perangkat Lain</string>
+    <string name="receive_sub">Perangkat pengirim cukup scan QR atau tempel NFC.</string>
+    <string name="start_receive">Mulai Terima File</string>
+    <string name="permissions_title">Izin diperlukan</string>
+    <string name="permissions_body">AirBridge butuh izin Wi-Fi di sekitar (atau lokasi di Android lama) dan notifikasi untuk menyalakan hotspot serta mengirim file.</string>
+    <string name="open_app_settings">Buka Pengaturan Aplikasi</string>
+    <string name="battery_tip_title">Tips Stabilitas Baterai</string>
+    <string name="battery_tip_body">Buka Penghemat Baterai → pilih Tanpa pembatasan agar kirim video besar lancar.</string>
+    <string name="open_setting">Atur</string>
+    <string name="dismiss_tips">Tutup tips</string>
+    <string name="require_pin_title">Wajibkan PIN 4 digit</string>
+    <string name="require_pin_sub">PIN acak per sesi ditampilkan di dekat QR dan diminta di browser.</string>
+    <string name="history_title">Riwayat Transfer</string>
+    <string name="clear_all">Hapus Semua</string>
+    <string name="history_empty">Belum ada transfer.</string>
+    <string name="copy">Salin</string>
+    <string name="open">Buka</string>
+    <string name="resend">Kirim Ulang</string>
+    <string name="wifi_off_title">Wi-Fi sedang mati</string>
+    <string name="wifi_off_body">Nyalakan Wi-Fi dulu agar Hotspot Offline bisa menyala dan QR 1 bisa dipindai.</string>
+    <string name="open_wifi_settings">Buka Setelan Wi-Fi</string>
+    <string name="continue_without_wifi">Tetap coba tanpa Wi-Fi</string>
 </resources>

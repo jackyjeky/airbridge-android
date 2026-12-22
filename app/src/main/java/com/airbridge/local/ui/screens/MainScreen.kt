@@ -251,7 +251,7 @@ fun MainScreen(
                 IconButton(onClick = onOpenHistory) {
                     Icon(
                         imageVector = Icons.Rounded.History,
-                        contentDescription = "Riwayat transfer",
+                        contentDescription = stringResource(R.string.history_desc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -271,7 +271,7 @@ fun MainScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Lokal • Tanpa Kuota",
+                            text = stringResource(R.string.local_no_data),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = successTextColor(),
@@ -386,7 +386,7 @@ fun MainScreen(
 
             if (!showStabilityTip) {
                 TextButton(onClick = onShowStabilityTipAgain, modifier = Modifier.fillMaxWidth()) {
-                    Text("Tips Stabilitas Baterai", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.battery_tips), style = MaterialTheme.typography.labelSmall)
                 }
             }
 
@@ -400,7 +400,7 @@ fun MainScreen(
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 TextButton(onClick = onAddTile, modifier = Modifier.fillMaxWidth()) {
-                    Text("Tambah AirBridge ke Control Center")
+                    Text(stringResource(R.string.add_quick_tile))
                 }
             }
         }
@@ -487,8 +487,8 @@ private fun AppleSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
                 .background(MaterialTheme.colorScheme.surface)
         )
         Row(modifier = Modifier.fillMaxSize()) {
-            SegmentLabel("Kirim File", Icons.Rounded.ArrowUpward, selected == 0, { onSelect(0) }, Modifier.weight(1f))
-            SegmentLabel("Terima File", Icons.Rounded.ArrowDownward, selected == 1, { onSelect(1) }, Modifier.weight(1f))
+            SegmentLabel(stringResource(R.string.tab_send), Icons.Rounded.ArrowUpward, selected == 0, { onSelect(0) }, Modifier.weight(1f))
+            SegmentLabel(stringResource(R.string.tab_receive), Icons.Rounded.ArrowDownward, selected == 1, { onSelect(1) }, Modifier.weight(1f))
         }
     }
 }
@@ -546,22 +546,22 @@ private fun UpdateBanner(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Update v${info.latestVersion} tersedia",
+                    text = stringResource(R.string.update_available, info.latestVersion),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "APK dari GitHub Releases",
+                    text = stringResource(R.string.apk_from_github),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Button(onClick = onDownload, shape = RoundedCornerShape(12.dp)) {
-                Text("Unduh", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.download), fontWeight = FontWeight.SemiBold)
             }
             TextButton(onClick = onDismiss) {
-                Text("Nanti")
+                Text(stringResource(R.string.later))
             }
         }
     }
@@ -586,17 +586,17 @@ private fun VersionCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Versi $installedVersion",
+                    text = stringResource(R.string.version_label, installedVersion),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = when (status) {
-                        is UpdateCheckResult.Checking -> "Memeriksa update..."
-                        is UpdateCheckResult.UpToDate -> "Sudah versi terbaru"
-                        is UpdateCheckResult.UpdateAvailable -> "Update v${status.info.latestVersion} tersedia"
+                        is UpdateCheckResult.Checking -> stringResource(R.string.update_checking)
+                        is UpdateCheckResult.UpToDate -> stringResource(R.string.update_current)
+                        is UpdateCheckResult.UpdateAvailable -> stringResource(R.string.update_available, status.info.latestVersion)
                         is UpdateCheckResult.Error -> status.message
-                        UpdateCheckResult.Idle -> "Cek update dari GitHub Releases"
+                        UpdateCheckResult.Idle -> stringResource(R.string.update_idle)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -606,7 +606,7 @@ private fun VersionCard(
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
             } else {
                 OutlinedButton(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
-                    Text("Cek Update")
+                    Text(stringResource(R.string.check_update))
                 }
             }
         }
@@ -642,14 +642,14 @@ private fun SendIdleCard(
         Spacer(Modifier.height(14.dp))
 
         Text(
-            text = "Kirim Resolusi Asli",
+            text = stringResource(R.string.send_original_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Tanpa aplikasi di penerima • kualitas asli.",
+            text = stringResource(R.string.send_original_sub),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -666,7 +666,7 @@ private fun SendIdleCard(
         ) {
             Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Pilih Foto & Video", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(stringResource(R.string.pick_media), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
 
         Spacer(Modifier.height(10.dp))
@@ -680,7 +680,7 @@ private fun SendIdleCard(
         ) {
             Icon(Icons.Rounded.InsertDriveFile, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Pilih Semua Jenis File", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(stringResource(R.string.pick_all_files), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
     }
 }
@@ -713,14 +713,14 @@ private fun ReceiveIdleCard(
         Spacer(Modifier.height(14.dp))
 
         Text(
-            text = "Terima File dari Perangkat Lain",
+            text = stringResource(R.string.receive_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Perangkat pengirim cukup scan QR atau tempel NFC.",
+            text = stringResource(R.string.receive_sub),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -737,7 +737,7 @@ private fun ReceiveIdleCard(
         ) {
             Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Mulai Terima File", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(stringResource(R.string.start_receive), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
     }
 }
@@ -751,19 +751,19 @@ private fun PermissionCard(onOpenSettings: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Izin diperlukan",
+                text = stringResource(R.string.permissions_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.error
             )
             Text(
-                text = "AirBridge butuh izin Wi-Fi di sekitar (atau lokasi di Android lama) dan notifikasi untuk menyalakan hotspot serta mengirim file.",
+                text = stringResource(R.string.permissions_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onOpenSettings) {
-                Text("Buka Pengaturan Aplikasi")
+                Text(stringResource(R.string.open_app_settings))
             }
         }
     }
@@ -799,23 +799,23 @@ private fun StabilityTipCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Tips Stabilitas HyperOS / Xiaomi",
+                    text = stringResource(R.string.battery_tip_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Buka Penghemat Baterai → pilih 'Tanpa pembatasan' agar kirim video besar lancar.",
+                    text = stringResource(R.string.battery_tip_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) {
-                    Text("Atur")
+                    Text(stringResource(R.string.open_setting))
                 }
             }
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Tutup tips",
+                    contentDescription = stringResource(R.string.dismiss_tips),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -839,12 +839,12 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Wajibkan PIN 4 digit",
+                    text = stringResource(R.string.require_pin_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "PIN acak per sesi ditampilkan di dekat QR dan diminta di browser.",
+                    text = stringResource(R.string.require_pin_sub),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -881,18 +881,18 @@ private fun HistorySheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Riwayat Transfer",
+                    text = stringResource(R.string.history_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onClear, enabled = records.isNotEmpty()) {
-                    Text("Hapus Semua")
+                    Text(stringResource(R.string.clear_all))
                 }
             }
             if (records.isEmpty()) {
                 Text(
-                    text = "Belum ada transfer.",
+                    text = stringResource(R.string.history_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp)
@@ -910,7 +910,7 @@ private fun HistorySheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Tutup")
+                Text(stringResource(R.string.close))
             }
         }
     }
@@ -955,12 +955,12 @@ private fun HistoryRow(
         }
         when {
             record.type == TransferRecord.TEXT -> Row {
-                TextButton(onClick = { onCopy(record) }) { Text("Salin") }
+                TextButton(onClick = { onCopy(record) }) { Text(stringResource(R.string.copy)) }
             }
             record.direction == TransferRecord.RECEIVED && record.contentUri != null ->
-                TextButton(onClick = { onOpen(record) }) { Text("Buka") }
+                TextButton(onClick = { onOpen(record) }) { Text(stringResource(R.string.open)) }
             record.direction == TransferRecord.SENT && record.contentUri != null ->
-                TextButton(onClick = { onResend(record) }) { Text("Kirim Ulang") }
+                TextButton(onClick = { onResend(record) }) { Text(stringResource(R.string.resend)) }
         }
     }
 }
@@ -1333,12 +1333,12 @@ private fun WifiOffCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Wi-Fi sedang mati",
+                text = stringResource(R.string.wifi_off_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Nyalakan Wi-Fi dulu agar Hotspot Offline bisa menyala dan QR 1 bisa dipindai.",
+                text = stringResource(R.string.wifi_off_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1348,12 +1348,12 @@ private fun WifiOffCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(onClick = onOpenSettings, shape = RoundedCornerShape(12.dp)) {
-                    Text("Buka Setelan Wi-Fi")
+                    Text(stringResource(R.string.open_wifi_settings))
                 }
-                TextButton(onClick = onDismiss) { Text("Nanti") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.later)) }
             }
             TextButton(onClick = onContinue) {
-                Text("Tetap coba tanpa Wi-Fi", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.continue_without_wifi), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
