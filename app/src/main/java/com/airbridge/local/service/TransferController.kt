@@ -9,6 +9,7 @@ import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.NetworkChoice
+import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.Eta
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
@@ -94,15 +95,24 @@ object TransferController : ServerCallbacks {
     /** Watches the default network drop or change under a session. */
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    /** The wait before closing an idle session; the "everyone" mode asks for longer. */
+    private var unscannedTimeoutMs = UNSCANNED_TIMEOUT_MS
 
     /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
-    /** A new session's token, and the optional PIN read from the setting. */
-    private fun freshSession(appCtx: Context): Triple<String, Boolean, String> {
-        val required = appCtx
-            .getSharedPreferences("airbridge_prefs", Context.MODE_PRIVATE)
-            .getBoolean("require_pin", false)
+    /** A new session's token, and the optional PIN read from the setting or the mode. */
+    private fun freshSession(
+        appCtx: Context,
+        visibility: ReceiveVisibility? = null
+    ): Triple<String, Boolean, String> {
+        val required = when (visibility) {
+            ReceiveVisibility.PROTECTED_PIN -> true
+            ReceiveVisibility.EVERYONE_10_MIN -> false
+            else -> appCtx
+                .getSharedPreferences("airbridge_prefs", Context.MODE_PRIVATE)
+                .getBoolean("require_pin", false)
+        }
         return Triple(
             SessionSecurity.newToken(),
             required,
@@ -155,12 +165,13 @@ object TransferController : ServerCallbacks {
         }
     }
 
-    fun startReceiveSession(context: Context) {
+    fun startReceiveSession(context: Context, visibility: ReceiveVisibility? = null) {
         val appCtx = context.applicationContext
         appContext = appCtx
         scope.launch {
             stopInternal(appCtx, resetToIdle = false)
-            val (token, pinRequired, pin) = freshSession(appCtx)
+            unscannedTimeoutMs = visibility?.let { ReceiveVisibility.timeoutMs(it) } ?: UNSCANNED_TIMEOUT_MS
+            val (token, pinRequired, pin) = freshSession(appCtx, visibility)
             _uiState.update {
                 it.copy(
                     mode = TransferMode.RECEIVE,
@@ -182,6 +193,7 @@ object TransferController : ServerCallbacks {
                     sessionPin = pin,
                     outgoingTexts = emptyList(),
                     incomingTexts = emptyList(),
+                    receiveVisibility = visibility,
                     statusMessage = "Menyalakan mode Terima..."
                 )
             }
@@ -395,7 +407,8 @@ object TransferController : ServerCallbacks {
             }
             TransferForegroundService.updateNotification(appCtx, "AirBridge Aktif • Siap Transfer")
             // Nothing scanned yet: the hotspot is not left on for ever.
-            scheduleIdleTimeout(UNSCANNED_TIMEOUT_MS)
+            scheduleIdleTimeout(unscannedTimeoutMs)
+            syncTile()
         } catch (e: Exception) {
             hotspotManager?.stopHotspot()
             server?.stop()
@@ -538,6 +551,7 @@ object TransferController : ServerCallbacks {
                 statusMessage = message
             )
         }
+        syncTile()
     }
 
     /**
@@ -564,14 +578,27 @@ object TransferController : ServerCallbacks {
         }
     }
 
+    /** Redraws the Quick Settings tile after a phase change. */
+    private fun syncTile() {
+        appContext?.let { TileSync.sync(it) }
+    }
+
     /** The QR step changed (1 -> 2), so the countdown starts again. */
     fun onQrStepChanged() {
         val state = _uiState.value
         if (state.phase != TransferPhase.WAITING_CONNECTION) return
         scheduleIdleTimeout(
-            if (state.peerConnected) CONNECTED_IDLE_TIMEOUT_MS else UNSCANNED_TIMEOUT_MS
+            if (state.peerConnected) connectedTimeoutMs() else unscannedTimeoutMs
         )
     }
+
+    /** The idle window once the browser is open: longer for the "everyone" mode. */
+    private fun connectedTimeoutMs(): Long =
+        if (_uiState.value.receiveVisibility == ReceiveVisibility.EVERYONE_10_MIN) {
+            ReceiveVisibility.EVERYONE_TIMEOUT_MS
+        } else {
+            CONNECTED_IDLE_TIMEOUT_MS
+        }
 
     fun grantSenderApproval() {
         _uiState.update {
@@ -641,6 +668,7 @@ object TransferController : ServerCallbacks {
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
+        unscannedTimeoutMs = UNSCANNED_TIMEOUT_MS
         autoCloseJob?.cancel()
         autoCloseJob = null
         probeJob?.cancel()
@@ -660,6 +688,7 @@ object TransferController : ServerCallbacks {
             // Everything goes back to the defaults: AUTO, no override, no peer.
             _uiState.update { TransferUiState(deviceName = it.deviceName) }
         }
+        syncTile()
     }
 
     @Synchronized
@@ -723,7 +752,7 @@ object TransferController : ServerCallbacks {
         }
         // A page was opened: the idle window is longer now.
         if (_uiState.value.phase == TransferPhase.WAITING_CONNECTION) {
-            scheduleIdleTimeout(CONNECTED_IDLE_TIMEOUT_MS)
+            scheduleIdleTimeout(connectedTimeoutMs())
         }
     }
 
@@ -731,6 +760,7 @@ object TransferController : ServerCallbacks {
     override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
+        syncTile()
         if (!activeIds.add(id)) return
         if (activeIds.size == 1) {
             // A new run: one batch over all files, or just this one.
@@ -920,6 +950,7 @@ object TransferController : ServerCallbacks {
     override fun onDownloadStarted(totalBytes: Long, fileName: String) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
+        syncTile()
         bytesCounter.set(0L)
         transferStartMs = System.currentTimeMillis()
         lastUiEmitMs = 0L
@@ -993,6 +1024,7 @@ object TransferController : ServerCallbacks {
     override fun onIncomingUploadRequest(request: IncomingTransferRequest) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
+        syncTile()
         approvalMap[request.transferId] = "PENDING"
         _uiState.update {
             it.copy(

@@ -106,6 +106,19 @@
             </intent-filter>
         </service>
 
+        <!-- Tekan lama tile: sheet mode penerimaan ala AirDrop -->
+        <activity
+            android:name=".ui.TileOptionsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.AirBridge.Translucent">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
         <!-- NFC HCE: only preferred while a session waits, so daily NFC is untouched -->
         <service
             android:name=".nfc.AirBridgeNfcService"

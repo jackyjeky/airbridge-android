@@ -1,11 +1,14 @@
 package com.airbridge.local
 
 import android.Manifest
+import android.app.StatusBarManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,9 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import com.airbridge.local.model.AppUpdateInfo
+import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.nfc.NfcSupport
+import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
@@ -45,6 +50,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_AUTO_START_RECEIVE = "auto_start_receive"
         /** Set by a launcher shortcut: "send" or "receive". */
         const val EXTRA_SHORTCUT_ACTION = "shortcut_action"
+        /** The receive mode the tile or its sheet starts. */
+        const val EXTRA_RECEIVE_VISIBILITY = "receive_visibility"
         const val PREFS = "airbridge_prefs"
         const val REQUIRE_PIN = "require_pin"
     }
@@ -221,30 +228,57 @@ class MainActivity : ComponentActivity() {
                             else ->
                                 Toast.makeText(this, "Sumber file sudah tidak tersedia", Toast.LENGTH_SHORT).show()
                         }
-                    }
+                    },
+                    onAddTile = { addTileToControlCenter() }
                 )
             }
         }
 
-        // The Quick Settings tile asks for the receive mode right away.
-        if (savedInstanceState == null &&
-            intent?.getBooleanExtra(EXTRA_AUTO_START_RECEIVE, false) == true
-        ) {
-            runWithRequiredPermissions { TransferController.startReceiveSession(this) }
-        }
+        if (savedInstanceState == null) handleStartIntent(intent)
+    }
 
-        // A long press on the icon offers the same two starts.
-        val shortcut = intent?.getStringExtra(EXTRA_SHORTCUT_ACTION)
-        if (savedInstanceState == null && shortcut != null) {
-            when (shortcut) {
-                "receive" -> runWithRequiredPermissions { TransferController.startReceiveSession(this) }
-                "send" -> runWithRequiredPermissions { pickDocumentsLauncher.launch(arrayOf("*/*")) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleStartIntent(intent)
+    }
+
+    /** Tile, launcher shortcut or the tile sheet: what to open at once. */
+    private fun handleStartIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_AUTO_START_RECEIVE, false)) {
+            runWithRequiredPermissions { TransferController.startReceiveSession(this) }
+            return
+        }
+        val visibility = intent.getStringExtra(EXTRA_RECEIVE_VISIBILITY)
+            ?.let { ReceiveVisibility.fromName(it) }
+        when (intent.getStringExtra(EXTRA_SHORTCUT_ACTION)) {
+            "receive" -> runWithRequiredPermissions {
+                TransferController.startReceiveSession(this, visibility)
+            }
+            "send" -> runWithRequiredPermissions { pickDocumentsLauncher.launch(arrayOf("*/*")) }
+            else -> if (visibility != null) {
+                runWithRequiredPermissions { TransferController.startReceiveSession(this, visibility) }
             }
         }
     }
 
+    /** Android 13+: ask the system to offer the tile in the Control Center. */
+    private fun addTileToControlCenter() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val manager = getSystemService(StatusBarManager::class.java) ?: return
+            manager.requestAddTileService(
+                ComponentName(this, AirBridgeTileService::class.java),
+                "AirBridge",
+                Icon.createWithResource(this, R.drawable.ic_tile_transfer),
+                ContextCompat.getMainExecutor(this)
+            ) { _ -> }
+        }
+    }
+
     /** Keeps the display on through the phases where the other device is working. */
-    private fun keepScreenOn(phase: TransferPhase) {        val keep = phase == TransferPhase.WAITING_CONNECTION ||
+    private fun keepScreenOn(phase: TransferPhase) {
+        val keep = phase == TransferPhase.WAITING_CONNECTION ||
             phase == TransferPhase.WAITING_APPROVAL ||
             phase == TransferPhase.TRANSFERRING
         if (keep) {

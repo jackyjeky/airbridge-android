@@ -2,6 +2,7 @@ package com.airbridge.local.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
@@ -114,6 +115,7 @@ fun MainScreen(
     onCheckUpdate: () -> Unit,
     onShareText: (String) -> Unit,
     onToggleRequirePin: (Boolean) -> Unit,
+    onAddTile: () -> Unit,
     onRestartSession: () -> Unit,
     onGrantSenderApproval: () -> Unit,
     onDenySenderApproval: () -> Unit,
@@ -342,6 +344,12 @@ fun MainScreen(
                 status = updateStatus,
                 onCheck = onCheckUpdate
             )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                TextButton(onClick = onAddTile, modifier = Modifier.fillMaxWidth()) {
+                    Text("Tambah AirBridge ke Control Center")
+                }
+            }
         }
     }
     }

@@ -106,7 +106,9 @@ data class TransferUiState(
     /** The band of the running LocalOnlyHotspot (AUTO when the system chose). */
     val activeHotspotBand: HotspotBandPreference = HotspotBandPreference.AUTO,
     /** Estimated time left, hidden while it would only jump around. */
-    val etaText: String? = null
+    val etaText: String? = null,
+    /** The receive mode the tile started, when one did. */
+    val receiveVisibility: ReceiveVisibility? = null
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {
