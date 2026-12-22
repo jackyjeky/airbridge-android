@@ -126,10 +126,9 @@ sealed interface UpdateCheckResult {
     data class Error(val message: String) : UpdateCheckResult
 }
 
-fun formatFileSize(bytes: Long): String {
+fun formatFileSize(bytes: Long, locale: Locale = Locale.getDefault()): String {
     if (bytes <= 0L) return "0 B"
-    // Decimal units (1000), like the Android Download Manager and iOS Files,
-    // with the Indonesian comma: 327.541.511 B -> "327,5 MB".
+    // Decimal units (1000), like the Android Download Manager and iOS Files.
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
     var idx = 0
@@ -138,5 +137,12 @@ fun formatFileSize(bytes: Long): String {
         idx++
     }
     if (idx == 0) return "$bytes B"
-    return String.format(Locale.US, "%.1f", value).replace('.', ',') + " " + units[idx]
+    val text = String.format(Locale.US, "%.1f", value)
+    // Indonesian uses the comma, English the dot: 327,5 MB vs 327.5 MB.
+    val localized = if (locale.language == "in" || locale.language == "id") {
+        text.replace('.', ',')
+    } else {
+        text
+    }
+    return "$localized ${units[idx]}"
 }

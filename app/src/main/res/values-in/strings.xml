@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">AirBridge</string>
+    <string name="share_label">AirBridge</string>
+    <string name="nfc_service_desc">AirBridge NFC</string>
+    <string name="shortcut_send">Kirim File</string>
+    <string name="shortcut_receive">Terima File</string>
+
+    <!-- Tur pertama kali -->
+    <string name="tour_skip">Lewati</string>
+    <string name="tour_next">Lanjut</string>
+    <string name="tour_start">Mulai Pakai</string>
+    <string name="tour_reopen">Cara kerja AirBridge</string>
+    <string name="tour_1_title">Kualitas asli, tanpa kuota</string>
+    <string name="tour_1_body">Pindahkan foto, video, dan dokumen antara Android dan iPhone, Mac, atau PC lewat Wi-Fi lokal. Tanpa cloud, tanpa aplikasi di penerima.</string>
+    <string name="tour_2_title">Scan QR atau tempel NFC</string>
+    <string name="tour_2_body">Satu QR bila Wi-Fi sama. Tanpa router, AirBridge membuat hotspot offline sendiri: scan QR Wi-Fi, lalu buka tautannya.</string>
+    <string name="tour_3_title">Privat &amp; sekali pakai</string>
+    <string name="tour_3_body">Tiap transfer memakai tautan acak yang menutup sendiri setelah selesai. File masuk butuh persetujuanmu, dan PIN 4 digit opsional.</string>
+    <string name="tour_4_title">Dua tips singkat</string>
+    <string name="tour_4_body">Izin hanya diminta saat kamu mulai transfer. Untuk video besar, atur baterai ke Tanpa pembatasan agar transfer tidak berhenti.</string>
+</resources>

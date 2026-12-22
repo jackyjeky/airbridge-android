@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -91,6 +92,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +100,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.BuildConfig
+import com.airbridge.local.R
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.TransferPhase
@@ -140,6 +143,7 @@ fun MainScreen(
     onCheckUpdate: () -> Unit,
     onToggleRequirePin: (Boolean) -> Unit,
     onAddTile: () -> Unit,
+    onOpenTour: () -> Unit,
     showStabilityTip: Boolean,
     onDismissStabilityTip: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -237,6 +241,13 @@ fun MainScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenTour, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.HelpOutline,
+                        contentDescription = stringResource(R.string.tour_reopen),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 IconButton(onClick = onOpenHistory) {
                     Icon(
                         imageVector = Icons.Rounded.History,
@@ -988,8 +999,8 @@ private fun DiagnosticsSheet(
         }.getOrNull()
     }
     val aidsLabel = when {
-        registeredAids == null -> "tidak terbaca"
-        registeredAids.isEmpty() -> "kosong"
+        registeredAids == null -> "unreadable"
+        registeredAids.isEmpty() -> "empty"
         else -> registeredAids.joinToString(", ")
     }
     val defaultForAid = remember(cardEmulation) {
@@ -1044,52 +1055,52 @@ private fun DiagnosticsSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Diagnostik Mandiri",
+                text = "Self Diagnostics",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Panel tersembunyi: ketuk 5× cepat baris perangkat di layar utama untuk membukanya lagi.",
+                text = "Hidden panel: tap the device line on the home screen 5 times quickly to reopen it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(12.dp))
 
-            DiagnosticRow("Versi", "$installedVersion (${BuildConfig.VERSION_CODE})")
+            DiagnosticRow("Version", "$installedVersion (${BuildConfig.VERSION_CODE})")
             DiagnosticRow(
                 "NFC",
                 when {
-                    adapter == null -> "Tidak ada hardware"
-                    adapter?.isEnabled == true -> "Ada • aktif"
-                    else -> "Ada • mati"
+                    adapter == null -> "No hardware"
+                    adapter?.isEnabled == true -> "Present • on"
+                    else -> "Present • off"
                 }
             )
-            DiagnosticRow("Baterai", if (batteryIgnored) "Tanpa pembatasan" else "Dioptimalkan sistem")
+            DiagnosticRow("Battery", if (batteryIgnored) "Unrestricted" else "System optimized")
             DiagnosticRow(
                 "setPreferredService",
-                InMemoryNfcDiagnostics.lastPreferredServiceResult()?.toString() ?: "belum dipanggil"
+                InMemoryNfcDiagnostics.lastPreferredServiceResult()?.toString() ?: "not called yet"
             )
             DiagnosticRow("nfcHeld", InMemoryNfcDiagnostics.isHeld().toString())
             DiagnosticRow("serviceAlive", InMemoryNfcDiagnostics.isServiceAlive().toString())
-            DiagnosticRow("HCE hardware", if (hceHardware) "ada" else "tidak ada")
+            DiagnosticRow("HCE hardware", if (hceHardware) "present" else "absent")
             DiagnosticBlock(
                 "Service HCE",
                 "${component.flattenToShortString()} • " +
-                    if (serviceResolved) "terdaftar" else "TIDAK ditemukan"
+                    if (serviceResolved) "registered" else "NOT found"
             )
-            DiagnosticRow("AID terdaftar", aidsLabel)
+            DiagnosticRow("Registered AIDs", aidsLabel)
             DiagnosticRow("Default AID v2.0", defaultForAid.toString())
             DiagnosticRow("Default AID v1.0", defaultForAidV1.toString())
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
-            DiagnosticRow("Band Wi-Fi (STA)", WifiBandReader.currentLabel(context))
-            DiagnosticRow("Band Hotspot", "tidak diketahui • preferensi ${hotspotBand.name}")
-            DiagnosticRow("Throughput terakhir", speedLabel(TransferMetrics.lastAverageBytesPerSec))
-            DiagnosticRow("Puncak throughput", speedLabel(TransferMetrics.peakBytesPerSec))
-            DiagnosticRow("Kecepatan live", speedLabel(TransferMetrics.lastSampleBytesPerSec))
+            DiagnosticRow("Wi-Fi band (STA)", WifiBandReader.currentLabel(context))
+            DiagnosticRow("Hotspot band", "unknown • preference ${hotspotBand.name}")
+            DiagnosticRow("Last average", speedLabel(TransferMetrics.lastAverageBytesPerSec))
+            DiagnosticRow("Peak", speedLabel(TransferMetrics.peakBytesPerSec))
+            DiagnosticRow("Live speed", speedLabel(TransferMetrics.lastSampleBytesPerSec))
             DiagnosticRow(
                 "URL sesi",
-                activeUrl?.let { InMemoryNfcDiagnostics.sanitize(it) } ?: "tidak ada (pakai URL uji)"
+                activeUrl?.let { InMemoryNfcDiagnostics.sanitize(it) } ?: "none (using test URL)"
             )
 
             Spacer(Modifier.height(12.dp))
@@ -1101,13 +1112,13 @@ private fun DiagnosticsSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Simulasi Tap iPhone (Self-Test)", fontWeight = FontWeight.SemiBold)
+                Text("Simulate iPhone Tap (Self-Test)", fontWeight = FontWeight.SemiBold)
             }
 
             simulation?.let { result ->
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "${if (result.passed) "Lulus" else "Gagal"} • ${result.passedCount}/${result.steps.size} langkah",
+                    text = "${if (result.passed) "Passed" else "Failed"} • ${result.passedCount}/${result.steps.size} steps",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (result.passed) AppleGreen else MaterialTheme.colorScheme.error
@@ -1157,7 +1168,7 @@ private fun DiagnosticsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Preview Animasi NFC")
+                    Text("Preview NFC animation")
                 }
             }
 
@@ -1180,13 +1191,13 @@ private fun DiagnosticsSheet(
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Riwayat HCE terakhir",
+                text = "Recent HCE events",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             if (events.isEmpty()) {
                 Text(
-                    text = "Belum ada event. Tempel iPhone/Android lain ke area NFC saat sesi aktif.",
+                    text = "No events yet. Tap another iPhone/Android on the NFC area while a session is active.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1212,14 +1223,14 @@ private fun DiagnosticsSheet(
                     onClick = {
                         val report = buildString {
                             appendLine("AirBridge $installedVersion (${BuildConfig.VERSION_CODE})")
-                            appendLine("NFC: ${if (adapter == null) "tidak ada" else if (adapter?.isEnabled == true) "aktif" else "mati"}")
-                            appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
+                            appendLine("NFC: ${if (adapter == null) "absent" else if (adapter?.isEnabled == true) "on" else "off"}")
+                            appendLine("Battery: ${if (batteryIgnored) "unrestricted" else "optimized"}")
                             appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
                             appendLine("NFC preference: nfcHeld=${InMemoryNfcDiagnostics.isHeld()} • serviceAlive=${InMemoryNfcDiagnostics.isServiceAlive()}")
                             appendLine("HCE AID terdaftar: $aidsLabel")
                             appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
-                            appendLine("Band Wi-Fi (STA): ${WifiBandReader.currentLabel(context)}")
-                            appendLine("Band Hotspot: tidak diketahui via API publik • preferensi ${hotspotBand.name}")
+                            appendLine("Wi-Fi band (STA): ${WifiBandReader.currentLabel(context)}")
+                            appendLine("Hotspot band: unknown via public API • preference ${hotspotBand.name}")
                             appendLine(
                                 "Throughput: live=${speedLabel(TransferMetrics.lastSampleBytesPerSec)}" +
                                     " rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
@@ -1240,7 +1251,7 @@ private fun DiagnosticsSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (copied) "Tersalin" else "Salin Laporan")
+                    Text(if (copied) "Copied" else "Copy Report")
                 }
                 OutlinedButton(
                     onClick = {
@@ -1249,7 +1260,7 @@ private fun DiagnosticsSheet(
                     },
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Bersihkan")
+                    Text("Clear")
                 }
             }
         }
@@ -1349,7 +1360,7 @@ private fun WifiOffCard(
 }
 
 private fun speedLabel(bytesPerSec: Long): String =
-    if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "belum ada"
+    if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "none yet"
 
 private fun selectionModeLabel(mode: Int): String = when (mode) {
     CardEmulation.SELECTION_MODE_PREFER_DEFAULT -> "prefer default ($mode)"

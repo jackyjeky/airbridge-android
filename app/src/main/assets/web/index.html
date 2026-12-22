@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AirBridge • Transfer Lokal</title>
@@ -521,6 +521,7 @@
     }
 
     /* A quiet streaming shimmer under the progress text. */
+    #progressDetail { overflow-wrap: anywhere; }
     .stream-shimmer {
       height: 4px;
       border-radius: 999px;
@@ -866,11 +867,18 @@
 
     async function acquireWakeLock() {
       try {
+        // The OS drops the lock when the tab goes to the background.
+        if (wakeLock && !wakeLock.released) return;
         if ('wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
         }
       } catch (_) {}
     }
+
+    // Coming back to the tab during a transfer takes the lock again.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && pollTimer) acquireWakeLock();
+    });
 
     function releaseWakeLock() {
       if (wakeLock) {

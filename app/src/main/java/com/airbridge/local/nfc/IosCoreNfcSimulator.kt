@@ -46,7 +46,7 @@ object IosCoreNfcSimulator {
             steps += SimulationStep(
                 label = label,
                 passed = sw == expectedSw,
-                detail = "SW=$sw (harap $expectedSw) • data ${(response.size - 2).coerceAtLeast(0)} B"
+                detail = "SW=$sw (expected $expectedSw) • data ${(response.size - 2).coerceAtLeast(0)} B"
             )
             return response
         }
@@ -56,7 +56,7 @@ object IosCoreNfcSimulator {
         // 1. SELECT AID, the shapes iOS and Android readers use.
         exchange("SELECT AID ${version.label} P2=00 + Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid, 0x00))
         exchange("SELECT AID ${version.label} P2=0C + Le", apdu(0x00, 0xA4, 0x04, 0x0C, 0x07, *aid, 0x00))
-        exchange("SELECT AID ${version.label} P2=00 tanpa Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid))
+        exchange("SELECT AID ${version.label} P2=00 without Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid))
 
         // 2. The Capability Container, both P2 values.
         exchange("SELECT FILE E103 P2=0C", apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x03))
@@ -65,11 +65,11 @@ object IosCoreNfcSimulator {
         // 3. READ BINARY with Le = 00: 256 wanted, the 15 CC bytes returned.
         val cc = exchange("READ BINARY E103 Le=00", apdu(0x00, 0xB0, 0x00, 0x00, 0x00))
         val ccData = cc.copyOfRange(0, cc.size - 2)
-        steps += SimulationStep("CC 15 byte", ccData.size == 15, "panjang=${ccData.size}")
+        steps += SimulationStep("CC is 15 bytes", ccData.size == 15, "len=${ccData.size}")
         steps += SimulationStep(
             "CC mapping version ${version.label}",
             ccData.getOrNull(2) == version.mappingVersion.toByte(),
-            "byte=${hex(ccData.getOrNull(2))} • harap ${"%02X".format(version.mappingVersion)}"
+            "byte=${hex(ccData.getOrNull(2))} • expected ${"%02X".format(version.mappingVersion)}"
         )
         steps += SimulationStep(
             "CC file id E104",
@@ -99,7 +99,7 @@ object IosCoreNfcSimulator {
             -1
         }
         steps += SimulationStep(
-            "NLEN = panjang NDEF",
+            "NLEN matches the NDEF length",
             nlen == expectedFile.size - 2,
             "NLEN=$nlen • file=${expectedFile.size}"
         )
@@ -124,11 +124,11 @@ object IosCoreNfcSimulator {
         steps += SimulationStep("Le=00 clamp 1 byte", tail.size == 1 + 2, "data ${tail.size - 2} B")
 
         // 6. Past the end is a bad offset, not a missing file.
-        exchange("READ BINARY lewat EOF", apdu(0x00, 0xB0, 0xFF, 0xFF, 0x10), expectedSw = "6B00")
+        exchange("READ BINARY past EOF", apdu(0x00, 0xB0, 0xFF, 0xFF, 0x10), expectedSw = "6B00")
 
         // 7. An unknown AID, and the previous selection is kept.
         exchange(
-            "SELECT AID tak dikenal",
+            "Unknown AID",
             apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x02, 0x00),
             expectedSw = "6A82"
         )
@@ -141,11 +141,11 @@ object IosCoreNfcSimulator {
             ByteArray(0)
         }
         val decoded = decodeUri(message)
-        steps += SimulationStep("URL hasil decode sama", decoded == url, decoded ?: "null")
+        steps += SimulationStep("Decoded URL matches", decoded == url, decoded ?: "null")
         val sr = message.firstOrNull()?.let { (it.toInt() and 0x10) != 0 } ?: false
         val payloadLength = payloadLengthOf(message)
         steps += SimulationStep(
-            "SR bit sesuai panjang",
+            "SR bit matches the payload length",
             payloadLength >= 0 && sr == (payloadLength <= 255),
             "SR=$sr • payload=$payloadLength"
         )

@@ -907,9 +907,13 @@ private const val MAX_CHUNK_BYTES = 16 * 1024 * 1024
 
 /** What a wrong or missing session token shows. */
 private const val INVALID_SESSION_PAGE = """<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AirBridge</title></head>
-<body style="font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#0b1220;color:#e6edf7;text-align:center;padding:64px 24px">
-<h1 style="font-size:22px">Sesi tidak valid atau sudah berakhir</h1>
-<p style="color:#9aa7ba">Buka lagi QR dari aplikasi AirBridge di Android.</p>
-</body></html>"""
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirBridge</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family:-apple-system,'Segoe UI',Roboto,sans-serif; background:#0b1220; color:#e6edf7; text-align:center; padding:64px 24px; margin:0; }
+  p { color:#9aa7ba; }
+  @media (prefers-color-scheme: light) { body { background:#f2f2f7; color:#1c1c1e; } p { color:#6e6e73; } }
+</style></head>
+<body><h1 style="font-size:22px">Sesi tidak valid atau sudah berakhir</h1>
+<p>Buka lagi QR dari aplikasi AirBridge di Android.</p></body></html>"""

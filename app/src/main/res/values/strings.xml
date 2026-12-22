@@ -1,8 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AirBridge</string>
     <string name="share_label">AirBridge</string>
     <string name="nfc_service_desc">AirBridge NFC</string>
-    <string name="shortcut_send">Kirim File</string>
-    <string name="shortcut_receive">Terima File</string>
+    <string name="shortcut_send">Send File</string>
+    <string name="shortcut_receive">Receive File</string>
+
+    <!-- First-launch tour -->
+    <string name="tour_skip">Skip</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_start">Get Started</string>
+    <string name="tour_reopen">How AirBridge works</string>
+    <string name="tour_1_title">Original quality, zero data</string>
+    <string name="tour_1_body">Move photos, videos and documents between Android and iPhone, Mac or PC over local Wi-Fi. No cloud, no app on the receiver.</string>
+    <string name="tour_2_title">Scan the QR or tap NFC</string>
+    <string name="tour_2_body">One QR on shared Wi-Fi. Without a router, AirBridge starts its own offline hotspot: scan the Wi-Fi QR, then open the link.</string>
+    <string name="tour_3_title">Private and one-time</string>
+    <string name="tour_3_body">Every transfer uses a random link that closes itself when done. Incoming files need your approval, and a 4-digit PIN is optional.</string>
+    <string name="tour_4_title">Two quick tips</string>
+    <string name="tour_4_body">Permissions are only requested when you start transferring. For large videos, set the battery to Unrestricted so the transfer never stops.</string>
 </resources>

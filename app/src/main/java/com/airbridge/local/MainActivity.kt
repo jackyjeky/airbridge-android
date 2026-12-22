@@ -34,6 +34,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.airbridge.local.model.AppUpdateInfo
+import com.airbridge.local.model.Onboarding
 import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.StabilityTip
 import com.airbridge.local.model.TransferPhase
@@ -45,6 +46,7 @@ import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
+import com.airbridge.local.ui.components.FeatureTour
 import com.airbridge.local.ui.screens.MainScreen
 import com.airbridge.local.ui.theme.AirBridgeTheme
 import com.airbridge.local.update.UpdateChecker
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_RECEIVE_VISIBILITY = "receive_visibility"
         const val PREFS = "airbridge_prefs"
         const val REQUIRE_PIN = "require_pin"
+        const val ONBOARDING_SEEN = "onboarding_seen"
     }
 
     private var pendingAction: (() -> Unit)? = null
@@ -122,11 +125,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        // The tour only on a normal cold start: never over a share or a shortcut.
+        val externalStart = intent.getBooleanExtra(EXTRA_AUTO_START_RECEIVE, false) ||
+            intent.getStringExtra(EXTRA_SHORTCUT_ACTION) != null ||
+            intent.getStringExtra(EXTRA_RECEIVE_VISIBILITY) != null
+        val showTourOnStart = Onboarding.shouldShow(
+            seen = prefs.getBoolean(ONBOARDING_SEEN, false),
+            hasSavedState = savedInstanceState != null,
+            startedFromExternalIntent = externalStart
+        )
 
         setContent {
             AirBridgeTheme {
                 val uiState by TransferController.uiState.collectAsState()
                 val scope = rememberCoroutineScope()
+                var tourOpen by remember { mutableStateOf(showTourOnStart) }
                 val installedVersion = remember { UpdateChecker.installedVersion(this@MainActivity) }
                 var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
                 var updateStatus by remember { mutableStateOf<UpdateCheckResult>(UpdateCheckResult.Idle) }
@@ -301,8 +314,13 @@ class MainActivity : ComponentActivity() {
                     onShowStabilityTipAgain = {
                         tipDismissed = false
                         prefs.edit().putBoolean("stability_tip_dismissed", false).apply()
-                    }
+                    },
+                    onOpenTour = { tourOpen = true }
                 )
+                FeatureTour(visible = tourOpen) {
+                    tourOpen = false
+                    prefs.edit().putBoolean(ONBOARDING_SEEN, true).apply()
+                }
             }
         }
 

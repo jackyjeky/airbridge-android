@@ -1262,6 +1262,7 @@ private fun UrlPill(url: String) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     copied = true
                 }
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
