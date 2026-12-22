@@ -43,6 +43,8 @@ object NdefUrlEncoder {
     /** The NDEF file of a Type 4 Tag: a 2-byte big-endian NLEN, then the message. */
     fun buildNdefFile(url: String): ByteArray {
         val message = buildUriNdefMessage(url)
+        // NFC Forum Type 4 Tag 2.0: the NDEF file holds at most 0x80FE bytes.
+        require(message.size <= 0x80FE) { "NDEF message too large for a Type 4 Tag" }
         val out = java.io.ByteArrayOutputStream()
         out.write((message.size ushr 8) and 0xFF)
         out.write(message.size and 0xFF)

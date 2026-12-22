@@ -57,8 +57,7 @@ class NdefUrlEncoderTest {
     }
 
     @Test
-    fun the_capability_container_is_the_15_byte_template() {
-        val cc = NdefUrlEncoder.buildCapabilityContainer()
+    fun the_capability_container_is_the_15_byte_template() {        val cc = NdefUrlEncoder.buildCapabilityContainer()
         assertEquals(15, cc.size)
         assertArrayEquals(
             byteArrayOf(
@@ -71,5 +70,11 @@ class NdefUrlEncoderTest {
         val smaller = NdefUrlEncoder.buildCapabilityContainer(512)
         assertEquals(0x02, smaller[11].toInt())
         assertEquals(0x00, smaller[12].toInt())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun a_message_over_the_type4_limit_is_refused() {
+        // 0x80FE (32,766) is the NDEF file limit of a Type 4 Tag 2.0.
+        NdefUrlEncoder.buildNdefFile("http://" + "a".repeat(33_000))
     }
 }

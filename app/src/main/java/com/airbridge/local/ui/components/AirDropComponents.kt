@@ -21,6 +21,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,6 +74,9 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -384,6 +388,45 @@ private fun FileStack(files: List<SharedFileItem>) {
     }
 }
 
+/** A URL QR that can be read: a tap shows it, a long press copies it. */
+@Composable
+private fun QrWithCopy(content: String, size: Dp) {
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    var message by remember(content) { mutableStateOf<String?>(null) }
+    LaunchedEffect(message) {
+        if (message != null) {
+            delay(3000)
+            message = null
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        RoundedQrCode(
+            content = content,
+            size = size,
+            modifier = Modifier.pointerInput(content) {
+                detectTapGestures(
+                    onTap = { message = content },
+                    onLongPress = {
+                        clipboard.setText(AnnotatedString(content))
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        message = "Tautan disalin"
+                    }
+                )
+            }
+        )
+        message?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
 @Composable
 fun RoundedQrCode(    content: String,
     size: Dp = 210.dp,
@@ -614,6 +657,13 @@ fun ActiveSessionPanel(
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            state.etaText?.let { eta ->
+                Text(
+                    text = eta,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (state.currentFileName.isNotBlank()) {
                 Text(
                     text = state.currentFileName,
@@ -664,7 +714,7 @@ fun ActiveSessionPanel(
                                 onSwitchToWifi = onSwitchToWifi
                             )
                         } else {
-                            RoundedQrCode(content = pageUrl, size = 200.dp)
+                            QrWithCopy(content = pageUrl, size = 200.dp)
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = "Scan QR dengan kamera atau buka URL di browser",
@@ -834,7 +884,7 @@ private fun HotspotStepSwitcher(
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                RoundedQrCode(content = serverUrl, size = 195.dp)
+                QrWithCopy(content = serverUrl, size = 195.dp)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Langkah 2: Scan QR ini di perangkat tujuan untuk membuka halaman AirBridge di browser",

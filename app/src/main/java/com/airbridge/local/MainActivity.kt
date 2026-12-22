@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Set by the Quick Settings tile: open and start receiving at once. */
         const val EXTRA_AUTO_START_RECEIVE = "auto_start_receive"
+        /** Set by a launcher shortcut: "send" or "receive". */
+        const val EXTRA_SHORTCUT_ACTION = "shortcut_action"
         const val PREFS = "airbridge_prefs"
         const val REQUIRE_PIN = "require_pin"
     }
@@ -229,6 +231,15 @@ class MainActivity : ComponentActivity() {
             intent?.getBooleanExtra(EXTRA_AUTO_START_RECEIVE, false) == true
         ) {
             runWithRequiredPermissions { TransferController.startReceiveSession(this) }
+        }
+
+        // A long press on the icon offers the same two starts.
+        val shortcut = intent?.getStringExtra(EXTRA_SHORTCUT_ACTION)
+        if (savedInstanceState == null && shortcut != null) {
+            when (shortcut) {
+                "receive" -> runWithRequiredPermissions { TransferController.startReceiveSession(this) }
+                "send" -> runWithRequiredPermissions { pickDocumentsLauncher.launch(arrayOf("*/*")) }
+            }
         }
     }
 

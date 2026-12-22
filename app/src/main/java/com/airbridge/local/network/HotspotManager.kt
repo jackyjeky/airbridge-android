@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.HotspotInfo
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -19,8 +20,14 @@ class HotspotManager(private val context: Context) {
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
 
     @SuppressLint("MissingPermission")
-    suspend fun startHotspot(): HotspotInfo {
+    suspend fun startHotspot(
+        preference: HotspotBandPreference = HotspotBandPreference.AUTO
+    ): HotspotInfo {
         stopHotspot()
+        // compileSdk 34 has no LocalOnlyHotspot API that selects a band, so the
+        // preference is recorded only and the system default (usually 2.4 GHz)
+        // is used. The field is ready for an Android 16+ build.
+        val band = HotspotBandPreference.AUTO
         val wifiManager = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
 
@@ -34,7 +41,8 @@ class HotspotManager(private val context: Context) {
                             val info = HotspotInfo(
                                 ssid = ssid,
                                 password = pass,
-                                wifiQrPayload = NetworkUtils.buildWifiQrPayload(ssid, pass)
+                                wifiQrPayload = NetworkUtils.buildWifiQrPayload(ssid, pass),
+                                band = band
                             )
                             if (cont.isActive) cont.resume(info)
                         }

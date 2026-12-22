@@ -3,4 +3,6 @@
     <string name="app_name">AirBridge</string>
     <string name="share_label">AirBridge</string>
     <string name="nfc_service_desc">AirBridge NFC</string>
+    <string name="shortcut_send">Kirim File</string>
+    <string name="shortcut_receive">Terima File</string>
 </resources>

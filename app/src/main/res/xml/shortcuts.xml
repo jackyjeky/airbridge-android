@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="send"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_send"
+        android:shortcutShortLabel="@string/shortcut_send">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.airbridge.local"
+            android:targetClass="com.airbridge.local.MainActivity">
+            <extra android:name="shortcut_action" android:value="send" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="receive"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_receive"
+        android:shortcutShortLabel="@string/shortcut_receive">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.airbridge.local"
+            android:targetClass="com.airbridge.local.MainActivity">
+            <extra android:name="shortcut_action" android:value="receive" />
+        </intent>
+    </shortcut>
+</shortcuts>

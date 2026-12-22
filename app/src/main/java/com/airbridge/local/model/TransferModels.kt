@@ -51,7 +51,9 @@ data class IncomingTransferRequest(
 data class HotspotInfo(
     val ssid: String,
     val password: String,
-    val wifiQrPayload: String
+    val wifiQrPayload: String,
+    /** The band actually used; AUTO when the system chose it. */
+    val band: HotspotBandPreference = HotspotBandPreference.AUTO
 )
 
 /** A text or link sent between the phone and the browser. */
@@ -100,7 +102,11 @@ data class TransferUiState(
     /** The session runs on a shared Wi-Fi router, not our own hotspot. */
     val isSharedWifiNetwork: Boolean = false,
     /** On shared Wi-Fi, the sender allowed this browser to see the files. */
-    val senderApprovalGranted: Boolean = false
+    val senderApprovalGranted: Boolean = false,
+    /** The band of the running LocalOnlyHotspot (AUTO when the system chose). */
+    val activeHotspotBand: HotspotBandPreference = HotspotBandPreference.AUTO,
+    /** Estimated time left, hidden while it would only jump around. */
+    val etaText: String? = null
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {

@@ -32,6 +32,8 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Incoming transfers need your approval.** The Android side shows an accept/decline prompt before a byte is written.
 - **Files land in the right place.** Received media goes to `Pictures/AirBridge`, `Movies/AirBridge`, or `Downloads/AirBridge` through MediaStore.
 - **Works in the background.** A foreground service keeps the server and hotspot alive during a multi-gigabyte transfer.
+- **Live progress.** The ring, the speed and a smoothed time estimate (`~2 mnt 10 dtk lagi`); a tap on the URL QR shows it, a long press copies the session link.
+- **Launcher shortcuts.** A long press on the app icon offers Kirim File and Terima File.
 - **iPhone connected state.** The QR steps advance on their own once the iPhone joins the hotspot, and the app says when Safari has opened the page.
 - **Update check from GitHub Releases.** The app checks at most once a day (only with real internet); the download opens in the browser, so the app needs no install permission.
 - **Optional NFC tap.** On a phone with NFC, holding it to the other device opens the session URL while the session waits; the QR stays as the backup.
@@ -138,7 +140,7 @@ The keystore is decoded outside the repository and deleted after the build. A ta
 
 - Set **Battery saver → No restrictions** for AirBridge, or HyperOS may kill the server mid-transfer.
 - Allow **Nearby Wi-Fi devices** and **Notifications** when asked.
-- For maximum speed with very large videos, prefer a 5 GHz hotspot: turn on the phone's personal hotspot with the band set to 5 GHz and join the iPhone to it. AirBridge picks that hotspot up automatically (no mode to choose).
+- For maximum speed with very large videos, prefer a 5 GHz hotspot: turn on the phone's personal hotspot with the band set to 5 GHz and join the iPhone to it. AirBridge picks that hotspot up automatically (no mode to choose). Its own `LocalOnlyHotspot` uses whatever band the system picks: this build (`compileSdk 34`) has no API to ask for 5 GHz, so the preference falls back to the system default.
 
 ## Screenshots
 

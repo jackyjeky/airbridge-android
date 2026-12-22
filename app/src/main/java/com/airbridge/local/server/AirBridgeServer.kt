@@ -73,6 +73,7 @@ interface ServerCallbacks {
     fun onTextAcknowledged()
     fun onSenderApprovalRequested(peerName: String)
     fun onPinLocked()
+    fun onSourceMissing(fileName: String)
 }
 
 class AirBridgeServer(
@@ -126,6 +127,17 @@ class AirBridgeServer(
     /** Asks the Android side to show its approval card, once per pending request. */
     private fun maybeRequestSenderApproval(call: ApplicationCall) {
         if (senderBlocked()) callbacks.onSenderApprovalRequested(peerLabel(call))
+    }
+
+    /** Whether the shared file is still readable and the same size. */
+    private fun sourceState(item: SharedFileItem): SourceState {
+        val actual = runCatching {
+            appContext.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { it.length }
+        }.getOrNull()
+        val exists = actual != null || runCatching {
+            appContext.contentResolver.openInputStream(item.uri)?.use { } != null
+        }.getOrDefault(false)
+        return SourceCheck.state(exists, item.size, actual ?: -1L)
     }
 
     /** Reads a small JSON/text body; null past [maxBytes] (the route answers 413). */
@@ -329,6 +341,18 @@ class AirBridgeServer(
                                 callbacks.onPeerConnected(peerLabel(call))
                             }
                             val st = callbacks.getCurrentState()
+                            val gone = st.filesToSend.firstOrNull { sourceState(it) != SourceState.OK }
+                            if (gone != null) {
+                                callbacks.onSourceMissing(gone.name)
+                                val body = JSONObject()
+                                    .put("phase", "source_missing")
+                                    .put("message", "File sumber tidak lagi tersedia atau sudah dihapus")
+                                return@get call.respondText(
+                                    body.toString(),
+                                    ContentType.Application.Json,
+                                    HttpStatusCode.Gone
+                                )
+                            }
                             val json = JSONObject().apply {
                                 put("mode", st.mode.name)
                                 put("deviceName", st.deviceName)
@@ -403,14 +427,13 @@ class AirBridgeServer(
                             val st = callbacks.getCurrentState()
                             val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
-                            // A cloud-only file cannot be streamed: say so before the headers go out.
-                            val canOpen = runCatching {
-                                appContext.contentResolver.openInputStream(item.uri)?.use { } != null
-                            }.getOrDefault(false)
-                            if (!canOpen) {
+                            // A cloud-only or deleted file cannot be streamed: say so
+                            // before the headers go out, and end the session cleanly.
+                            if (sourceState(item) != SourceState.OK) {
+                                callbacks.onSourceMissing(item.name)
                                 return@get call.respond(
-                                    HttpStatusCode.NotFound,
-                                    "File tidak bisa dibuka (mungkin masih di cloud)"
+                                    HttpStatusCode.Gone,
+                                    "File sumber tidak lagi tersedia atau sudah dihapus"
                                 )
                             }
                             val totalSize = item.size
@@ -490,6 +513,13 @@ class AirBridgeServer(
                             val files = st.filesToSend
                             if (st.mode != TransferMode.SEND || files.isEmpty()) {
                                 return@get call.respond(HttpStatusCode.NotFound, "Tidak ada file untuk diunduh")
+                            }
+                            files.firstOrNull { sourceState(it) != SourceState.OK }?.let { gone ->
+                                callbacks.onSourceMissing(gone.name)
+                                return@get call.respond(
+                                    HttpStatusCode.Gone,
+                                    "File sumber tidak lagi tersedia atau sudah dihapus"
+                                )
                             }
                             val totalSize = files.sumOf { it.size }
                             val zipName = "AirBridge_${files.size}_Files.zip"

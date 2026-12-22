@@ -765,6 +765,16 @@
       return formatBytes(bytes) + ' (' + Number(bytes).toLocaleString('id-ID') + ' byte)';
     }
 
+    // The same short estimate as the Android side, from a smoothed speed.
+    function formatEta(remainingBytes, smoothedBytesPerSec) {
+      if (remainingBytes <= 0 || smoothedBytesPerSec < 50000) return null;
+      const seconds = Math.floor(remainingBytes / smoothedBytesPerSec);
+      if (seconds < 1) return null;
+      if (seconds < 60) return `~${seconds} dtk lagi`;
+      if (seconds < 3600) return `~${Math.floor(seconds / 60)} mnt ${seconds % 60} dtk lagi`;
+      return `~${Math.floor(seconds / 3600)} jam ${Math.floor((seconds % 3600) / 60)} mnt lagi`;
+    }
+
     function setRingProgress(percent, speedBytesPerSec) {
       const clamped = Math.max(0, Math.min(100, percent));
       const offset = CIRCUMFERENCE * (1 - clamped / 100);
@@ -969,6 +979,7 @@
     // --- RECEIVE MODE ACTIONS (Android -> this device) ---
     function startProgressPolling(doneMessage) {
       if (pollTimer) clearInterval(pollTimer);
+      let smoothSpeed = 0;
       pollTimer = setInterval(async () => {
         try {
           const r = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
@@ -976,8 +987,11 @@
           const total = st.totalBytes || 1;
           const pct = Math.min(100, (st.bytesTransferred / total) * 100);
           setRingProgress(pct, st.speedBytesPerSec || 0);
+          const speed = st.speedBytesPerSec || 0;
+          smoothSpeed = smoothSpeed > 0 ? smoothSpeed * 0.8 + speed * 0.2 : speed;
+          const eta = formatEta(Math.max(0, (st.totalBytes || 0) - (st.bytesTransferred || 0)), smoothSpeed);
           document.getElementById('progressDetail').textContent =
-            `${formatBytes(st.bytesTransferred)} / ${formatBytes(st.totalBytes)}`;
+            `${formatBytes(st.bytesTransferred)} / ${formatBytes(st.totalBytes)}` + (eta ? ` • ${eta}` : '');
           if (st.phase === 'COMPLETED') {
             setRingProgress(100, st.speedBytesPerSec || 0);
             clearInterval(pollTimer);

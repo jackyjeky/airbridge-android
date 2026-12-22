@@ -6,8 +6,10 @@ import android.net.Network
 import android.net.Uri
 import android.os.SystemClock
 import com.airbridge.local.model.HotspotInfo
+import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.NetworkChoice
+import com.airbridge.local.model.Eta
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
@@ -70,6 +72,8 @@ object TransferController : ServerCallbacks {
     private val bytesCounter = AtomicLong(0L)
     private var transferStartMs = 0L
     private var lastUiEmitMs = 0L
+    /** Smoothed speed, so the ETA does not jump on one burst. */
+    private var emaSpeed = 0.0
 
     // One batch of per-file downloads: the ring spans the whole set, not one file.
     private var batchMode = false
@@ -377,6 +381,7 @@ object TransferController : ServerCallbacks {
                     phase = TransferPhase.WAITING_CONNECTION,
                     isUsingHotspot = isUsingHotspot,
                     hotspotInfo = hotspotInfo,
+                    activeHotspotBand = hotspotInfo?.band ?: HotspotBandPreference.AUTO,
                     serverUrl = url,
                     peerConnected = false,
                     isSharedWifiNetwork = sharedWifi,
@@ -664,6 +669,7 @@ object TransferController : ServerCallbacks {
         completedBatchBytes = 0L
         batchCompleteRequested = false
         batchRecorded = false
+        emaSpeed = 0.0
         downloadedIds.clear()
         activeIds.clear()
         activeDownloads = 0
@@ -864,6 +870,17 @@ object TransferController : ServerCallbacks {
         scheduleSessionAutoClose(SessionCloseReason.ERROR, delayMs = 800L)
     }
 
+    override fun onSourceMissing(fileName: String) {
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.ERROR,
+                errorMessage = "File sumber tidak lagi tersedia atau sudah dihapus",
+                statusMessage = "File sumber tidak tersedia: $fileName"
+            )
+        }
+        scheduleSessionAutoClose(SessionCloseReason.ERROR, delayMs = 1000L)
+    }
+
     override fun onTextAcknowledged() {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
@@ -925,11 +942,14 @@ object TransferController : ServerCallbacks {
             lastUiEmitMs = now
             val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
             val speed = (totalSent / elapsedSec).toLong()
+            emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
+            val eta = Eta.formatEta((batchTotalBytes - totalSent).coerceAtLeast(0L), emaSpeed)
             _uiState.update {
                 it.copy(
                     bytesTransferred = totalSent,
                     totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
                     speedBytesPerSec = speed,
+                    etaText = eta,
                     currentFileName = fileName ?: it.currentFileName
                 )
             }
