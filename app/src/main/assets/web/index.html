@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AirBridge • Transfer Lokal</title>
+  <title>AirBridge • Local Transfer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23007AFF'/%3E%3Cg fill='none' stroke='white' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M16 44a16 16 0 1 1 32 0'/%3E%3Cpath d='M24 44a8 8 0 1 1 16 0'/%3E%3C/g%3E%3Ccircle cx='32' cy='46' r='3' fill='white'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -599,26 +599,26 @@
 <body>
   <div class="top-pill">
     <span class="dot-live"></span>
-    <span id="topStatusText">Wi-Fi Lokal • 0% Kuota Internet</span>
+    <span id="topStatusText" data-i18n="topStatus">Local Wi-Fi • No internet data used</span>
   </div>
 
   <div class="airdrop-card" id="mainCard">
     <!-- Loading State -->
     <div id="viewLoading" class="card-body">
       <div class="pulse-radar">◎</div>
-      <h1 class="card-title">Menghubungkan AirBridge…</h1>
-      <p class="card-subtitle">Membuka koneksi langsung ke perangkat Android.</p>
+      <h1 class="card-title" data-i18n="connectingTitle">Connecting AirBridge…</h1>
+      <p class="card-subtitle" data-i18n="connectingSub">Opening a direct connection to the Android device.</p>
     </div>
 
     <!-- PIN GATE (only when the Android setting asks for one) -->
     <div id="viewPin" class="hidden card-body">
-      <div class="airdrop-kicker">Sesi Terkunci</div>
-      <h1 class="card-title">Masukkan PIN</h1>
-      <p class="card-subtitle">PIN 4 digit tampil di layar Android, di dekat QR.</p>
+      <div class="airdrop-kicker" data-i18n="lockedKicker">Session Locked</div>
+      <h1 class="card-title" data-i18n="pinTitle">Enter PIN</h1>
+      <p class="card-subtitle" data-i18n="pinSub">The 4-digit PIN is shown on the Android screen, next to the QR code.</p>
       <input id="pinInput" inputmode="numeric" maxlength="4" autocomplete="one-time-code"
         style="width: 100%; border: 1px solid var(--divider); border-radius: 14px; padding: 14px; font-size: 22px;
         text-align: center; letter-spacing: 8px; background: var(--surface-sub); color: var(--text-primary); margin-bottom: 12px;" />
-      <button class="btn-primary" id="btnPin">Buka Sesi</button>
+      <button class="btn-primary" id="btnPin" data-i18n="unlock">Unlock Session</button>
       <p class="card-subtitle" id="pinError" style="margin-top: 10px; color: var(--red);"></p>
     </div>
 
@@ -626,11 +626,11 @@
     <div id="viewReceiveOffer" class="hidden">
       <div class="card-body">
         <div class="airdrop-kicker">AirBridge</div>
-        <h1 class="card-title" id="offerTitle">Perangkat Android ingin berbagi</h1>
-        <p class="card-subtitle" id="offerSubtitle">1 file • Resolusi Asli</p>
+        <h1 class="card-title" id="offerTitle" data-i18n="offerTitleDefault">The Android device wants to share</h1>
+        <p class="card-subtitle" id="offerSubtitle" data-i18n="offerSubtitleDefault">1 file • Original resolution</p>
 
         <div class="preview-box" id="previewBox">
-          <img id="previewImg" class="preview-img hidden" alt="Pratinjau" />
+          <img id="previewImg" class="preview-img hidden" alt="Preview" data-i18n-alt="previewAlt" />
           <div id="previewPlaceholder" style="padding: 20px;">
             <div class="icon-circle">📄</div>
             <div id="previewFileName" style="font-weight: 600; font-size: 14px; word-break: break-word;"></div>
@@ -639,42 +639,42 @@
 
         <div class="badge-row">
           <span class="chip" id="offerSizeChip">0 MB</span>
-          <span class="chip green">0% Kompresi • Asli</span>
+          <span class="chip green" data-i18n="zeroCompression">0% Compression • Original</span>
         </div>
 
-        <button class="btn-primary hidden" id="btnIosZipPrimary">Unduh Semua (ZIP • 0% Kompresi)</button>
-        <div class="tip-note hidden" id="iosZipNote">1× konfirmasi di Safari • kualitas asli. Setelah selesai, ketuk file .zip di aplikasi Files untuk ekstrak.</div>
+        <button class="btn-primary hidden" id="btnIosZipPrimary" data-i18n="downloadAllZip">Download All (ZIP • 0% Compression)</button>
+        <div class="tip-note hidden" id="iosZipNote" data-i18n="iosZipNote">One Safari confirmation • original quality. When it's done, tap the .zip file in the Files app to extract it.</div>
         <div class="file-list hidden" id="offerFileList"></div>
-        <button class="btn-primary hidden" id="btnDownloadAll" style="margin-bottom: 8px;">Unduh Semua</button>
+        <button class="btn-primary hidden" id="btnDownloadAll" style="margin-bottom: 8px;" data-i18n="downloadAll">Download All</button>
         <div class="tip-note hidden" id="multiDownloadNote"></div>
-        <button class="btn-secondary hidden" id="btnZipDownload" style="margin-top: 10px;">
-          Unduh sebagai ZIP (0% kompresi)
+        <button class="btn-secondary hidden" id="btnZipDownload" style="margin-top: 10px;" data-i18n="downloadAsZip">
+          Download as ZIP (0% compression)
         </button>
-        <button class="btn-secondary hidden" id="btnDownloadSelected" style="margin-top: 10px;">
-          Unduh Pilihan
+        <button class="btn-secondary hidden" id="btnDownloadSelected" style="margin-top: 10px;" data-i18n="downloadSelected">
+          Download Selected
         </button>
         <details class="hidden" id="sequentialBox" style="margin-top: 12px;">
-          <summary style="cursor: pointer; font-size: 12px; color: var(--text-secondary);">Unduh satu per satu otomatis</summary>
-          <p class="tip-note" style="margin-top: 8px;">Safari meminta izin Unduh untuk tiap file.</p>
-          <button class="btn-secondary" id="btnDownloadSequential">Unduh Berurutan</button>
+          <summary style="cursor: pointer; font-size: 12px; color: var(--text-secondary);" data-i18n="sequentialSummary">Download one at a time automatically</summary>
+          <p class="tip-note" style="margin-top: 8px;" data-i18n="safariDownloadNote">Safari asks for a Download permission for each file.</p>
+          <button class="btn-secondary" id="btnDownloadSequential" data-i18n="downloadSequential">Download in Sequence</button>
         </details>
       </div>
 
       <div class="action-split">
-        <button class="btn-split btn-decline" id="btnDecline">Tutup</button>
-        <button class="btn-split btn-accept" id="btnAccept">Terima</button>
+        <button class="btn-split btn-decline" id="btnDecline" data-i18n="close">Close</button>
+        <button class="btn-split btn-accept" id="btnAccept" data-i18n="accept">Accept</button>
       </div>
     </div>
 
     <!-- MODE 2: SEND TO ANDROID (iPhone -> Android) -->
     <div id="viewSendPicker" class="hidden">
       <div class="card-body">
-        <div class="airdrop-kicker">Kirim ke Android</div>
-        <h1 class="card-title" id="sendTargetTitle">Kirim ke Android</h1>
-        <p class="card-subtitle">Pilih foto, video, atau dokumen dari perangkat ini. Langsung masuk penyimpanan Android tanpa kompresi.</p>
+        <div class="airdrop-kicker" data-i18n="sendKicker">Send to Android</div>
+        <h1 class="card-title" id="sendTargetTitle" data-i18n="sendTitle">Send to Android</h1>
+        <p class="card-subtitle" data-i18n="sendSub">Pick photos, videos, or documents from this device. They land in Android storage without compression.</p>
 
         <div class="tip-note" style="margin: 0 0 14px; display: flex; align-items: center; gap: 10px;">
-          <span style="flex-shrink: 0; font-weight: 600;">Nama perangkat</span>
+          <span style="flex-shrink: 0; font-weight: 600;" data-i18n="deviceName">Device name</span>
           <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off"
             style="flex: 1; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; outline: none; text-align: right;" />
         </div>
@@ -684,38 +684,40 @@
 
         <div class="dropzone" id="dropzoneMedia">
           <div class="icon-circle">🖼️</div>
-          <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">Pilih Foto & Video</div>
-          <div style="font-size: 13px; color: var(--text-secondary);">Bisa pilih banyak sekaligus</div>
+          <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;" data-i18n="pickMedia">Pick Photos &amp; Videos</div>
+          <div style="font-size: 13px; color: var(--text-secondary);" data-i18n="pickMediaSub">You can pick many at once</div>
         </div>
 
-        <button class="btn-secondary" id="btnPickFiles" style="margin-top: 0; margin-bottom: 14px;">
-          📁 Pilih File Lain (RAW / Dokumen)
+        <button class="btn-secondary" id="btnPickFiles" style="margin-top: 0; margin-bottom: 14px;" data-i18n="pickFiles">
+          📁 Pick Other Files (RAW / Documents)
         </button>
 
         <div class="file-list hidden" id="selectedFileList"></div>
 
-        <button class="btn-primary hidden" id="btnStartUpload">Kirim Sekarang</button>
+        <button class="btn-primary hidden" id="btnStartUpload" data-i18n="sendNow">Send Now</button>
 
         <div class="tip-note" id="iosTip">
-          <strong>Tips Resolusi Penuh iOS:</strong> Di pemilih foto iPhone, tap <em>Options</em> (pojok bawah) lalu pilih <em>Current</em> jika ingin mengirim format HEIC/ProRAW mentah tanpa konversi Safari.
+          <strong data-i18n="iosTipTitle">Full-resolution tip for iOS:</strong>
+          <span data-i18n="iosTipBody">In the iPhone photo picker, tap Options (bottom corner) then choose Current to send the raw HEIC/ProRAW format without Safari conversion.</span>
         </div>
         <div class="tip-note hidden" id="generalTip">
-          <strong>Penyimpanan:</strong> file yang kamu kirim masuk ke penyimpanan Android. Di komputer, kamu juga bisa tarik-lepas file ke halaman ini.
+          <strong data-i18n="storageTipTitle">Storage:</strong>
+          <span data-i18n="storageTipBody">Files you send go into Android storage. On a computer, you can also drag and drop files onto this page.</span>
         </div>
       </div>
     </div>
 
     <!-- WAITING APPROVAL (iPhone -> Android) -->
     <div id="viewWaitingApproval" class="hidden card-body">
-      <div class="airdrop-kicker">Menunggu Persetujuan</div>
+      <div class="airdrop-kicker" data-i18n="waitingKicker">Waiting for Approval</div>
       <div class="pulse-radar">📡</div>
-      <h1 class="card-title" id="waitingTitle">Menunggu perangkat…</h1>
-      <p class="card-subtitle" id="waitingSubtitle">Ketuk "Terima" di layar Android untuk mulai mengirim.</p>
+      <h1 class="card-title" id="waitingTitle" data-i18n="waitingTitleDefault">Waiting for the device…</h1>
+      <p class="card-subtitle" id="waitingSubtitle" data-i18n="waitingSubDefault">Tap "Accept" on the Android screen to start sending.</p>
     </div>
 
     <!-- TRANSFERRING PROGRESS -->
     <div id="viewProgress" class="hidden card-body">
-      <div class="airdrop-kicker" id="progressKicker">Mentransfer Lokal</div>
+      <div class="airdrop-kicker" id="progressKicker" data-i18n="progressKicker">Transferring Locally</div>
       <div class="ring-wrap">
         <svg class="ring-svg" viewBox="0 0 116 116">
           <circle class="ring-track" cx="58" cy="58" r="48"></circle>
@@ -726,18 +728,18 @@
           <div class="ring-speed" id="progressSpeed">-- MB/s</div>
         </div>
       </div>
-      <h1 class="card-title" id="progressTitle">Sedang mentransfer…</h1>
-      <p class="card-subtitle" id="progressDetail">Biarkan layar tetap menyala selama transfer berjalan.</p>
+      <h1 class="card-title" id="progressTitle" data-i18n="progressTitleDefault">Transferring…</h1>
+      <p class="card-subtitle" id="progressDetail" data-i18n="progressDetailDefault">Keep the screen on while the transfer runs.</p>
       <div class="stream-shimmer"></div>
-      <button class="btn-secondary hidden" id="btnResumeUpload">Lanjutkan Upload</button>
+      <button class="btn-secondary hidden" id="btnResumeUpload" data-i18n="resumeUpload">Resume Upload</button>
     </div>
 
     <!-- COMPLETED / DECLINED / ERROR -->
     <div id="viewDone" class="hidden card-body">
       <div class="check-done" id="doneIcon">✓</div>
-      <h1 class="card-title" id="doneTitle">Transfer Selesai</h1>
-      <p class="card-subtitle" id="doneSubtitle">File tersimpan utuh tanpa penurunan kualitas.</p>
-      <button class="btn-primary" id="btnReset">Kirim / Cek Lagi</button>
+      <h1 class="card-title" id="doneTitle" data-i18n="doneTitleDefault">Transfer Complete</h1>
+      <p class="card-subtitle" id="doneSubtitle" data-i18n="doneSubDefault">The file is saved intact, with no quality loss.</p>
+      <button class="btn-primary" id="btnReset" data-i18n="reset">Send / Check Again</button>
     </div>
   </div>
 
@@ -745,16 +747,251 @@
   <div id="dropOverlay" class="hidden" style="position: fixed; inset: 0; z-index: 50; align-items: center;
     justify-content: center; background: rgba(0, 122, 255, 0.14); border: 3px dashed var(--accent);
     border-radius: 24px; margin: 12px; pointer-events: none;">
-    <div style="font-size: 20px; font-weight: 700; color: var(--accent); background: var(--card-bg);
+    <div data-i18n="dropHere" style="font-size: 20px; font-weight: 700; color: var(--accent); background: var(--card-bg);
       padding: 18px 26px; border-radius: 18px; backdrop-filter: blur(18px);">
-      Lepaskan file di sini untuk mengirim
+      Drop files here to send
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
+  <!-- The page text, in both languages. The server sets <html lang> and the
+       script below picks the matching half; nothing is fetched or eval'd. -->
+  <script type="application/json" id="i18n">
+  {
+    "en": {
+      "pageTitle": "AirBridge • Local Transfer",
+      "topStatus": "Local Wi-Fi • No internet data used",
+      "connectingTitle": "Connecting AirBridge…",
+      "connectingSub": "Opening a direct connection to the Android device.",
+      "lockedKicker": "Session Locked",
+      "pinTitle": "Enter PIN",
+      "pinSub": "The 4-digit PIN is shown on the Android screen, next to the QR code.",
+      "unlock": "Unlock Session",
+      "previewAlt": "Preview",
+      "offerTitleDefault": "The Android device wants to share",
+      "offerSubtitleDefault": "1 file • Original resolution",
+      "zeroCompression": "0% Compression • Original",
+      "downloadAllZip": "Download All (ZIP • 0% Compression)",
+      "iosZipNote": "One Safari confirmation • original quality. When it's done, tap the .zip file in the Files app to extract it.",
+      "downloadAll": "Download All",
+      "downloadAsZip": "Download as ZIP (0% compression)",
+      "downloadSelected": "Download Selected",
+      "sequentialSummary": "Download one at a time automatically",
+      "safariDownloadNote": "Safari asks for a Download permission for each file.",
+      "downloadSequential": "Download in Sequence",
+      "close": "Close",
+      "accept": "Accept",
+      "sendKicker": "Send to Android",
+      "sendTitle": "Send to Android",
+      "sendSub": "Pick photos, videos, or documents from this device. They land in Android storage without compression.",
+      "deviceName": "Device name",
+      "pickMedia": "Pick Photos & Videos",
+      "pickMediaSub": "You can pick many at once",
+      "pickFiles": "📁 Pick Other Files (RAW / Documents)",
+      "sendNow": "Send Now",
+      "iosTipTitle": "Full-resolution tip for iOS:",
+      "iosTipBody": "In the iPhone photo picker, tap Options (bottom corner) then choose Current to send the raw HEIC/ProRAW format without Safari conversion.",
+      "storageTipTitle": "Storage:",
+      "storageTipBody": "Files you send go into Android storage. On a computer, you can also drag and drop files onto this page.",
+      "waitingKicker": "Waiting for Approval",
+      "waitingTitleDefault": "Waiting for the device…",
+      "waitingSubDefault": "Tap \"Accept\" on the Android screen to start sending.",
+      "progressKicker": "Transferring Locally",
+      "progressTitleDefault": "Transferring…",
+      "progressDetailDefault": "Keep the screen on while the transfer runs.",
+      "resumeUpload": "Resume Upload",
+      "doneTitleDefault": "Transfer Complete",
+      "doneSubDefault": "The file is saved intact, with no quality loss.",
+      "reset": "Send / Check Again",
+      "dropHere": "Drop files here to send",
+      "device": "Device",
+      "tooManyAttempts": "Too many attempts. Wait a moment.",
+      "wrongPin": "Wrong PIN. Try again.",
+      "serverNoResponse": "The server did not respond",
+      "waitingSenderTitle": "Waiting for approval on the sending phone…",
+      "waitingSenderSub": "Open AirBridge on Android and tap Allow to see the files.",
+      "declinedTitle": "Transfer Declined",
+      "declinedSub": "Transfer declined — the session has been closed.",
+      "inactiveTitle": "Session Not Active",
+      "inactiveSub": "Pick a file or turn on Receive mode on the {device} device first.",
+      "disconnectedTitle": "Connection Lost",
+      "disconnectedSub": "Make sure the device is connected to Wi-Fi / Hotspot {device}.",
+      "shareTitle": "{device} wants to share",
+      "filesOriginal": "{n} files • Original",
+      "download": "Download",
+      "done": "Done",
+      "multiDownloadNote": "If the browser asks for multiple-download permission, click Allow so every file arrives intact without ZIP.",
+      "selectFile": "Select {name}",
+      "downloading": "Downloading…",
+      "downloadSelectedCount": "Download Selected ({n})",
+      "sendTo": "Send to {device}",
+      "sendFilesCount": "Send {n} Files ({size})",
+      "finishedCheck": "Done ✓",
+      "failedRetry": "Failed • Try Again",
+      "filesDownloaded": "{n} files downloaded",
+      "sessionDoneSub": "Done — the session has been closed. You can close this page.",
+      "receivingFrom": "Receiving from {device}",
+      "downloadingFile": "Downloading file…",
+      "downloadingOriginal": "Downloading the original file…",
+      "receivingZipFrom": "Receiving ZIP from {device}",
+      "downloadingZip": "Downloading ZIP (0% compression)…",
+      "zipNoCompression": "No compression: the ZIP content is exactly the original files.",
+      "sessionClosedTitle": "Session Closed",
+      "sessionClosedSub": "The session has been closed. You can close this page.",
+      "connectionClosedTitle": "Connection Closed",
+      "connectionClosedSub": "The session closed before the download finished.",
+      "chunkStartFailed": "Starting the chunk failed ({status})",
+      "chunkFailed": "Chunk {index} failed ({status})",
+      "finalizeFailed": "Finalizing failed ({status})",
+      "waitingDevice": "Waiting for {device}…",
+      "waitingAccept": "Tap \"Accept\" on the {device} screen to receive {n} files ({size}).",
+      "rejectedBy": "Rejected by {device}",
+      "rejectedSub": "The send request was not approved.",
+      "sendingTo": "Sending to {device}",
+      "sendingCount": "Sending ({i}/{n})",
+      "resumableHint": " • resumable",
+      "sentTo": "Sent to {device}!",
+      "sentSub": "{n} files ({size}) are now in Android storage.",
+      "connectionLost": "Connection lost",
+      "resumesFromLastByte": " • large files resume from the last byte.",
+      "androidConnectionLost": "The connection to the Android device was lost.",
+      "serverRejectedFile": "The server rejected the file ({status})",
+      "localWifiLost": "The local Wi-Fi network was lost.",
+      "pinFourDigits": "A 4-digit PIN.",
+      "etaSeconds": "~{s}s left",
+      "etaMinutes": "~{m}m {s}s left",
+      "etaHours": "~{h}h {m}m left"
+    },
+    "id": {
+      "pageTitle": "AirBridge • Transfer Lokal",
+      "topStatus": "Wi-Fi Lokal • 0% Kuota Internet",
+      "connectingTitle": "Menghubungkan AirBridge…",
+      "connectingSub": "Membuka koneksi langsung ke perangkat Android.",
+      "lockedKicker": "Sesi Terkunci",
+      "pinTitle": "Masukkan PIN",
+      "pinSub": "PIN 4 digit tampil di layar Android, di dekat QR.",
+      "unlock": "Buka Sesi",
+      "previewAlt": "Pratinjau",
+      "offerTitleDefault": "Perangkat Android ingin berbagi",
+      "offerSubtitleDefault": "1 file • Resolusi Asli",
+      "zeroCompression": "0% Kompresi • Asli",
+      "downloadAllZip": "Unduh Semua (ZIP • 0% Kompresi)",
+      "iosZipNote": "1× konfirmasi di Safari • kualitas asli. Setelah selesai, ketuk file .zip di aplikasi Files untuk ekstrak.",
+      "downloadAll": "Unduh Semua",
+      "downloadAsZip": "Unduh sebagai ZIP (0% kompresi)",
+      "downloadSelected": "Unduh Pilihan",
+      "sequentialSummary": "Unduh satu per satu otomatis",
+      "safariDownloadNote": "Safari meminta izin Unduh untuk tiap file.",
+      "downloadSequential": "Unduh Berurutan",
+      "close": "Tutup",
+      "accept": "Terima",
+      "sendKicker": "Kirim ke Android",
+      "sendTitle": "Kirim ke Android",
+      "sendSub": "Pilih foto, video, atau dokumen dari perangkat ini. Langsung masuk penyimpanan Android tanpa kompresi.",
+      "deviceName": "Nama perangkat",
+      "pickMedia": "Pilih Foto & Video",
+      "pickMediaSub": "Bisa pilih banyak sekaligus",
+      "pickFiles": "📁 Pilih File Lain (RAW / Dokumen)",
+      "sendNow": "Kirim Sekarang",
+      "iosTipTitle": "Tips Resolusi Penuh iOS:",
+      "iosTipBody": "Di pemilih foto iPhone, tap Options (pojok bawah) lalu pilih Current jika ingin mengirim format HEIC/ProRAW mentah tanpa konversi Safari.",
+      "storageTipTitle": "Penyimpanan:",
+      "storageTipBody": "file yang kamu kirim masuk ke penyimpanan Android. Di komputer, kamu juga bisa tarik-lepas file ke halaman ini.",
+      "waitingKicker": "Menunggu Persetujuan",
+      "waitingTitleDefault": "Menunggu perangkat…",
+      "waitingSubDefault": "Ketuk \"Terima\" di layar Android untuk mulai mengirim.",
+      "progressKicker": "Mentransfer Lokal",
+      "progressTitleDefault": "Sedang mentransfer…",
+      "progressDetailDefault": "Biarkan layar tetap menyala selama transfer berjalan.",
+      "resumeUpload": "Lanjutkan Upload",
+      "doneTitleDefault": "Transfer Selesai",
+      "doneSubDefault": "File tersimpan utuh tanpa penurunan kualitas.",
+      "reset": "Kirim / Cek Lagi",
+      "dropHere": "Lepaskan file di sini untuk mengirim",
+      "device": "Perangkat",
+      "tooManyAttempts": "Terlalu banyak percobaan. Tunggu sebentar.",
+      "wrongPin": "PIN salah. Coba lagi.",
+      "serverNoResponse": "Server tidak merespons",
+      "waitingSenderTitle": "Menunggu persetujuan di HP pengirim…",
+      "waitingSenderSub": "Buka AirBridge di Android dan tekan Izinkan untuk melihat file.",
+      "declinedTitle": "Transfer Ditolak",
+      "declinedSub": "Transfer ditolak — sesi telah ditutup.",
+      "inactiveTitle": "Sesi Belum Aktif",
+      "inactiveSub": "Pilih file atau aktifkan mode Terima di perangkat {device} terlebih dahulu.",
+      "disconnectedTitle": "Koneksi Terputus",
+      "disconnectedSub": "Pastikan perangkat terhubung ke Wi-Fi / Hotspot {device}.",
+      "shareTitle": "{device} ingin berbagi",
+      "filesOriginal": "{n} file • Asli",
+      "download": "Unduh",
+      "done": "Selesai",
+      "multiDownloadNote": "Jika browser meminta izin multiple downloads, klik Izinkan agar semua file masuk utuh tanpa ZIP.",
+      "selectFile": "Pilih {name}",
+      "downloading": "Mengunduh…",
+      "downloadSelectedCount": "Unduh Pilihan ({n})",
+      "sendTo": "Kirim ke {device}",
+      "sendFilesCount": "Kirim {n} File ({size})",
+      "finishedCheck": "Selesai ✓",
+      "failedRetry": "Gagal • Coba Lagi",
+      "filesDownloaded": "{n} file diunduh",
+      "sessionDoneSub": "Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.",
+      "receivingFrom": "Menerima dari {device}",
+      "downloadingFile": "Mengunduh file…",
+      "downloadingOriginal": "Mengunduh file asli…",
+      "receivingZipFrom": "Menerima ZIP dari {device}",
+      "downloadingZip": "Mengunduh ZIP (0% kompresi)…",
+      "zipNoCompression": "Tanpa kompresi: isi ZIP sama persis dengan file aslinya.",
+      "sessionClosedTitle": "Sesi Ditutup",
+      "sessionClosedSub": "Sesi telah ditutup. Kamu bisa menutup halaman ini.",
+      "connectionClosedTitle": "Koneksi Ditutup",
+      "connectionClosedSub": "Sesi ditutup sebelum unduhan selesai.",
+      "chunkStartFailed": "Mulai chunk gagal ({status})",
+      "chunkFailed": "Chunk {index} gagal ({status})",
+      "finalizeFailed": "Finalisasi gagal ({status})",
+      "waitingDevice": "Menunggu {device}…",
+      "waitingAccept": "Ketuk \"Terima\" di layar {device} untuk menerima {n} file ({size}).",
+      "rejectedBy": "Ditolak oleh {device}",
+      "rejectedSub": "Permintaan pengiriman tidak disetujui.",
+      "sendingTo": "Mengirim ke {device}",
+      "sendingCount": "Mengirim ({i}/{n})",
+      "resumableHint": " • bisa dilanjutkan",
+      "sentTo": "Terkirim ke {device}!",
+      "sentSub": "{n} file ({size}) sudah masuk penyimpanan Android.",
+      "connectionLost": "Koneksi terputus",
+      "resumesFromLastByte": " • file besar melanjutkan dari byte terakhir.",
+      "androidConnectionLost": "Koneksi ke perangkat Android terputus.",
+      "serverRejectedFile": "Server menolak file ({status})",
+      "localWifiLost": "Jaringan Wi-Fi lokal terputus.",
+      "pinFourDigits": "PIN 4 digit.",
+      "etaSeconds": "~{s} dtk lagi",
+      "etaMinutes": "~{m} mnt {s} dtk lagi",
+      "etaHours": "~{h} jam {m} mnt lagi"
+    }
+  }
+  </script>
+
   <script>
     const CIRCUMFERENCE = 2 * Math.PI * 48;
+
+    // The page text: the server sets <html lang> from Accept-Language, and the
+    // JSON block above carries both halves. English is the fallback.
+    const LANG = (document.documentElement.lang || 'en').toLowerCase().startsWith('id') ? 'id' : 'en';
+    const STRINGS = JSON.parse(document.getElementById('i18n').textContent);
+    const DECIMAL_SEP = LANG === 'id' ? ',' : '.';
+    function t(key, params) {
+      let text = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.en[key] || key;
+      if (params) {
+        Object.keys(params).forEach(k => { text = text.split('{' + k + '}').join(String(params[k])); });
+      }
+      return text;
+    }
+    function applyStaticText() {
+      document.title = t('pageTitle');
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-alt]').forEach(el => { el.setAttribute('alt', t(el.dataset.i18nAlt)); });
+    }
+    applyStaticText();
+
     // Every URL of this session carries its token: /s/<token>/...
     const TOKEN = (location.pathname.match(/^\/s\/([^/]+)/) || [])[1] || '';
     const API = TOKEN ? '/s/' + TOKEN : '';
@@ -786,7 +1023,7 @@
       if (/Windows/.test(ua)) return 'Windows PC';
       if (/Macintosh|Mac OS/.test(ua)) return 'Mac';
       if (/Linux/.test(ua)) return 'Linux';
-      return 'Perangkat';
+      return t('device');
     }
     const CLIENT_DEVICE = detectClientDevice();
     const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -841,7 +1078,7 @@
         val /= 1000;
         i++;
       }
-      const text = i === 0 ? String(val) : val.toFixed(1).replace('.', ',');
+      const text = i === 0 ? String(val) : val.toFixed(1).replace('.', DECIMAL_SEP);
       return text + ' ' + units[i];
     }
 
@@ -850,9 +1087,9 @@
       if (remainingBytes <= 0 || smoothedBytesPerSec < 50000) return null;
       const seconds = Math.floor(remainingBytes / smoothedBytesPerSec);
       if (seconds < 1) return null;
-      if (seconds < 60) return `~${seconds} dtk lagi`;
-      if (seconds < 3600) return `~${Math.floor(seconds / 60)} mnt ${seconds % 60} dtk lagi`;
-      return `~${Math.floor(seconds / 3600)} jam ${Math.floor((seconds % 3600) / 60)} mnt lagi`;
+      if (seconds < 60) return t('etaSeconds', { s: seconds });
+      if (seconds < 3600) return t('etaMinutes', { m: Math.floor(seconds / 60), s: seconds % 60 });
+      return t('etaHours', { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60) });
     }
 
     function setRingProgress(percent, speedBytesPerSec) {
@@ -892,24 +1129,23 @@
         const res = await fetch(API + '/api/info?device=' + encodeURIComponent(CLIENT_DEVICE), { cache: 'no-store', headers: authHeaders() });
         if (res.status === 401 || res.status === 429) {
           document.getElementById('pinError').textContent = res.status === 429
-            ? 'Terlalu banyak percobaan. Tunggu sebentar.'
-            : (sessionPin ? 'PIN salah. Coba lagi.' : '');
+            ? t('tooManyAttempts')
+            : (sessionPin ? t('wrongPin') : '');
           showView('viewPin');
           return;
         }
-        if (!res.ok) throw new Error('Server tidak merespons');
+        if (!res.ok) throw new Error(t('serverNoResponse'));
         sessionInfo = await res.json();
 
         if (sessionInfo.phase === 'waiting_sender_approval') {
-          document.getElementById('waitingTitle').textContent = 'Menunggu persetujuan di HP pengirim…';
-          document.getElementById('waitingSubtitle').textContent =
-            'Buka AirBridge di Android dan tekan Izinkan untuk melihat file.';
+          document.getElementById('waitingTitle').textContent = t('waitingSenderTitle');
+          document.getElementById('waitingSubtitle').textContent = t('waitingSenderSub');
           showView('viewWaitingApproval');
           setTimeout(loadSession, 1600);
           return;
         }
         if (sessionInfo.phase === 'declined') {
-          showDone('✕', 'Transfer Ditolak', 'Transfer ditolak — sesi telah ditutup.', true);
+          showDone('✕', t('declinedTitle'), t('declinedSub'), true);
           return;
         }
 
@@ -919,23 +1155,23 @@
         } else if (sessionInfo.mode === 'RECEIVE') {
           renderSendPicker(dev);
         } else {
-          showDone('⏸️', 'Sesi Belum Aktif', 'Pilih file atau aktifkan mode Terima di perangkat ' + dev + ' terlebih dahulu.', false);
+          showDone('⏸️', t('inactiveTitle'), t('inactiveSub', { device: dev }), false);
         }
       } catch (err) {
-        showDone('⚠️', 'Koneksi Terputus', 'Pastikan perangkat terhubung ke Wi-Fi / Hotspot ' + (sessionInfo?.deviceName || 'Android') + '.', true);
+        showDone('⚠️', t('disconnectedTitle'), t('disconnectedSub', { device: sessionInfo?.deviceName || 'Android' }), true);
       }
     }
 
     function renderReceiveOffer(dev, info) {
       const files = info.files || [];
-      document.getElementById('offerTitle').textContent = dev + ' ingin berbagi';
+      document.getElementById('offerTitle').textContent = t('shareTitle', { device: dev });
       const countLabel = files.length === 1
         ? files[0].name
-        : files.length + ' file • Asli';
+        : t('filesOriginal', { n: files.length });
       document.getElementById('offerSubtitle').textContent = countLabel;
       document.getElementById('offerSizeChip').textContent = formatBytes(info.totalSize);
       const accept = document.getElementById('btnAccept');
-      accept.textContent = files.length <= 1 ? 'Unduh' : 'Selesai';
+      accept.textContent = files.length <= 1 ? t('download') : t('done');
 
       const previewImg = document.getElementById('previewImg');
       const placeholder = document.getElementById('previewPlaceholder');
@@ -981,7 +1217,7 @@
           sequentialBox.classList.add('hidden');
           allButton.classList.remove('hidden');
           zipButton.classList.remove('hidden');
-          note.textContent = 'Jika browser meminta izin multiple downloads, klik Izinkan agar semua file masuk utuh tanpa ZIP.';
+          note.textContent = t('multiDownloadNote');
           note.classList.remove('hidden');
         }
       } else {
@@ -1004,7 +1240,7 @@
       const pick = document.createElement('input');
       pick.type = 'checkbox';
       pick.className = 'file-pick';
-      pick.setAttribute('aria-label', 'Pilih ' + f.name);
+      pick.setAttribute('aria-label', t('selectFile', { name: f.name }));
       pick.addEventListener('change', updateSelectedButton);
 
       const thumb = document.createElement('div');
@@ -1041,10 +1277,10 @@
       link.className = 'file-get';
       link.href = withPin(API + '/api/file/' + index + '?batch=1');
       link.download = f.name;
-      link.textContent = 'Unduh';
+      link.textContent = t('download');
       link.addEventListener('click', () => {
         row.dataset.attempted = '1';
-        setRowStatus(row, 'Mengunduh…', 'downloading');
+        setRowStatus(row, t('downloading'), 'downloading');
         startOfferStatusPolling();
       });
 
@@ -1093,11 +1329,11 @@
       const chosen = rows.filter(r => r.querySelector('.file-pick')?.checked).length;
       const btn = document.getElementById('btnDownloadSelected');
       btn.classList.toggle('hidden', chosen === 0 || rows.length < 2);
-      if (chosen > 0) btn.textContent = 'Unduh Pilihan (' + chosen + ')';
+      if (chosen > 0) btn.textContent = t('downloadSelectedCount', { n: chosen });
     }
 
     function renderSendPicker(dev) {
-      document.getElementById('sendTargetTitle').textContent = 'Kirim ke ' + dev;
+      document.getElementById('sendTargetTitle').textContent = t('sendTo', { device: dev });
       selectedFiles = [];
       renderSelectedList();
       showView('viewSendPicker');
@@ -1125,7 +1361,7 @@
         return row;
       }));
       listEl.classList.remove('hidden');
-      btnUpload.textContent = `Kirim ${selectedFiles.length} File (${formatBytes(totalSize)})`;
+      btnUpload.textContent = t('sendFilesCount', { n: selectedFiles.length, size: formatBytes(totalSize) });
       btnUpload.classList.remove('hidden');
     }
 
@@ -1158,7 +1394,7 @@
         if (pollTimer) clearInterval(pollTimer);
         pollTimer = null;
         setRingProgress(100, 0);
-        setTimeout(() => showDone('✓', 'Selesai', doneMessage, false), 350);
+        setTimeout(() => showDone('✓', t('done'), doneMessage, false), 350);
       };
       pollTimer = setInterval(async () => {
         try {
@@ -1168,7 +1404,7 @@
             if (lastPct >= 99.9) {
               finish();
             } else {
-              showDone('⚠️', 'Koneksi Ditutup', 'Sesi ditutup sebelum unduhan selesai.', true);
+              showDone('⚠️', t('connectionClosedTitle'), t('connectionClosedSub'), true);
             }
             return;
           }
@@ -1209,12 +1445,12 @@
           const st = await r.json();
           const done = new Set(st.finishedIds || []);
           document.querySelectorAll('#offerFileList .file-row').forEach(row => {
-            if (done.has(row.dataset.fileId)) setRowStatus(row, 'Selesai ✓', 'done');
+            if (done.has(row.dataset.fileId)) setRowStatus(row, t('finishedCheck'), 'done');
           });
           if (['COMPLETED', 'TIMEOUT', 'ERROR'].includes(st.phase)) {
             document.querySelectorAll('#offerFileList .file-row').forEach(row => {
               if (row.dataset.attempted === '1' && !row.classList.contains('done')) {
-                setRowStatus(row, 'Gagal • Coba Lagi', 'failed');
+                setRowStatus(row, t('failedRetry'), 'failed');
               }
             });
             clearInterval(offerStatusTimer);
@@ -1230,11 +1466,11 @@
       await acquireWakeLock();
       startOfferStatusPolling();
       for (const row of rows) {
-        setRowStatus(row, 'Mengunduh…', 'downloading');
+        setRowStatus(row, t('downloading'), 'downloading');
         triggerDownload(row.querySelector('a.file-get').href);
         await sleep(700);
       }
-      toast(rows.length + ' file diunduh');
+      toast(t('filesDownloaded', { n: rows.length }));
     }
 
     // AirDrop-style default: every original file on its own, no ZIP.
@@ -1245,17 +1481,17 @@
         try {
           await fetch(API + '/finish', { method: 'POST', headers: authHeaders() });
         } catch (_) {}
-        showDone('✓', 'Selesai', 'Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.', false);
+        showDone('✓', t('done'), t('sessionDoneSub'), false);
         return;
       }
       await acquireWakeLock();
       showView('viewProgress');
-      document.getElementById('progressKicker').textContent = 'Menerima dari ' + (sessionInfo?.deviceName || 'Android');
-      toast('Mengunduh file…');
-      document.getElementById('progressTitle').textContent = 'Mengunduh file asli…';
+      document.getElementById('progressKicker').textContent = t('receivingFrom', { device: sessionInfo?.deviceName || 'Android' });
+      toast(t('downloadingFile'));
+      document.getElementById('progressTitle').textContent = t('downloadingOriginal');
       setRingProgress(2, 0);
       triggerDownload(withPin(API + '/api/download/' + encodeURIComponent(files[0].id)));
-      startProgressPolling('Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.');
+      startProgressPolling(t('sessionDoneSub'));
     });
 
     document.getElementById('btnDownloadAll').addEventListener('click', () => {
@@ -1270,9 +1506,9 @@
     async function startZipDownload() {
       await acquireWakeLock();
       showView('viewProgress');
-      document.getElementById('progressKicker').textContent = 'Menerima ZIP dari ' + (sessionInfo?.deviceName || 'Android');
-      document.getElementById('progressTitle').textContent = 'Mengunduh ZIP (0% kompresi)…';
-      document.getElementById('progressDetail').textContent = 'Tanpa kompresi: isi ZIP sama persis dengan file aslinya.';
+      document.getElementById('progressKicker').textContent = t('receivingZipFrom', { device: sessionInfo?.deviceName || 'Android' });
+      document.getElementById('progressTitle').textContent = t('downloadingZip');
+      document.getElementById('progressDetail').textContent = t('zipNoCompression');
       setRingProgress(2, 0);
       const a = document.createElement('a');
       a.href = withPin(API + '/api/zip?t=' + Date.now());
@@ -1280,7 +1516,7 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      startProgressPolling('Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.');
+      startProgressPolling(t('sessionDoneSub'));
     }
 
     document.getElementById('btnZipDownload').addEventListener('click', startZipDownload);
@@ -1291,7 +1527,7 @@
 
     document.getElementById('btnDecline').addEventListener('click', async () => {
       try { await fetch(API + '/finish', { method: 'POST', headers: authHeaders() }); } catch (_) {}
-      showDone('✓', 'Sesi Ditutup', 'Sesi telah ditutup. Kamu bisa menutup halaman ini.', false);
+      showDone('✓', t('sessionClosedTitle'), t('sessionClosedSub'), false);
     });
 
     // --- SEND MODE ACTIONS (iPhone -> Android) ---
@@ -1368,7 +1604,7 @@
           chunkSize: CHUNK
         })
       });
-      if (!initRes.ok) throw new Error('Mulai chunk gagal (' + initRes.status + ')');
+      if (!initRes.ok) throw new Error(t('chunkStartFailed', { status: initRes.status }));
       const { uploadId, uploadedBytes } = await initRes.json();
       saveUploadId(fingerprint, uploadId);
       let offset = uploadedBytes || 0;
@@ -1384,7 +1620,7 @@
             body: chunk
           }
         );
-        if (!res.ok) throw new Error('Chunk ' + index + ' gagal (' + res.status + ')');
+        if (!res.ok) throw new Error(t('chunkFailed', { index, status: res.status }));
         const answer = await res.json();
         offset = answer.uploadedBytes ?? offset + chunk.size;
         index += 1;
@@ -1394,7 +1630,7 @@
         method: 'POST',
         headers: authHeaders()
       });
-      if (!done.ok) throw new Error('Finalisasi gagal (' + done.status + ')');
+      if (!done.ok) throw new Error(t('finalizeFailed', { status: done.status }));
       forgetUploadId(fingerprint);
     }
 
@@ -1404,9 +1640,9 @@
       const dev = sessionInfo?.deviceName || 'Android';
       const totalSize = files.reduce((acc, f) => acc + f.size, 0);
 
-      document.getElementById('waitingTitle').textContent = 'Menunggu ' + dev + '…';
+      document.getElementById('waitingTitle').textContent = t('waitingDevice', { device: dev });
       document.getElementById('waitingSubtitle').textContent =
-        `Ketuk "Terima" di layar ${dev} untuk menerima ${files.length} file (${formatBytes(totalSize)}).`;
+        t('waitingAccept', { device: dev, n: files.length, size: formatBytes(totalSize) });
       showView('viewWaitingApproval');
 
       try {
@@ -1427,13 +1663,13 @@
         // Wait for approval from Android screen
         const approved = await waitForApproval(transferId);
         if (!approved) {
-          showDone('✕', 'Ditolak oleh ' + dev, 'Permintaan pengiriman tidak disetujui.', true);
+          showDone('✕', t('rejectedBy', { device: dev }), t('rejectedSub'), true);
           return;
         }
 
         // Stream each file raw binary directly via XMLHttpRequest (zero FileReader RAM bloat)
         showView('viewProgress');
-        document.getElementById('progressKicker').textContent = 'Mengirim ke ' + dev;
+        document.getElementById('progressKicker').textContent = t('sendingTo', { device: dev });
         setRingProgress(0, 0);
 
         let uploadedBase = 0;
@@ -1442,7 +1678,7 @@
         for (let i = 0; i < files.length; i++) {
           const file = files[i];
           document.getElementById('progressTitle').textContent =
-            `Mengirim (${i + 1}/${files.length})${file.size >= RESUMABLE_MIN ? ' • bisa dilanjutkan' : ''}`;
+            t('sendingCount', { i: i + 1, n: files.length }) + (file.size >= RESUMABLE_MIN ? t('resumableHint') : '');
           const report = (loaded) => {
             const totalLoaded = uploadedBase + loaded;
             const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
@@ -1462,13 +1698,13 @@
 
         await fetch(API + '/api/upload/complete?transferId=' + encodeURIComponent(transferId), { method: 'POST', headers: authHeaders() });
         setRingProgress(100, 0);
-        showDone('✓', 'Terkirim ke ' + dev + '!', `${files.length} file (${formatBytes(totalSize)}) sudah masuk penyimpanan Android.`, false);
+        showDone('✓', t('sentTo', { device: dev }), t('sentSub', { n: files.length, size: formatBytes(totalSize) }), false);
       } catch (err) {
         resumeFiles = files;
         document.getElementById('btnResumeUpload').classList.remove('hidden');
-        document.getElementById('progressTitle').textContent = 'Koneksi terputus';
+        document.getElementById('progressTitle').textContent = t('connectionLost');
         document.getElementById('progressDetail').textContent =
-          (err.message || 'Koneksi terputus') + ' • file besar melanjutkan dari byte terakhir.';
+          (err.message || t('connectionLost')) + t('resumesFromLastByte');
       }
     }
 
@@ -1492,7 +1728,7 @@
             }
           } catch (e) {
             clearInterval(timer);
-            reject(new Error('Koneksi ke perangkat Android terputus.'));
+            reject(new Error(t('androidConnectionLost')));
           }
         }, 450);
       });
@@ -1511,9 +1747,9 @@
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error('Server menolak file (' + xhr.status + ')'));
+          else reject(new Error(t('serverRejectedFile', { status: xhr.status })));
         };
-        xhr.onerror = () => reject(new Error('Jaringan Wi-Fi lokal terputus.'));
+        xhr.onerror = () => reject(new Error(t('localWifiLost')));
         xhr.send(file);
       });
     }
@@ -1526,7 +1762,7 @@
     document.getElementById('btnPin').addEventListener('click', () => {
       const pin = document.getElementById('pinInput').value.trim();
       if (pin.length !== 4) {
-        document.getElementById('pinError').textContent = 'PIN 4 digit.';
+        document.getElementById('pinError').textContent = t('pinFourDigits');
         return;
       }
       sessionPin = pin;
@@ -1538,7 +1774,7 @@
     });
 
     document.getElementById('offerFileList').addEventListener('click', (event) => {
-      if (event.target.closest('a.file-get')) toast('Mengunduh file…');
+      if (event.target.closest('a.file-get')) toast(t('downloadingFile'));
     });
 
     // Desktop only, and only while the Android side is receiving: dropped

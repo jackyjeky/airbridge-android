@@ -13,7 +13,7 @@ object UploadGate {
 
     /** Why an upload was refused, and the HTTP status the route answers. */
     enum class Refusal(val status: Int, val message: String) {
-        MODE(409, "Mode Terima tidak aktif"),
-        APPROVAL(403, "Belum disetujui")
+        MODE(409, "Receive mode is not active"),
+        APPROVAL(403, "Upload not approved yet")
     }
 }

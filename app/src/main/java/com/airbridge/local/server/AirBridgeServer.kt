@@ -164,6 +164,23 @@ class AirBridgeServer(
             call.request.queryParameters["device"]
         )
 
+    /** The browser's language for this request. */
+    private fun lang(call: ApplicationCall): String =
+        WebLanguage.fromAcceptLanguage(call.request.headers[HttpHeaders.AcceptLanguage])
+
+    /** One user-facing message in the browser's language. */
+    private fun msg(call: ApplicationCall, en: String, id: String): String =
+        WebLanguage.text(lang(call), en, id)
+
+    /** The upload gate's 403/409, with a body in the browser's language. */
+    private suspend fun ApplicationCall.refuseUpload(refusal: UploadGate.Refusal) {
+        val text = when (refusal) {
+            UploadGate.Refusal.MODE -> msg(this, "Receive mode is not active", "Mode Terima tidak aktif")
+            UploadGate.Refusal.APPROVAL -> msg(this, "Upload not approved yet", "Belum disetujui")
+        }
+        respond(HttpStatusCode(refusal.status, refusal.message), text)
+    }
+
     /**
      * Copies [length] bytes of [item] from [start] into [channel]. The file
      * descriptor seeks straight there when the provider allows it; otherwise
@@ -393,7 +410,10 @@ class AirBridgeServer(
                                 port
                             )
                         ) {
-                            call.respond(HttpStatusCode.Forbidden, "Origin tidak dikenal")
+                            call.respond(
+                                HttpStatusCode.Forbidden,
+                                msg(call, "Unknown origin", "Origin tidak dikenal")
+                            )
                             finish()
                             return@intercept
                         }
@@ -418,7 +438,10 @@ class AirBridgeServer(
                         if (api) {
                             when (pinFailure(call)) {
                                 HttpStatusCode.Unauthorized -> {
-                                    call.respond(HttpStatusCode.Unauthorized, "PIN salah")
+                                    call.respond(
+                                        HttpStatusCode.Unauthorized,
+                                        msg(call, "Wrong PIN", "PIN salah")
+                                    )
                                     finish()
                                 }
                                 HttpStatusCode.TooManyRequests -> {
@@ -426,7 +449,11 @@ class AirBridgeServer(
                                     callbacks.onPinLocked()
                                     call.respond(
                                         HttpStatusCode.TooManyRequests,
-                                        "Sesi dikunci: terlalu banyak percobaan PIN salah"
+                                        msg(
+                                            call,
+                                            "Session locked: too many wrong PIN attempts",
+                                            "Sesi dikunci: terlalu banyak percobaan PIN salah"
+                                        )
                                     )
                                     finish()
                                 }
@@ -445,9 +472,7 @@ class AirBridgeServer(
                             }
                             // A fresh nonce per page, so only our script can run.
                             val nonce = SessionSecurity.newNonce()
-                            val page = htmlContent
-                                .replace("<style>", "<style nonce=\"$nonce\">")
-                                .replace("<script>", "<script nonce=\"$nonce\">")
+                            val page = WebPage.render(htmlContent, lang(call), nonce)
                             call.response.header(
                                 "Content-Security-Policy",
                                 WebPageSecurity.contentSecurityPolicy(nonce)
@@ -530,7 +555,7 @@ class AirBridgeServer(
                         // 4. Thumbnail ringan (tidak pernah mengubah file asli)
                         get("/api/thumb/{id}") {
                             if (senderBlocked()) {
-                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val id = call.parameters["id"] ?: return@get call.respond(HttpStatusCode.NotFound)
                             val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
@@ -551,12 +576,12 @@ class AirBridgeServer(
                         // 5. Download satu file asli per item (default AirDrop-style, tanpa ZIP)
                         get("/api/download/{id}") {
                             if (senderBlocked()) {
-                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val id = call.parameters["id"]
-                                ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
                             val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
-                                ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
                             streamFile(call, item)
                         }
 
@@ -564,12 +589,12 @@ class AirBridgeServer(
                         // past-the-end index is refused before anything is served.
                         get("/api/file/{index}") {
                             if (senderBlocked()) {
-                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val index = call.parameters["index"]?.toIntOrNull()
-                                ?: return@get call.respond(HttpStatusCode.BadRequest, "Indeks file tidak valid")
+                                ?: return@get call.respond(HttpStatusCode.BadRequest, msg(call, "Invalid file index", "Indeks file tidak valid"))
                             val item = DownloadSelection.fileAt(callbacks.getCurrentState().filesToSend, index)
-                                ?: return@get call.respond(HttpStatusCode.BadRequest, "Indeks file di luar jangkauan")
+                                ?: return@get call.respond(HttpStatusCode.BadRequest, msg(call, "File index out of range", "Indeks file di luar jangkauan"))
                             streamFile(call, item)
                         }
 
@@ -577,34 +602,34 @@ class AirBridgeServer(
                         // completion, never a ledger entry.
                         head("/api/download/{id}") {
                             if (senderBlocked()) {
-                                return@head call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@head call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val id = call.parameters["id"]
-                                ?: return@head call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                                ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
                             val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
-                                ?: return@head call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                                ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
                             respondFileHeaders(call, item)
                         }
                         head("/api/file/{index}") {
                             if (senderBlocked()) {
-                                return@head call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@head call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val index = call.parameters["index"]?.toIntOrNull()
-                                ?: return@head call.respond(HttpStatusCode.BadRequest, "Indeks file tidak valid")
+                                ?: return@head call.respond(HttpStatusCode.BadRequest, msg(call, "Invalid file index", "Indeks file tidak valid"))
                             val item = DownloadSelection.fileAt(callbacks.getCurrentState().filesToSend, index)
-                                ?: return@head call.respond(HttpStatusCode.BadRequest, "Indeks file di luar jangkauan")
+                                ?: return@head call.respond(HttpStatusCode.BadRequest, msg(call, "File index out of range", "Indeks file di luar jangkauan"))
                             respondFileHeaders(call, item)
                         }
 
                         // 5b. Opsi ZIP tanpa kompresi: entri STORED (0%), bukan DEFLATE.
                         get("/api/zip") {
                             if (senderBlocked()) {
-                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val st = callbacks.getCurrentState()
                             val files = st.filesToSend
                             if (st.mode != TransferMode.SEND || files.isEmpty()) {
-                                return@get call.respond(HttpStatusCode.NotFound, "Tidak ada file untuk diunduh")
+                                return@get call.respond(HttpStatusCode.NotFound, msg(call, "No files to download", "Tidak ada file untuk diunduh"))
                             }
                             files.firstOrNull { sourceState(it) != SourceState.OK }?.let { gone ->
                                 callbacks.onSourceMissing(gone.name)
@@ -643,7 +668,7 @@ class AirBridgeServer(
                         // The old single path stays as an alias of the ZIP.
                         get("/api/download") {
                             if (senderBlocked()) {
-                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             call.respondRedirect("/s/$sessionToken/api/zip")
                         }
@@ -651,11 +676,11 @@ class AirBridgeServer(
                         // 5c. Byte count and SHA-256 of one original file, computed when asked.
                         get("/api/verify/{id}") {
                             if (senderBlocked()) {
-                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
                             }
                             val st = callbacks.getCurrentState()
                             val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
-                                ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
                             val (bytes, sha256) = withContext(Dispatchers.IO) {
                                 val digest = MessageDigest.getInstance("SHA-256")
                                 var count = 0L
@@ -696,14 +721,14 @@ class AirBridgeServer(
                         post("/api/upload/request") {
                             val st = callbacks.getCurrentState()
                             if (st.mode != TransferMode.RECEIVE) {
-                                return@post call.respond(HttpStatusCode.Conflict, "Mode Terima tidak aktif")
+                                return@post call.respond(HttpStatusCode.Conflict, msg(call, "Receive mode is not active", "Mode Terima tidak aktif"))
                             }
                             val body = call.readSmallBody()
-                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")
+                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, msg(call, "Metadata too large", "Metadata terlalu besar"))
                             val json = try {
                                 JSONObject(body)
                             } catch (_: Exception) {
-                                return@post call.respond(HttpStatusCode.BadRequest, "JSON tidak valid")
+                                return@post call.respond(HttpStatusCode.BadRequest, msg(call, "Invalid JSON", "JSON tidak valid"))
                             }
                             val typed = json.optString("senderName").trim()
                             val senderName = if (typed.isEmpty() || DeviceDetector.isGeneric(typed)) {
@@ -756,7 +781,7 @@ class AirBridgeServer(
                         put("/api/upload/file") {
                             val transferId = call.request.queryParameters["transferId"] ?: ""
                             if (callbacks.getApprovalStatus(transferId) != "APPROVED") {
-                                return@put call.respond(HttpStatusCode.Forbidden, "Belum disetujui")
+                                return@put call.respond(HttpStatusCode.Forbidden, msg(call, "Upload not approved yet", "Belum disetujui"))
                             }
                             val fileName = call.request.queryParameters["name"]
                                 ?: "airbridge_${System.currentTimeMillis()}"
@@ -786,18 +811,18 @@ class AirBridgeServer(
                         // 11. Chunked upload (large files): start, or resume a known one
                         post("/api/upload/chunk/init") {
                             val body = call.readSmallBody()
-                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")
+                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, msg(call, "Metadata too large", "Metadata terlalu besar"))
                             val json = try {
                                 JSONObject(body)
                             } catch (_: Exception) {
-                                return@post call.respond(HttpStatusCode.BadRequest, "JSON tidak valid")
+                                return@post call.respond(HttpStatusCode.BadRequest, msg(call, "Invalid JSON", "JSON tidak valid"))
                             }
                             val transferId = json.optString("transferId")
                             UploadGate.refusal(
                                 callbacks.getCurrentState().mode,
                                 callbacks.getApprovalStatus(transferId)
                             )?.let {
-                                return@post call.respond(HttpStatusCode(it.status, it.message), it.message)
+                                return@post call.refuseUpload(it)
                             }
                             val fingerprint = json.optString("fingerprint").take(120)
                             val fileName = json.optString("fileName", "airbridge_${System.currentTimeMillis()}")
@@ -805,7 +830,7 @@ class AirBridgeServer(
                             val totalBytes = json.optLong("totalBytes", -1L)
                             val chunkSize = json.optInt("chunkSize", PartialUploads.CHUNK_SIZE)
                             if (fingerprint.isEmpty() || totalBytes <= 0L || chunkSize <= 0) {
-                                return@post call.respond(HttpStatusCode.BadRequest, "Parameter chunk tidak lengkap")
+                                return@post call.respond(HttpStatusCode.BadRequest, msg(call, "Incomplete chunk parameters", "Parameter chunk tidak lengkap"))
                             }
                             callbacks.onIncomingUploadStarted(fileName)
                             val answer = PartialUploads.init(
@@ -829,20 +854,21 @@ class AirBridgeServer(
                                 callbacks.getCurrentState().mode,
                                 callbacks.getApprovalStatus(transferId)
                             )?.let {
-                                return@put call.respond(HttpStatusCode(it.status, it.message), it.message)
+                                return@put call.refuseUpload(it)
                             }
                             val index = call.request.queryParameters["index"]?.toIntOrNull() ?: -1
                             val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: -1L
                             val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
                             if (declared != null && declared > MAX_CHUNK_BYTES) {
-                                return@put call.respond(HttpStatusCode.PayloadTooLarge, "Chunk terlalu besar")
+                                return@put call.respond(HttpStatusCode.PayloadTooLarge, msg(call, "Chunk too large", "Chunk terlalu besar"))
                             }
                             when (val outcome = PartialUploads.writeChunk(
                                 appContext,
                                 id,
                                 index,
                                 offset,
-                                call.receiveChannel()
+                                call.receiveChannel(),
+                                lang(call)
                             ) { read ->
                                 callbacks.onProgressDelta(read.toLong(), null)
                             }) {
@@ -853,7 +879,7 @@ class AirBridgeServer(
                                 is ChunkOutcome.Conflict ->
                                     call.respond(HttpStatusCode.Conflict, outcome.message)
                                 ChunkOutcome.NotFound ->
-                                    call.respond(HttpStatusCode.NotFound, "Upload tidak ditemukan")
+                                    call.respond(HttpStatusCode.NotFound, msg(call, "Upload not found", "Upload tidak ditemukan"))
                             }
                         }
 
@@ -866,7 +892,7 @@ class AirBridgeServer(
                                 callbacks.getCurrentState().mode,
                                 callbacks.getApprovalStatus(transferId)
                             )?.let {
-                                return@post call.respond(HttpStatusCode(it.status, it.message), it.message)
+                                return@post call.refuseUpload(it)
                             }
                             val saved = PartialUploads.complete(appContext, id) { file, name, mime ->
                                 val channel = file.inputStream().toByteReadChannel()
@@ -877,7 +903,11 @@ class AirBridgeServer(
                             if (saved == null) {
                                 call.respond(
                                     HttpStatusCode.NotFound,
-                                    "Upload tidak lengkap, tidak ditemukan, atau ruang penyimpanan tidak cukup"
+                                    msg(
+                                        call,
+                                        "Upload incomplete, not found, or not enough storage space",
+                                        "Upload tidak lengkap, tidak ditemukan, atau ruang penyimpanan tidak cukup"
+                                    )
                                 )
                             } else {
                                 callbacks.onIncomingFileSaved(saved)

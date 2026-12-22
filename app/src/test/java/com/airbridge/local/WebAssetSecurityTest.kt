@@ -1,5 +1,7 @@
 package com.airbridge.local
 
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -8,6 +10,50 @@ import java.io.File
 class WebAssetSecurityTest {
 
     private val html = File("src/main/assets/web/index.html").readText()
+
+    /** The bilingual text block the page script reads at startup. */
+    private val dictionaryBlock =
+        Regex("""<script type="application/json" id="i18n">(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
+            .find(html)?.groupValues?.get(1)
+            ?: error("no i18n dictionary in index.html")
+
+    private val dictionary = JSONObject(dictionaryBlock)
+
+    private fun keys(section: String): Set<String> =
+        dictionary.getJSONObject(section).keys().asSequence().toSet()
+
+    @Test
+    fun the_dictionary_has_english_and_indonesian_with_the_same_keys() {
+        assertEquals(keys("en"), keys("id"))
+        assertTrue(keys("en").size > 50)
+    }
+
+    @Test
+    fun every_translated_element_and_script_string_has_its_key() {
+        val known = keys("en")
+        val fromAttributes = Regex("""data-i18n(?:-alt)?="([A-Za-z0-9]+)"""")
+            .findAll(html).map { it.groupValues[1] }
+        val fromScript = Regex("""(?<![A-Za-z0-9_])t\('([A-Za-z0-9]+)'""")
+            .findAll(html).map { it.groupValues[1] }
+        val missing = (fromAttributes + fromScript).filterNot { it in known }.toSet()
+        assertTrue("keys missing from the dictionary: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun no_indonesian_text_is_left_outside_the_dictionary() {
+        val outside = html.replace(dictionaryBlock, "")
+        val leftovers = listOf(
+            "Unduh", "Mengunduh", "Menunggu", "Kirim", "Terima", "Koneksi",
+            "Perangkat", "Selesai", "Pilih", "Tutup", "Buka Sesi", "tidak", "belum", "gagal"
+        ).filter { outside.contains(it) }
+        assertTrue("Indonesian text left outside the dictionary: $leftovers", leftovers.isEmpty())
+    }
+
+    @Test
+    fun the_decimal_separator_follows_the_language() {
+        assertTrue(html.contains("const DECIMAL_SEP = LANG === 'id' ? ',' : '.';"))
+        assertTrue(html.contains("val.toFixed(1).replace('.', DECIMAL_SEP)"))
+    }
 
     @Test
     fun there_are_no_inline_event_handlers() {
@@ -78,10 +124,13 @@ class WebAssetSecurityTest {
 
     @Test
     fun the_page_offers_the_uncompressed_zip_and_a_finish() {
-        assertTrue(html.contains("Unduh Semua"))
-        assertTrue(html.contains("Unduh sebagai ZIP (0% kompresi)"))
-        // The split button becomes "Selesai" for several files.
-        assertTrue(html.contains("files.length <= 1 ? 'Unduh' : 'Selesai'"))
+        val en = dictionary.getJSONObject("en")
+        val id = dictionary.getJSONObject("id")
+        assertTrue(en.has("downloadAll"))
+        assertTrue(id.getString("downloadAll") == "Unduh Semua")
+        assertTrue(id.getString("downloadAsZip").contains("ZIP"))
+        // The split button becomes "Done" for several files.
+        assertTrue(html.contains("files.length <= 1 ? t('download') : t('done')"))
         // The finish route of the server.
         assertTrue(html.contains("API + '/finish'"))
     }
@@ -89,11 +138,17 @@ class WebAssetSecurityTest {
     @Test
     fun ios_gets_the_zip_as_the_primary_action() {
         assertTrue(html.contains("id=\"btnIosZipPrimary\""))
-        assertTrue(html.contains("Unduh Semua (ZIP • 0% Kompresi)"))
-        assertTrue(html.contains("1× konfirmasi di Safari"))
-        assertTrue(html.contains("ketuk file .zip di aplikasi Files untuk ekstrak"))
-        assertTrue(html.contains("Unduh satu per satu otomatis"))
-        assertTrue(html.contains("Safari meminta izin Unduh untuk tiap file."))
+        listOf(
+            "downloadAllZip",
+            "iosZipNote",
+            "sequentialSummary",
+            "safariDownloadNote",
+            "downloadSequential"
+        ).forEach { key ->
+            assertTrue("missing key $key in en", dictionary.getJSONObject("en").has(key))
+            assertTrue("missing key $key in id", dictionary.getJSONObject("id").has(key))
+        }
+        assertTrue(dictionary.getJSONObject("id").getString("iosZipNote").contains("Safari"))
         // The iOS detection the task asked for.
         assertTrue(html.contains("/iPhone|iPad|iPod/i.test(navigator.userAgent)"))
         assertTrue(html.contains("navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1"))

@@ -124,6 +124,7 @@ object PartialUploads {
         index: Int,
         offset: Long,
         channel: ByteReadChannel,
+        lang: String = WebLanguage.EN,
         onProgress: (Int) -> Unit = {}
     ): ChunkOutcome {
         if (!UUID_PATTERN.matches(id)) return ChunkOutcome.NotFound
@@ -139,18 +140,27 @@ object PartialUploads {
         val file = SafePaths.resolveSafeChildFile(folder, DATA)
         val expected = file.length()
         if (offset < 0L || chunkSize <= 0) {
-            return ChunkOutcome.Conflict("Offset atau ukuran chunk tidak valid")
+            return ChunkOutcome.Conflict(
+                WebLanguage.text(lang, "Invalid chunk offset or size", "Offset atau ukuran chunk tidak valid")
+            )
         }
         if (!Resumable.chunkOffsetAccepted(expected, offset)) {
-            return ChunkOutcome.Conflict("Offset $offset, seharusnya $expected")
+            return ChunkOutcome.Conflict(
+                WebLanguage.text(lang, "Offset $offset, expected $expected", "Offset $offset, seharusnya $expected")
+            )
         }
         if (index != Resumable.nextChunkIndex(expected, chunkSize)) {
-            return ChunkOutcome.Conflict("Index $index, seharusnya ${Resumable.nextChunkIndex(expected, chunkSize)}")
+            val next = Resumable.nextChunkIndex(expected, chunkSize)
+            return ChunkOutcome.Conflict(
+                WebLanguage.text(lang, "Index $index, expected $next", "Index $index, seharusnya $next")
+            )
         }
         if (expected >= total) return ChunkOutcome.Written(expected)
         if (activeWrites.incrementAndGet() > MAX_PARALLEL_WRITES) {
             activeWrites.decrementAndGet()
-            return ChunkOutcome.Conflict("Terlalu banyak upload bersamaan")
+            return ChunkOutcome.Conflict(
+                WebLanguage.text(lang, "Too many concurrent uploads", "Terlalu banyak upload bersamaan")
+            )
         }
         try {
             StorageSpace.requireSpace(context.cacheDir, chunkSize.toLong())
@@ -168,8 +178,10 @@ object PartialUploads {
                     }
                 }
             }
-        } catch (error: IllegalStateException) {
-            return ChunkOutcome.Conflict(error.message ?: "Ruang penyimpanan tidak cukup")
+        } catch (_: IllegalStateException) {
+            return ChunkOutcome.Conflict(
+                WebLanguage.text(lang, "Not enough storage space", "Ruang penyimpanan tidak cukup")
+            )
         } finally {
             activeWrites.decrementAndGet()
         }
