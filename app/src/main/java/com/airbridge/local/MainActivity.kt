@@ -195,7 +195,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onShareText = { text -> TransferController.shareText(this, text) },
                     onToggleRequirePin = { on ->
                         requirePin = on
                         prefs.edit().putBoolean(REQUIRE_PIN, on).apply()
@@ -247,8 +246,6 @@ class MainActivity : ComponentActivity() {
                     },
                     onResendRecord = { record ->
                         when {
-                            record.type == TransferRecord.TEXT && record.textContent != null ->
-                                TransferController.shareText(this, record.textContent)
                             record.contentUri != null ->
                                 TransferController.startSendSession(this, listOf(Uri.parse(record.contentUri)))
                             else ->

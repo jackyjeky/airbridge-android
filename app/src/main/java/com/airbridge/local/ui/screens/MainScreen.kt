@@ -139,7 +139,6 @@ fun MainScreen(
     onDownloadUpdate: (AppUpdateInfo) -> Unit,
     onDismissUpdate: () -> Unit,
     onCheckUpdate: () -> Unit,
-    onShareText: (String) -> Unit,
     onToggleRequirePin: (Boolean) -> Unit,
     onAddTile: () -> Unit,
     showStabilityTip: Boolean,
@@ -218,7 +217,7 @@ fun MainScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${state.deviceName} • 0% Kuota Internet",
+                    text = state.deviceName,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -262,7 +261,7 @@ fun MainScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Offline Lokal",
+                            text = "Lokal • Tanpa Kuota",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = AppleGreen,
@@ -341,10 +340,6 @@ fun MainScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-
-            ShareTextCard(onShareText)
-
-            Spacer(Modifier.height(12.dp))
 
             PinSettingCard(requirePin, onToggleRequirePin)
 
@@ -643,7 +638,7 @@ private fun SendIdleCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Perangkat lain tidak perlu install aplikasi apa pun. Kamu juga bisa langsung klik Share dari Galeri!",
+            text = "Tanpa aplikasi di penerima • kualitas asli.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -714,7 +709,7 @@ private fun ReceiveIdleCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Nyalakan radar penerima. Perangkat lain cukup scan QR, pilih foto/video dari browser, dan file langsung masuk Galeri Android-mu.",
+            text = "Penerima cukup scan QR atau tempel NFC.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -732,54 +727,6 @@ private fun ReceiveIdleCard(
             Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("Mulai Terima File", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-        }
-    }
-}
-
-@Composable
-private fun ShareTextCard(onShareText: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Kirim Teks / Link",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Tempel link atau catatan...") },
-                maxLines = 4,
-                shape = RoundedCornerShape(12.dp)
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = {
-                    val note = text.trim()
-                    if (note.isNotEmpty()) {
-                        onShareText(note)
-                        text = ""
-                    }
-                },
-                enabled = text.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                )
-            ) {
-                Text("Bagikan Teks")
-            }
         }
     }
 }
@@ -998,7 +945,6 @@ private fun HistoryRow(
         when {
             record.type == TransferRecord.TEXT -> Row {
                 TextButton(onClick = { onCopy(record) }) { Text("Salin") }
-                TextButton(onClick = { onResend(record) }) { Text("Kirim Ulang") }
             }
             record.direction == TransferRecord.RECEIVED && record.contentUri != null ->
                 TextButton(onClick = { onOpen(record) }) { Text("Buka") }

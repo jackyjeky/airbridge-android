@@ -63,7 +63,6 @@ import com.airbridge.local.ui.theme.AirBridgeTheme
 class ShareActivity : ComponentActivity() {
 
     private var pendingUris: List<Uri> = emptyList()
-    private var pendingText: String? = null
     private var unreadable = false
     /** Whether this window holds the NFC HCE preference right now. */
     private var nfcHeld = false
@@ -81,9 +80,7 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         pendingUris = extractSharedUris(intent)
-        pendingText = extractSharedText(intent)
-        unreadable = SharePayload.modeFor(pendingUris.size, !pendingText.isNullOrBlank()) ==
-            SharePayloadMode.EMPTY
+        unreadable = SharePayload.modeFor(pendingUris.size) == SharePayloadMode.EMPTY
 
         if (unreadable) {
             // Nothing to transfer: a short explanation with one way out.
@@ -255,21 +252,9 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun startPending() {
-        when (SharePayload.modeFor(pendingUris.size, !pendingText.isNullOrBlank())) {
+        when (SharePayload.modeFor(pendingUris.size)) {
             SharePayloadMode.FILES -> TransferController.startSendSession(this, pendingUris)
-            SharePayloadMode.TEXT -> TransferController.startTextSession(this, pendingText.orEmpty())
             SharePayloadMode.EMPTY -> finish()
-        }
-    }
-
-    private fun extractSharedText(intent: Intent?): String? {
-        if (intent == null) return null
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
-        return when {
-            text.isEmpty() -> null
-            subject.isEmpty() -> text
-            else -> "$subject\n$text"
         }
     }
 

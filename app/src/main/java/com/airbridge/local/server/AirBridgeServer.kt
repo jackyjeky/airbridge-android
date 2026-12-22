@@ -81,8 +81,6 @@ interface ServerCallbacks {
     fun getFinishedFileIds(): List<String>
     fun onBatchCompleteRequested()
     fun onPeerFinishedRequested()
-    fun onTextReceived(text: String)
-    fun onTextAcknowledged()
     fun onSenderApprovalRequested(peerName: String)
     fun onPinLocked()
     fun onSourceMissing(fileName: String)
@@ -486,11 +484,6 @@ class AirBridgeServer(
                                 put("deviceName", st.deviceName)
                                 put("peerName", peerLabel(call))
                                 put("pinRequired", st.pinRequired)
-                                val texts = JSONArray()
-                                st.outgoingTexts.forEach { note ->
-                                    texts.put(JSONObject().put("text", note.text).put("at", note.at))
-                                }
-                                put("texts", texts)
                                 put("phase", st.phase.name)
                                 put("totalSize", st.filesToSend.sumOf { it.size })
                                 val arr = JSONArray()
@@ -518,11 +511,6 @@ class AirBridgeServer(
                                 put("speedBytesPerSec", st.speedBytesPerSec)
                                 put("currentFileName", st.currentFileName)
                                 put("finishedIds", JSONArray(callbacks.getFinishedFileIds()))
-                                val texts = JSONArray()
-                                st.outgoingTexts.forEach { note ->
-                                    texts.put(JSONObject().put("text", note.text).put("at", note.at))
-                                }
-                                put("texts", texts)
                             }
                             call.respondText(json.toString(), ContentType.Application.Json)
                         }
@@ -779,26 +767,7 @@ class AirBridgeServer(
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 
-                        // 11. Teks / link dari browser ke Android
-                        post("/api/text") {
-                            val body = call.readSmallBody()
-                                ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Teks terlalu besar")
-                            val json = JSONObject(body)
-                            val text = json.optString("text").trim().take(4000)
-                            if (text.isEmpty()) {
-                                return@post call.respond(HttpStatusCode.BadRequest, "Teks kosong")
-                            }
-                            callbacks.onTextReceived(text)
-                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
-                        }
-
-                        // 11b. The browser read and copied the text: the session may close
-                        post("/api/text/ack") {
-                            callbacks.onTextAcknowledged()
-                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
-                        }
-
-                        // 12. Chunked upload (large files): start, or resume a known one
+                        // 11. Chunked upload (large files): start, or resume a known one
                         post("/api/upload/chunk/init") {
                             val body = call.readSmallBody()
                                 ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")

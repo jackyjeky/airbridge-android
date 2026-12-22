@@ -23,8 +23,6 @@ class WebAssetSecurityTest {
             "innerHTML lines: $lines",
             lines.all { it.contains("iconEl.innerHTML") }
         )
-        assertTrue(html.contains("function isSafeHttpUrl"))
-        assertTrue(html.contains("noopener"))
     }
 
     @Test
@@ -45,7 +43,7 @@ class WebAssetSecurityTest {
         assertTrue(html.contains("Unduh Semua"))
         assertTrue(html.contains("Unduh sebagai ZIP (0% kompresi)"))
         // The split button becomes "Selesai" for several files.
-        assertTrue(html.contains("files.length === 1 ? 'Unduh' : 'Selesai'"))
+        assertTrue(html.contains("files.length <= 1 ? 'Unduh' : 'Selesai'"))
         // The finish route of the server.
         assertTrue(html.contains("API + '/finish'"))
     }

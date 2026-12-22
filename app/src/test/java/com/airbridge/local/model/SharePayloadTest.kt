@@ -6,19 +6,14 @@ import org.junit.Test
 class SharePayloadTest {
 
     @Test
-    fun files_win_over_a_caption() {
-        assertEquals(SharePayloadMode.FILES, SharePayload.modeFor(3, true))
-        assertEquals(SharePayloadMode.FILES, SharePayload.modeFor(1, false))
-    }
-
-    @Test
-    fun text_alone_is_a_text_session() {
-        assertEquals(SharePayloadMode.TEXT, SharePayload.modeFor(0, true))
+    fun any_file_is_a_file_session() {
+        assertEquals(SharePayloadMode.FILES, SharePayload.modeFor(3))
+        assertEquals(SharePayloadMode.FILES, SharePayload.modeFor(1))
     }
 
     @Test
     fun nothing_is_nothing() {
-        assertEquals(SharePayloadMode.EMPTY, SharePayload.modeFor(0, false))
+        assertEquals(SharePayloadMode.EMPTY, SharePayload.modeFor(0))
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.airbridge.local.model
 
 import android.net.Uri
 import android.os.Build
+import java.util.Locale
 
 enum class TransferMode {
     IDLE,
@@ -56,12 +57,6 @@ data class HotspotInfo(
     val band: HotspotBandPreference = HotspotBandPreference.AUTO
 )
 
-/** A text or link sent between the phone and the browser. */
-data class TextNote(
-    val text: String,
-    val at: Long = System.currentTimeMillis()
-)
-
 data class TransferUiState(
     val deviceName: String = Build.MODEL.ifBlank { "Android" },
     val mode: TransferMode = TransferMode.IDLE,
@@ -87,10 +82,6 @@ data class TransferUiState(
     val pinRequired: Boolean = false,
     /** The PIN of this session; empty unless [pinRequired]. */
     val sessionPin: String = "",
-    /** Texts and links this device sends to the browser. */
-    val outgoingTexts: List<TextNote> = emptyList(),
-    /** Texts and links the browser sends here. */
-    val incomingTexts: List<TextNote> = emptyList(),
     /** Waktu lu balik dari Hotspot Offline ke Wi-Fi masih mungkin (ada Wi-Fi/hotspot lama). */
     val canReturnToWifi: Boolean = false,
     /** Perangkat lain sudah membuka halaman AirBridge di browser. */
@@ -137,16 +128,15 @@ sealed interface UpdateCheckResult {
 
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KiB", "MiB", "GiB", "TiB")
+    // Decimal units (1000), like the Android Download Manager and iOS Files,
+    // with the Indonesian comma: 327.541.511 B -> "327,5 MB".
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
     var idx = 0
-    while (value >= 1024.0 && idx < units.lastIndex) {
-        value /= 1024.0
+    while (value >= 1000.0 && idx < units.lastIndex) {
+        value /= 1000.0
         idx++
     }
-    return if (idx == 0 || value >= 100.0) {
-        String.format("%.0f %s", value, units[idx])
-    } else {
-        String.format("%.1f %s", value, units[idx])
-    }
+    if (idx == 0) return "$bytes B"
+    return String.format(Locale.US, "%.1f", value).replace('.', ',') + " " + units[idx]
 }

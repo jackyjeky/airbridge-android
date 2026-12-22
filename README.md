@@ -40,10 +40,9 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Every file arrives on its own.** Sending several files downloads each original separately (no ZIP), and the progress ring spans the whole set. A ZIP with the Store method (0%) stays as an option for large batches on iOS Safari.
 - **Byte proof.** Each download carries `X-AirBridge-Bytes`, and `/api/verify/{id}` returns the exact byte count and SHA-256 of the original.
 - **Session token and optional PIN.** Every session has a random token in its URL (`/s/<token>`); a 4-digit PIN can be required on top (off by default, shown next to the QR).
-- **Texts and links.** Share a link or a note from Android, or send one from the browser; it lands as a card with Copy and Open.
 - **Quick Settings tile.** One tap from Android's panel opens AirBridge ready to receive.
 - **Desktop drag and drop.** Drop files anywhere on the page while Android is receiving (Windows, Mac, Linux, ChromeOS) and they go to Android.
-- **Local history.** The last 50 transfers (files and texts) are kept on the phone, with open, copy and resend.
+- **Local history.** The last 50 transfers are kept on the phone, with open, copy and resend.
 - **Resumable transfers.** Downloads answer HTTP `Range`, so a dropped download continues where it stopped; uploads of 16 MB and more go in 8 MB chunks kept on the phone until the file is complete.
 - **No paired accounts, no cloud, no telemetry.**
 
@@ -91,7 +90,7 @@ flowchart LR
 2. The server exposes them at `/api/download`; the iPhone opens the page and downloads them.
 3. Every file is streamed as-is, one by one; a stored (0%) ZIP at `/api/zip` is the option for big batches.
 
-Everything lives under the session token, `/s/<token>`: `GET /s/<token>` (web app), `GET /api/info`, `/api/status`, `/api/thumb/{id}`, `/api/download/{id}` (one original file; `?batch=1` keeps the session open across the set), `POST /api/download/complete`, `GET /api/zip` (STORED, 0%), `GET /api/verify/{id}` (bytes and SHA-256), `POST /api/text`, `POST /api/upload/request`, `GET /api/upload/approval/{id}`, `PUT /api/upload/file`, `POST /api/upload/complete`, `POST /api/decline`. A request with another token gets a 403 page.
+Everything lives under the session token, `/s/<token>`: `GET /s/<token>` (web app), `GET /api/info`, `/api/status`, `/api/thumb/{id}`, `/api/download/{id}` and `/api/file/{index}` (one original file; `HEAD` gives the headers only; `?batch=1` keeps the session open across the set), `POST /api/download/complete`, `POST /finish` (the receiver is done), `GET /api/zip` (STORED, 0%), `GET /api/verify/{id}` (bytes and SHA-256), `POST /api/upload/request`, `GET /api/upload/approval/{id}`, `PUT /api/upload/file`, `POST /api/upload/complete`, `POST /api/decline`. A request with another token gets a 403 page.
 
 ## Tech stack
 
@@ -156,7 +155,7 @@ The keystore is decoded outside the repository and deleted after the build. A ta
 
 - **Plain HTTP on the local network.** Transfers have no TLS: anyone on the same Wi-Fi or hotspot could read the traffic. The session token keeps other pages out, but it is not encryption. Use it on networks you trust.
 - **The PIN is optional.** Off by default. When on, the browser sends it with every request and five wrong tries end the session; a 4-digit PIN is still short, so it is a speed bump, not a lock.
-- **No auto-resume.** A transfer that breaks midway must be started again from the beginning.
+- **Long transfers.** Downloads resume with HTTP `Range` and uploads of 16 MB+ resume in 8 MB chunks, but the OS can still end a very long transfer if it kills the app (the foreground service and HyperOS's battery setting exist to prevent that).
 - **Platform limits.** iOS installs no app outside the App Store, which is why the iPhone side is a Safari page. Background limits on both systems can still end a very long transfer unless the foreground service (and HyperOS's battery setting) keeps it alive.
 
 ## Security

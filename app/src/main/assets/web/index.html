@@ -223,6 +223,28 @@
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
+    .file-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface-sub);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+    .file-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .file-icon {
+      width: 22px;
+      height: 22px;
+    }
     .file-size {
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
@@ -233,7 +255,27 @@
       width: 18px;
       height: 18px;
       flex-shrink: 0;
-      accent-color: var(--accent);
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1.5px solid var(--divider);
+      border-radius: 50%;
+      background: transparent;
+      position: relative;
+      margin: 0;
+    }
+    .file-pick:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .file-pick:checked::after {
+      content: "✓";
+      color: #fff;
+      font-size: 11px;
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     .file-status {
       flex-shrink: 0;
@@ -244,6 +286,7 @@
     }
     .file-status.downloading { color: var(--accent); }
     .file-status.done { color: var(--green); }
+    .file-status.failed { color: var(--red); }
 
     .file-get {
       color: var(--accent);
@@ -327,7 +370,7 @@
 
     .btn-split:active { background: var(--surface-sub); }
     .btn-decline {
-      color: var(--red);
+      color: var(--text-secondary);
       border-right: 1px solid var(--divider);
       font-weight: 500;
     }
@@ -601,7 +644,6 @@
         <button class="btn-primary hidden" id="btnIosZipPrimary">Unduh Semua (ZIP • 0% Kompresi)</button>
         <div class="tip-note hidden" id="iosZipNote">1× konfirmasi di Safari • kualitas asli. Setelah selesai, ketuk file .zip di aplikasi Files untuk ekstrak.</div>
         <div class="file-list hidden" id="offerFileList"></div>
-        <div class="file-list hidden" id="offerTextList"></div>
         <button class="btn-primary hidden" id="btnDownloadAll" style="margin-bottom: 8px;">Unduh Semua</button>
         <div class="tip-note hidden" id="multiDownloadNote"></div>
         <button class="btn-secondary hidden" id="btnZipDownload" style="margin-top: 10px;">
@@ -618,7 +660,7 @@
       </div>
 
       <div class="action-split">
-        <button class="btn-split btn-decline" id="btnDecline">Tolak</button>
+        <button class="btn-split btn-decline" id="btnDecline">Tutup</button>
         <button class="btn-split btn-accept" id="btnAccept">Terima</button>
       </div>
     </div>
@@ -650,15 +692,6 @@
         </button>
 
         <div class="file-list hidden" id="selectedFileList"></div>
-
-        <div class="tip-note" style="text-align: left;">
-          <strong style="display: block; margin-bottom: 8px;">Kirim Teks / Link</strong>
-          <textarea id="textInput" rows="2" placeholder="Tempel link atau catatan…"
-            style="width: 100%; box-sizing: border-box; border: 1px solid var(--divider); border-radius: 12px;
-            padding: 10px; font: inherit; font-size: 14px; background: var(--surface-sub); color: var(--text-primary);
-            resize: vertical;"></textarea>
-          <button class="btn-secondary" id="btnSendText" style="margin-top: 8px;">Kirim Teks ke Android</button>
-        </div>
 
         <button class="btn-primary hidden" id="btnStartUpload">Kirim Sekarang</button>
 
@@ -797,23 +830,18 @@
       toastTimer = setTimeout(() => pill.classList.remove('show'), 1800);
     }
 
+    // The standard size, no raw byte count in the main UI.
     function formatBytes(bytes) {
       if (!bytes || bytes <= 0) return '0 B';
-      const units = ['B', 'KiB', 'MiB', 'GiB'];
+      const units = ['B', 'KB', 'MB', 'GB'];
       let i = 0;
       let val = bytes;
-      while (val >= 1024 && i < units.length - 1) {
-        val /= 1024;
+      while (val >= 1000 && i < units.length - 1) {
+        val /= 1000;
         i++;
       }
-      return val.toFixed(val >= 100 || i === 0 ? 0 : 1) + ' ' + units[i];
-    }
-
-    // The standard size plus the exact byte count, so 530 KB and 542.720 bytes
-    // never look like a file shrank (1.000 vs 1.024).
-    function formatBytesExact(bytes) {
-      if (!bytes || bytes <= 0) return '0 B';
-      return formatBytes(bytes) + ' (' + Number(bytes).toLocaleString('id-ID') + ' byte)';
+      const text = i === 0 ? String(val) : val.toFixed(1).replace('.', ',');
+      return text + ' ' + units[i];
     }
 
     // The same short estimate as the Android side, from a smoothed speed.
@@ -892,25 +920,23 @@
 
     function renderReceiveOffer(dev, info) {
       const files = info.files || [];
-      renderTexts(info.texts);
       document.getElementById('offerTitle').textContent = dev + ' ingin berbagi';
-      const countLabel = files.length === 0
-        ? 'Pesan teks'
-        : files.length === 1
-          ? files[0].name
-          : files.length + ' file (masing-masing asli)';
+      const countLabel = files.length === 1
+        ? files[0].name
+        : files.length + ' file • Asli';
       document.getElementById('offerSubtitle').textContent = countLabel;
-      document.getElementById('offerSizeChip').textContent = formatBytesExact(info.totalSize);
+      document.getElementById('offerSizeChip').textContent = formatBytes(info.totalSize);
       const accept = document.getElementById('btnAccept');
-      accept.textContent = files.length === 0
-        ? ((info.texts || []).length > 0 ? 'Terima & Salin' : 'Tutup')
-        : files.length === 1 ? 'Unduh' : 'Selesai';
+      accept.textContent = files.length <= 1 ? 'Unduh' : 'Selesai';
 
       const previewImg = document.getElementById('previewImg');
       const placeholder = document.getElementById('previewPlaceholder');
       const firstThumb = files.find(f => f.hasThumb);
 
-      if (firstThumb) {
+      if (files.length > 1) {
+        // Several files: the compact summary and the list come first, no big preview.
+        document.getElementById('previewBox').classList.add('hidden');
+      } else if (firstThumb) {
         previewImg.src = withPin(API + '/api/thumb/' + encodeURIComponent(firstThumb.id) + '?t=' + Date.now());
         previewImg.classList.remove('hidden');
         placeholder.classList.add('hidden');
@@ -958,7 +984,8 @@
       showView('viewReceiveOffer');
     }
 
-    // One row of the multi-file list: check to pick, a per-file link, a status.
+    // One row of the multi-file list: thumb, name/size, a per-file link, a status
+    // that only appears once something happened.
     function buildOfferRow(f, index) {
       const row = document.createElement('div');
       row.className = 'file-row';
@@ -972,6 +999,23 @@
       pick.setAttribute('aria-label', 'Pilih ' + f.name);
       pick.addEventListener('change', updateSelectedButton);
 
+      const thumb = document.createElement('div');
+      thumb.className = 'file-thumb';
+      if (f.hasThumb) {
+        const img = document.createElement('img');
+        img.src = withPin(API + '/api/thumb/' + encodeURIComponent(f.id) + '?t=' + Date.now());
+        img.loading = 'lazy';
+        img.alt = '';
+        // A failed image is replaced by the vector icon: never an empty white box.
+        img.addEventListener('error', () => {
+          img.remove();
+          thumb.append(fileIcon());
+        });
+        thumb.append(img);
+      } else {
+        thumb.append(fileIcon());
+      }
+
       const main = document.createElement('div');
       main.className = 'file-main';
       const name = document.createElement('span');
@@ -984,17 +1028,40 @@
 
       const status = document.createElement('span');
       status.className = 'file-status';
-      status.textContent = 'Menunggu';
 
       const link = document.createElement('a');
       link.className = 'file-get';
       link.href = withPin(API + '/api/file/' + index + '?batch=1');
       link.download = f.name;
       link.textContent = 'Unduh';
-      link.addEventListener('click', () => setRowStatus(row, 'Mengunduh…', 'downloading'));
+      link.addEventListener('click', () => {
+        row.dataset.attempted = '1';
+        setRowStatus(row, 'Mengunduh…', 'downloading');
+        startOfferStatusPolling();
+      });
 
-      row.append(pick, main, status, link);
+      row.append(pick, thumb, main, status, link);
       return row;
+    }
+
+    /** A small inline SVG document icon, built from DOM nodes only. */
+    function fileIcon() {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'file-icon');
+      svg.setAttribute('aria-hidden', 'true');
+      const page = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      page.setAttribute('d', 'M6 2h8l4 4v16H6z');
+      const fold = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      fold.setAttribute('d', 'M14 2v4h4');
+      [page, fold].forEach(p => {
+        p.setAttribute('fill', 'none');
+        p.setAttribute('stroke', 'currentColor');
+        p.setAttribute('stroke-width', '1.6');
+        p.setAttribute('stroke-linejoin', 'round');
+        svg.append(p);
+      });
+      return svg;
     }
 
     function fileKind(name, mime) {
@@ -1009,6 +1076,7 @@
       el.textContent = text;
       el.classList.toggle('downloading', kind === 'downloading');
       el.classList.toggle('done', kind === 'done');
+      el.classList.toggle('failed', kind === 'failed');
       if (kind === 'done') row.classList.add('done');
     }
 
@@ -1071,22 +1139,6 @@
       document.getElementById('doneSubtitle').textContent = subtitle;
       showView('viewDone');
       if (isError) document.body.dataset.state = 'error';
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[s]));
-    }
-
-    // Only real web links are offered as links: never javascript:, data: or file:.
-    function isSafeHttpUrl(raw) {
-      try {
-        const url = new URL(raw);
-        return url.protocol === 'http:' || url.protocol === 'https:';
-      } catch (_) {
-        return false;
-      }
     }
 
     // --- RECEIVE MODE ACTIONS (Android -> this device) ---
@@ -1152,6 +1204,11 @@
             if (done.has(row.dataset.fileId)) setRowStatus(row, 'Selesai ✓', 'done');
           });
           if (['COMPLETED', 'TIMEOUT', 'ERROR'].includes(st.phase)) {
+            document.querySelectorAll('#offerFileList .file-row').forEach(row => {
+              if (row.dataset.attempted === '1' && !row.classList.contains('done')) {
+                setRowStatus(row, 'Gagal • Coba Lagi', 'failed');
+              }
+            });
             clearInterval(offerStatusTimer);
             offerStatusTimer = null;
           }
@@ -1175,14 +1232,6 @@
     // AirDrop-style default: every original file on its own, no ZIP.
     document.getElementById('btnAccept').addEventListener('click', async () => {
       const files = sessionInfo?.files || [];
-      if (files.length === 0) {
-        // A text-only offer: the Android side closes once it hears the ack.
-        try {
-          await fetch(API + '/api/text/ack', { method: 'POST', headers: authHeaders() });
-        } catch (_) {}
-        showDone('✓', 'Selesai', 'Selesai — sesi telah ditutup. Kamu bisa menutup halaman ini.', false);
-        return;
-      }
       if (files.length > 1) {
         // The receiver is done, even if only some files were taken.
         try {
@@ -1233,8 +1282,8 @@
     });
 
     document.getElementById('btnDecline').addEventListener('click', async () => {
-      try { await fetch(API + '/api/decline', { method: 'POST', headers: authHeaders() }); } catch (_) {}
-      showDone('✕', 'Transfer Ditolak', 'Transfer ditolak — sesi telah ditutup.', true);
+      try { await fetch(API + '/finish', { method: 'POST', headers: authHeaders() }); } catch (_) {}
+      showDone('✓', 'Sesi Ditutup', 'Sesi telah ditutup. Kamu bisa menutup halaman ini.', false);
     });
 
     // --- SEND MODE ACTIONS (iPhone -> Android) ---
@@ -1478,96 +1527,6 @@
     document.getElementById('pinInput').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') document.getElementById('btnPin').click();
     });
-
-    function copyText(text) {
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(() => toast('Disalin')).catch(() => fallbackCopy(text));
-      } else {
-        fallbackCopy(text);
-      }
-    }
-
-    // execCommand is the only copy in an insecure context (plain HTTP on a LAN).
-    function fallbackCopy(text) {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      try { document.execCommand('copy'); } catch (_) {}
-      area.remove();
-      toast('Disalin');
-    }
-
-    function renderTexts(texts) {
-      const list = document.getElementById('offerTextList');
-      if (!texts || texts.length === 0) {
-        list.classList.add('hidden');
-        return;
-      }
-      list.replaceChildren();
-      texts.forEach((note) => {
-        const row = document.createElement('div');
-        row.className = 'file-row';
-        const text = document.createElement('span');
-        text.className = 'file-name';
-        text.textContent = note.text;
-        const copy = document.createElement('button');
-        copy.className = 'file-get';
-        copy.style.background = 'none';
-        copy.style.border = 'none';
-        copy.style.padding = '0';
-        copy.textContent = 'Salin';
-        copy.addEventListener('click', () => copyText(note.text));
-        row.append(text, copy);
-        if (/^https?:\/\/\S+$/i.test(note.text) && isSafeHttpUrl(note.text)) {
-          const open = document.createElement('a');
-          open.className = 'file-get';
-          open.href = note.text;
-          open.target = '_blank';
-          open.rel = 'noopener';
-          open.textContent = 'Buka';
-          row.append(open);
-        }
-        list.append(row);
-      });
-      list.classList.remove('hidden');
-    }
-
-    document.getElementById('btnSendText').addEventListener('click', async () => {
-      const input = document.getElementById('textInput');
-      const button = document.getElementById('btnSendText');
-      const text = input.value.trim();
-      if (!text) return;
-      try {
-        const res = await fetch(API + '/api/text', {
-          method: 'POST',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ text })
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        input.value = '';
-        button.textContent = 'Terkirim ✓';
-      } catch (_) {
-        button.textContent = 'Gagal, coba lagi';
-      }
-      setTimeout(() => { button.textContent = 'Kirim Teks ke Android'; }, 1800);
-    });
-
-    // --- TEXT AND FILES TO ANDROID (the receive mode) ---
-    async function postText(text) {
-      try {
-        const res = await fetch(API + '/api/text', {
-          method: 'POST',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ text })
-        });
-        return res.ok;
-      } catch (_) {
-        return false;
-      }
-    }
 
     document.getElementById('offerFileList').addEventListener('click', (event) => {
       if (event.target.closest('a.file-get')) toast('Mengunduh file…');

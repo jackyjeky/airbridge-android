@@ -19,7 +19,6 @@ import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
-import com.airbridge.local.model.TextNote
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
@@ -164,8 +163,6 @@ object TransferController : ServerCallbacks {
                     sessionToken = token,
                     pinRequired = pinRequired,
                     sessionPin = pin,
-                    outgoingTexts = emptyList(),
-                    incomingTexts = emptyList(),
                     statusMessage = "Menyiapkan server lokal..."
                 )
             }
@@ -199,57 +196,12 @@ object TransferController : ServerCallbacks {
                     sessionToken = token,
                     pinRequired = pinRequired,
                     sessionPin = pin,
-                    outgoingTexts = emptyList(),
-                    incomingTexts = emptyList(),
                     receiveVisibility = visibility,
                     statusMessage = "Menyalakan mode Terima..."
                 )
             }
             bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
         }
-    }
-
-    /** Starts a session that shares text or a link only (from the share sheet or the app). */
-    fun startTextSession(context: Context, text: String) {
-        val appCtx = context.applicationContext
-        appContext = appCtx
-        val note = text.trim()
-        if (note.isEmpty()) return
-        scope.launch {
-            stopInternal(appCtx, resetToIdle = false)
-            val (token, pinRequired, pin) = freshSession(appCtx)
-            _uiState.update {
-                it.copy(
-                    mode = TransferMode.SEND,
-                    networkChoice = NetworkChoice.AUTO,
-                    phase = TransferPhase.STARTING,
-                    filesToSend = emptyList(),
-                    totalBytes = 0L,
-                    bytesTransferred = 0L,
-                    speedBytesPerSec = 0L,
-                    pendingApproval = null,
-                    errorMessage = null,
-                    peerConnected = false,
-                    senderApprovalGranted = false,
-                    canReturnToWifi = false,
-                    manualHotspotOverride = false,
-                    sessionToken = token,
-                    pinRequired = pinRequired,
-                    sessionPin = pin,
-                    outgoingTexts = listOf(TextNote(note)),
-                    incomingTexts = emptyList(),
-                    statusMessage = "Menyiapkan server lokal..."
-                )
-            }
-            bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
-        }
-    }
-
-    /** Shares a text or link as its own one-shot session. */
-    fun shareText(context: Context, text: String) {
-        val note = text.trim()
-        if (note.isEmpty()) return
-        startTextSession(context, note)
     }
 
     /**
@@ -970,33 +922,6 @@ object TransferController : ServerCallbacks {
 
     override fun getFinishedFileIds(): List<String> = downloads.finishedIds().toList()
 
-    override fun onTextReceived(text: String) {
-        ActiveNfcSession.clear()
-        cancelIdleTimeout()
-        _uiState.update {
-            it.copy(incomingTexts = (it.incomingTexts + TextNote(text)).takeLast(20))
-        }
-        val state = _uiState.value
-        remember(
-            TransferRecord(
-                id = UUID.randomUUID().toString(),
-                direction = TransferRecord.RECEIVED,
-                type = TransferRecord.TEXT,
-                title = text.take(60),
-                itemCount = 1,
-                totalBytes = text.toByteArray().size.toLong(),
-                durationMs = 0,
-                avgSpeedBytesPerSec = 0,
-                peerDeviceName = state.peerDeviceName,
-                timestampMs = System.currentTimeMillis(),
-                textContent = text
-            ),
-            "Teks diterima dari ${state.peerDeviceName}",
-            text.take(80)
-        )
-        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
-    }
-
     override fun onSenderApprovalRequested(peerName: String) {
         val state = _uiState.value
         if (state.senderApprovalGranted || state.phase == TransferPhase.WAITING_APPROVAL) return
@@ -1034,18 +959,6 @@ object TransferController : ServerCallbacks {
             )
         }
         scheduleSessionAutoClose(SessionCloseReason.ERROR, delayMs = 1000L)
-    }
-
-    override fun onTextAcknowledged() {
-        ActiveNfcSession.clear()
-        cancelIdleTimeout()
-        _uiState.update {
-            it.copy(
-                phase = TransferPhase.COMPLETED,
-                statusMessage = "Teks disalin di ${it.peerDeviceName}"
-            )
-        }
-        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1000L)
     }
 
     /** Ends the batch once every file went, or the browser said it triggered them all. */

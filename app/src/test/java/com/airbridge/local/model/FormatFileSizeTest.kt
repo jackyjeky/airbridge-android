@@ -6,12 +6,13 @@ import org.junit.Test
 class FormatFileSizeTest {
 
     @Test
-    fun binary_units_are_labelled_as_such() {
+    fun decimal_units_with_the_indonesian_comma() {
         assertEquals("0 B", formatFileSize(0))
-        assertEquals("1000 B", formatFileSize(1000))
-        assertEquals("1.0 KiB", formatFileSize(1024))
-        assertEquals("1.0 MiB", formatFileSize(1024 * 1024))
-        // The 327,541,511-byte video the log showed as "312 MB".
-        assertEquals("312 MiB", formatFileSize(327_541_511))
+        assertEquals("999 B", formatFileSize(999))
+        assertEquals("1,0 KB", formatFileSize(1024))
+        // The two sizes from the physical test screenshots.
+        assertEquals("5,2 MB", formatFileSize(5_196_676))
+        assertEquals("327,5 MB", formatFileSize(327_541_511))
+        assertEquals("1,0 GB", formatFileSize(1_000_000_000))
     }
 }
