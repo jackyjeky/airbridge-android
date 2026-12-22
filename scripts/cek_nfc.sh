@@ -45,7 +45,7 @@ else
   kill "$ADB_PID" 2>/dev/null || true
 fi
 
-PATTERN='D27600008501|airbridge|HostEmulation|NfcService|NfcDispatcher|RegisteredAidCache|Routing|Preferred|apdu|libnfc|deactivat|SELECT'
+PATTERN='D27600008501|airbridge|HostEmulation|NfcService|NfcDispatcher|RegisteredAidCache|Routing|Preferred|apdu|libnfc|deactivat|SELECT|NfcMiTouchUtils|MiBeam|NxpNciX|NxpNciR|ce_unroutable_aid'
 
 {
   echo "=== dumpsys nfc (routing) ==="

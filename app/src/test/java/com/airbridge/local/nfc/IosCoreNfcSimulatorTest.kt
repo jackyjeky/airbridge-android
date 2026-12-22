@@ -32,6 +32,18 @@ class IosCoreNfcSimulatorTest {
     }
 
     @Test
+    fun the_v1_fallback_reads_the_same_url() {
+        // The OEM hook swallows 0101, so the reader falls back to 0100.
+        val url = "http://192.168.232.1:8080/s/fallback01"
+        val result = IosCoreNfcSimulator.run(url, IosCoreNfcSimulator.T4tVersion.V1)
+        val failed = result.steps.filterNot { it.passed }
+        assertTrue("langkah gagal: $failed", result.passed)
+        assertEquals(url, result.decodedUrl)
+        val mapping = result.steps.first { it.label.startsWith("CC mapping") }
+        assertTrue(mapping.detail, mapping.detail.contains("byte=10"))
+    }
+
+    @Test
     fun the_uri_prefix_is_never_doubled_when_decoded() {
         val url = "http://192.168.1.10:8080/s/SELFTEST01"
         val message = NdefUrlEncoder.buildUriNdefMessage(url)

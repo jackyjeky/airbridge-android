@@ -1021,6 +1021,11 @@ private fun DiagnosticsSheet(
             cardEmulation?.isDefaultServiceForAid(component, NfcSupport.NDEF_AID)
         }.getOrDefault(false)
     }
+    val defaultForAidV1 = remember(cardEmulation) {
+        runCatching {
+            cardEmulation?.isDefaultServiceForAid(component, NfcSupport.NDEF_AID_V1)
+        }.getOrDefault(false)
+    }
     val foregroundAllowed = remember(cardEmulation) {
         runCatching {
             cardEmulation?.categoryAllowsForegroundPreference(CardEmulation.CATEGORY_OTHER)
@@ -1097,7 +1102,8 @@ private fun DiagnosticsSheet(
                     if (serviceResolved) "terdaftar" else "TIDAK ditemukan"
             )
             DiagnosticRow("AID terdaftar", aidsLabel)
-            DiagnosticRow("Default AID", defaultForAid.toString())
+            DiagnosticRow("Default AID v2.0", defaultForAid.toString())
+            DiagnosticRow("Default AID v1.0", defaultForAidV1.toString())
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Band Wi-Fi", WifiBandReader.currentLabel(context))
@@ -1233,7 +1239,7 @@ private fun DiagnosticsSheet(
                             appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
                             appendLine("NFC preference: nfcHeld=${InMemoryNfcDiagnostics.isHeld()} • serviceAlive=${InMemoryNfcDiagnostics.isServiceAlive()}")
                             appendLine("HCE AID terdaftar: $aidsLabel")
-                            appendLine("HCE default AID: $defaultForAid • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
+                            appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
                             appendLine(
                                 "Throughput: rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +

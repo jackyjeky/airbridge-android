@@ -15,8 +15,10 @@ object NfcSupport {
 
     private const val TAG = "AirBridgeNFC"
 
-    /** The NFC Forum NDEF Tag Application AID (Type 4 Tag 2.0). */
+    /** The NFC Forum NDEF Tag Application AIDs: v2.0 and the v1.0 fallback. */
     const val NDEF_AID = "D2760000850101"
+    const val NDEF_AID_V1 = "D2760000850100"
+    val NDEF_AIDS = listOf(NDEF_AID, NDEF_AID_V1)
 
     @Suppress("DEPRECATION")
     fun adapter(context: Context): NfcAdapter? =
@@ -61,8 +63,9 @@ object NfcSupport {
         val aids = runCatching {
             cardEmulation.getAidsForService(component, CardEmulation.CATEGORY_OTHER)
         }.getOrNull()
-        if (aids != null && aids.contains(NDEF_AID)) return
-        val merged = ((aids ?: emptyList()) + NDEF_AID).distinct()
+        val missing = NDEF_AIDS.filter { it !in (aids ?: emptyList()) }
+        if (missing.isEmpty()) return
+        val merged = ((aids ?: emptyList()) + NDEF_AIDS).distinct()
         val outcome = runCatching {
             cardEmulation.registerAidsForService(
                 component,
@@ -72,7 +75,7 @@ object NfcSupport {
         }
         InMemoryNfcDiagnostics.record(
             "HCE",
-            "AID belum terdaftar ($aids) • registerAidsForService -> " +
+            "AID belum terdaftar ($aids) • registerAidsForService($merged) -> " +
                 (outcome.getOrNull()?.toString()
                     ?: "gagal:${outcome.exceptionOrNull()?.javaClass?.simpleName}")
         )

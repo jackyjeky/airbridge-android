@@ -2,8 +2,10 @@ package com.airbridge.local.nfc
 
 /**
  * The APDU side of a Type 4 Tag: SELECT the NDEF application / the Capability
- * Container / the NDEF file, then READ BINARY. Pure Kotlin, so a full reader
- * sequence is a unit test.
+ * Container / the NDEF file, then READ BINARY. Both the v1.0 AID
+ * (D2760000850100) and the v2.0 AID (D2760000850101) are answered; the chosen
+ * one decides the mapping version of the Capability Container. Pure Kotlin, so
+ * a full reader sequence is a unit test.
  */
 class Type4TagSession(
     /** Called once when a reader has read the whole NDEF file. */
@@ -12,7 +14,17 @@ class Type4TagSession(
 
     enum class Selected { NONE, CC, NDEF }
 
+    /** The NDEF Tag Application the reader chose: v1.0 or v2.0 of the spec. */
+    enum class AidVersion(val mappingVersion: Int, val label: String) {
+        V1(0x10, "v1.0"),
+        V2(0x20, "v2.0")
+    }
+
     var selected: Selected = Selected.NONE
+        private set
+
+    /** Null until a SELECT AID succeeded in this tap. */
+    var aidVersion: AidVersion? = null
         private set
 
     /** The whole NDEF file was read since the last reset. */
@@ -20,6 +32,7 @@ class Type4TagSession(
 
     fun reset() {
         selected = Selected.NONE
+        aidVersion = null
         ndefReadCompleted = false
     }
 
@@ -54,12 +67,14 @@ class Type4TagSession(
         if (p1 == 0x04) {
             // Select by application identifier: the NDEF Tag Application.
             if (p2 != 0x00 && p2 != 0x0C) return SW_NOT_FOUND
-            return if (data.contentEquals(AID)) {
-                selected = Selected.NONE
-                SW_OK
-            } else {
-                SW_NOT_FOUND
-            }
+            val version = when {
+                data.contentEquals(AID_V2) -> AidVersion.V2
+                data.contentEquals(AID_V1) -> AidVersion.V1
+                else -> null
+            } ?: return SW_NOT_FOUND
+            selected = Selected.NONE
+            aidVersion = version
+            return SW_OK
         }
         if (p1 == 0x00 && (p2 == 0x0C || p2 == 0x00) && data.size == 2 && data[0] == 0xE1.toByte()) {
             when (data[1].toInt() and 0xFF) {
@@ -79,7 +94,9 @@ class Type4TagSession(
     private fun readBinary(p1: Int, p2: Int, le: Int, url: String?): ByteArray {
         val file = when (selected) {
             Selected.NONE -> return SW_NOT_FOUND
-            Selected.CC -> NdefUrlEncoder.buildCapabilityContainer()
+            Selected.CC -> NdefUrlEncoder.buildCapabilityContainer(
+                mappingVersion = (aidVersion ?: AidVersion.V2).mappingVersion
+            )
             Selected.NDEF -> {
                 if (url.isNullOrBlank()) return SW_NOT_FOUND
                 NdefUrlEncoder.buildNdefFile(url)
@@ -101,7 +118,11 @@ class Type4TagSession(
     }
 
     companion object {
+        /** The v2.0 NDEF Tag Application AID. */
         val AID = byteArrayOf(0xD2.toByte(), 0x76, 0x00, 0x00, 0x85.toByte(), 0x01, 0x01)
+        val AID_V2: ByteArray = AID
+        /** The v1.0 NDEF Tag Application AID the OEM hook lets through. */
+        val AID_V1 = byteArrayOf(0xD2.toByte(), 0x76, 0x00, 0x00, 0x85.toByte(), 0x01, 0x00)
         val SW_OK = byteArrayOf(0x90.toByte(), 0x00)
         val SW_NOT_FOUND = byteArrayOf(0x6A, 0x82.toByte())
         val SW_WRONG_P1P2 = byteArrayOf(0x6B, 0x00)

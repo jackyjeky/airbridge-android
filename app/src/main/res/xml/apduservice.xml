@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The NDEF Tag Application only. Category "other" keeps Google Wallet and
-     payment cards alone; the key is preferred only while a session waits. -->
+<!-- The NDEF Tag Application, v2.0 and the v1.0 fallback that OEM hooks let
+     through. Category "other" keeps Google Wallet and payment cards alone; the
+     key is preferred only while a session waits. -->
 <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/nfc_service_desc"
     android:requireDeviceUnlock="false">
@@ -8,5 +9,6 @@
         android:category="other"
         android:description="@string/nfc_service_desc">
         <aid-filter android:name="D2760000850101" />
+        <aid-filter android:name="D2760000850100" />
     </aid-group>
 </host-apdu-service>

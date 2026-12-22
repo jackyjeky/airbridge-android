@@ -52,10 +52,16 @@ object NdefUrlEncoder {
         return out.toByteArray()
     }
 
-    /** The 15-byte Capability Container, announcing a 4-byte NDEF file (E104). */
-    fun buildCapabilityContainer(maxNdefBytes: Int = 1024): ByteArray = byteArrayOf(
+    /**
+     * The 15-byte Capability Container, announcing a 4-byte NDEF file (E104).
+     * [mappingVersion] is 0x20 for the v2.0 AID and 0x10 for the v1.0 AID.
+     */
+    fun buildCapabilityContainer(
+        maxNdefBytes: Int = 1024,
+        mappingVersion: Int = 0x20
+    ): ByteArray = byteArrayOf(
         0x00, 0x0F, // CC length
-        0x20, // mapping version 2.0
+        mappingVersion.toByte(), // mapping version 1.0 or 2.0
         0x00, 0x3B, // maximum R-APDU data size
         0x00, 0x34, // maximum C-APDU data size
         0x04, // TLVs: NDEF file control TLV
@@ -64,6 +70,6 @@ object NdefUrlEncoder {
         ((maxNdefBytes ushr 8) and 0xFF).toByte(),
         (maxNdefBytes and 0xFF).toByte(),
         0x00, // read access
-        0xFF.toByte() // write access
+        0xFF.toByte() // write access: read-only
     )
 }

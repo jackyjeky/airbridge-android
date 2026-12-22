@@ -148,6 +148,21 @@ class Type4TagSessionTest {
     }
 
     @Test
+    fun both_aid_versions_are_accepted_and_set_the_mapping_version() {
+        val cases = listOf(
+            apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01, 0x00) to 0x20,
+            apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x00) to 0x10
+        )
+        for ((selectAidApdu, mapping) in cases) {
+            session.reset()
+            assertArrayEquals(Type4TagSession.SW_OK, session.process(selectAidApdu, url))
+            assertArrayEquals(Type4TagSession.SW_OK, selectFile(0xE1, 0x03))
+            val cc = read(0, 0)
+            assertEquals(mapping, cc[2].toInt() and 0xFF)
+        }
+    }
+
+    @Test
     fun the_active_session_holds_the_latest_url() {
         ActiveNfcSession.clear()
         assertEquals(null, ActiveNfcSession.current())

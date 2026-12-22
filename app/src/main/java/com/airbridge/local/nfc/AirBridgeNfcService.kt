@@ -46,6 +46,13 @@ class AirBridgeNfcService : HostApduService() {
         if (commandApdu == null) return Type4TagSession.SW_UNKNOWN
         val response = session.process(commandApdu, url)
         InMemoryNfcDiagnostics.recordApdu(commandApdu, response)
+        val ins = commandApdu.getOrNull(1)?.toInt()?.and(0xFF)
+        val p1 = commandApdu.getOrNull(2)?.toInt()?.and(0xFF)
+        if (ins == 0xA4 && p1 == 0x04) {
+            session.aidVersion?.let {
+                InMemoryNfcDiagnostics.record("SELECT AID", "versi=${it.label}")
+            }
+        }
         if (BuildConfig.DEBUG) {
             logExchange(commandApdu, response, url)
         }

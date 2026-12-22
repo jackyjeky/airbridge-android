@@ -30,7 +30,13 @@ object IosCoreNfcSimulator {
 
     private val PREFIXES = listOf("", "http://www.", "https://www.", "http://", "https://")
 
-    fun run(url: String): SimulationResult {
+    /** The NDEF Tag Application version to simulate. */
+    enum class T4tVersion(val label: String, val mappingVersion: Int, val aid: IntArray) {
+        V1("v1.0", 0x10, intArrayOf(0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x00)),
+        V2("v2.0", 0x20, intArrayOf(0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01))
+    }
+
+    fun run(url: String, version: T4tVersion = T4tVersion.V2): SimulationResult {
         val session = Type4TagSession()
         val steps = mutableListOf<SimulationStep>()
 
@@ -45,12 +51,12 @@ object IosCoreNfcSimulator {
             return response
         }
 
-        val aid = intArrayOf(0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01)
+        val aid = version.aid
 
         // 1. SELECT AID, the shapes iOS and Android readers use.
-        exchange("SELECT AID P2=00 + Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid, 0x00))
-        exchange("SELECT AID P2=0C + Le", apdu(0x00, 0xA4, 0x04, 0x0C, 0x07, *aid, 0x00))
-        exchange("SELECT AID P2=00 tanpa Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid))
+        exchange("SELECT AID ${version.label} P2=00 + Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid, 0x00))
+        exchange("SELECT AID ${version.label} P2=0C + Le", apdu(0x00, 0xA4, 0x04, 0x0C, 0x07, *aid, 0x00))
+        exchange("SELECT AID ${version.label} P2=00 tanpa Le", apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid))
 
         // 2. The Capability Container, both P2 values.
         exchange("SELECT FILE E103 P2=0C", apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x03))
@@ -61,9 +67,9 @@ object IosCoreNfcSimulator {
         val ccData = cc.copyOfRange(0, cc.size - 2)
         steps += SimulationStep("CC 15 byte", ccData.size == 15, "panjang=${ccData.size}")
         steps += SimulationStep(
-            "CC mapping version 2.0",
-            ccData.getOrNull(2) == 0x20.toByte(),
-            "byte=${hex(ccData.getOrNull(2))}"
+            "CC mapping version ${version.label}",
+            ccData.getOrNull(2) == version.mappingVersion.toByte(),
+            "byte=${hex(ccData.getOrNull(2))} • harap ${"%02X".format(version.mappingVersion)}"
         )
         steps += SimulationStep(
             "CC file id E104",

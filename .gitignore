@@ -17,3 +17,6 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+
+# Diagnostic output from scripts/cek_nfc.ps1 / .sh
+nfc_diag_result.txt

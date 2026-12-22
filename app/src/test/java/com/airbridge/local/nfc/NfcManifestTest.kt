@@ -70,9 +70,11 @@ class NfcManifestTest {
         assertTrue(group.getAttributeNS(android, "description").startsWith("@string/"))
 
         val aids = elements(group, "aid-filter").map { it.getAttributeNS(android, "name") }
-        assertEquals(listOf("D2760000850101"), aids)
-        assertEquals(14, aids.first().length)
-        assertTrue(aids.first(), aids.first().matches(Regex("^[0-9A-F]+$")))
+        assertEquals(listOf("D2760000850101", "D2760000850100"), aids)
+        aids.forEach { aid ->
+            assertEquals(aid, 14, aid.length)
+            assertTrue(aid, aid.matches(Regex("^[0-9A-F]+$")))
+        }
 
         // No payment category anywhere: no clash with the wallet.
         val categories = groups.map { it.getAttributeNS(android, "category") }
