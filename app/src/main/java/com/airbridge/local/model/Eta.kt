@@ -1,23 +1,34 @@
 package com.airbridge.local.model
 
-/** A short time estimate for a running transfer. */
+/**
+ * A short time estimate for a running transfer, as structured data: the UI
+ * turns it into text with its own localized resources, while the JVM tests
+ * check the numbers without an Android context.
+ */
 object Eta {
 
     /** Below this speed an estimate jumps around more than it helps. */
     private const val MIN_SPEED = 50_000.0 // bytes per second
 
+    /** One estimate: seconds, minutes and seconds, or hours and minutes. */
+    sealed interface Span {
+        data class Seconds(val seconds: Long) : Span
+        data class Minutes(val minutes: Long, val seconds: Long) : Span
+        data class Hours(val hours: Long, val minutes: Long) : Span
+    }
+
     /**
-     * "~12 dtk lagi", "~2 mnt 10 dtk lagi" or "~1 jam 5 mnt lagi"; null while
-     * the remaining bytes or the (smoothed) speed are too small to trust.
+     * The remaining time, or null while the remaining bytes or the (smoothed)
+     * speed are too small to trust.
      */
-    fun formatEta(remainingBytes: Long, smoothedBytesPerSec: Double): String? {
+    fun estimate(remainingBytes: Long, smoothedBytesPerSec: Double): Span? {
         if (remainingBytes <= 0L || smoothedBytesPerSec < MIN_SPEED) return null
         val seconds = (remainingBytes / smoothedBytesPerSec).toLong()
         if (seconds < 1L) return null
         return when {
-            seconds < 60L -> "~$seconds dtk lagi"
-            seconds < 3_600L -> "~${seconds / 60} mnt ${seconds % 60} dtk lagi"
-            else -> "~${seconds / 3_600} jam ${(seconds % 3_600) / 60} mnt lagi"
+            seconds < 60L -> Span.Seconds(seconds)
+            seconds < 3_600L -> Span.Minutes(seconds / 60, seconds % 60)
+            else -> Span.Hours(seconds / 3_600, (seconds % 3_600) / 60)
         }
     }
 

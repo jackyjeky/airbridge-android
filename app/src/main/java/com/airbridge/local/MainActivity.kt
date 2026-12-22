@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
                     onOpenRecord = { record ->
                         val uri = record.contentUri?.let(Uri::parse)
                         if (uri == null) {
-                            Toast.makeText(this, "File tidak tersedia lagi", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, getString(R.string.toast_file_unavailable), Toast.LENGTH_SHORT).show()
                         } else {
                             try {
                                 startActivity(
@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(this, "Tidak ada aplikasi untuk membuka file ini", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, getString(R.string.toast_no_app_for_file), Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -288,14 +288,14 @@ class MainActivity : ComponentActivity() {
                         val text = record.textContent ?: record.title
                         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("AirBridge", text))
-                        Toast.makeText(this, "Disalin", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, getString(R.string.toast_copied), Toast.LENGTH_SHORT).show()
                     },
                     onResendRecord = { record ->
                         when {
                             record.contentUri != null ->
                                 TransferController.startSendSession(this, listOf(Uri.parse(record.contentUri)))
                             else ->
-                                Toast.makeText(this, "Sumber file sudah tidak tersedia", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, getString(R.string.toast_source_unavailable), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onAddTile = { addTileToControlCenter() },

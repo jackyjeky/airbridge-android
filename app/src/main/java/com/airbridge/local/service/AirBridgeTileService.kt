@@ -6,6 +6,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.airbridge.local.MainActivity
+import com.airbridge.local.R
 import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
@@ -28,7 +29,7 @@ class AirBridgeTileService : TileService() {
         )
         tile.state = if (status.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "AirBridge"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = status.subtitle
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = getString(status.subtitleRes)
         tile.updateTile()
     }
 
@@ -49,7 +50,7 @@ class AirBridgeTileService : TileService() {
             qsTile?.apply {
                 state = Tile.STATE_INACTIVE
                 label = "AirBridge"
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = "Mati"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = getString(R.string.tile_off)
                 updateTile()
             }
             return

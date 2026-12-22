@@ -1,5 +1,6 @@
 package com.airbridge.local.model
 
+import com.airbridge.local.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,10 +23,10 @@ class ReceiveVisibilityTest {
 
     @Test
     fun the_tile_says_what_is_happening() {
-        assertEquals(TileStatus(false, "Mati"), ReceiveVisibility.tileStatus(false, false, false, ReceiveVisibility.OFF))
-        assertEquals(TileStatus(true, "Mengirim..."), ReceiveVisibility.tileStatus(true, false, true, ReceiveVisibility.OFF))
-        assertEquals(TileStatus(true, "10 menit"), ReceiveVisibility.tileStatus(true, true, false, ReceiveVisibility.EVERYONE_10_MIN))
-        assertEquals(TileStatus(true, "Privat"), ReceiveVisibility.tileStatus(true, true, false, ReceiveVisibility.PROTECTED_PIN))
+        assertEquals(TileStatus(false, R.string.tile_off), ReceiveVisibility.tileStatus(false, false, false, ReceiveVisibility.OFF))
+        assertEquals(TileStatus(true, R.string.tile_sending), ReceiveVisibility.tileStatus(true, false, true, ReceiveVisibility.OFF))
+        assertEquals(TileStatus(true, R.string.tile_10_min), ReceiveVisibility.tileStatus(true, true, false, ReceiveVisibility.EVERYONE_10_MIN))
+        assertEquals(TileStatus(true, R.string.tile_private), ReceiveVisibility.tileStatus(true, true, false, ReceiveVisibility.PROTECTED_PIN))
     }
 
     @Test

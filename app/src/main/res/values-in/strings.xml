@@ -168,4 +168,41 @@
     <string name="update_no_internet">Tidak ada internet. Update butuh koneksi ke GitHub.</string>
     <string name="update_release_unreadable">Info rilis tidak terbaca dari GitHub.</string>
     <string name="update_check_failed">Gagal memeriksa update.</string>
+
+    <!-- Tile Pengaturan Cepat, mode terima, ETA, notifikasi, dan share sheet -->
+    <string name="eta_seconds">~%1$d dtk lagi</string>
+    <string name="eta_minutes">~%1$d mnt %2$d dtk lagi</string>
+    <string name="eta_hours">~%1$d jam %2$d mnt lagi</string>
+    <string name="visibility_off_title">Penerimaan Mati</string>
+    <string name="visibility_pin_title">Privat (Wajib PIN)</string>
+    <string name="visibility_pin_subtitle">Wajib PIN 4 digit &amp; konfirmasi</string>
+    <string name="visibility_everyone_title">Semua Orang (10 Menit)</string>
+    <string name="visibility_everyone_subtitle">Tanpa PIN, otomatis mati dalam 10 menit</string>
+    <string name="tile_off">Mati</string>
+    <string name="tile_sending">Mengirim...</string>
+    <string name="tile_receiving">Menerima...</string>
+    <string name="tile_private">Privat</string>
+    <string name="tile_10_min">10 menit</string>
+    <string name="tile_active">Aktif</string>
+    <string name="hotspot_no_channel">Kanal Wi-Fi sibuk. Matikan Hotspot Pribadi atau Wi-Fi lain, lalu coba lagi.</string>
+    <string name="hotspot_incompatible">Hotspot Pribadi sedang aktif. AirBridge akan mencoba memakainya.</string>
+    <string name="hotspot_disallowed">Sistem melarang hotspot lokal. Cek setelan Hotspot atau kebijakan operator.</string>
+    <string name="hotspot_generic">Gagal menyalakan hotspot lokal. Coba lagi.</string>
+    <string name="hotspot_failed_code">Gagal menyalakan hotspot lokal (kode %1$d).</string>
+    <string name="hotspot_permission_needed">Izin Wi-Fi / Lokasi belum diberikan. Mohon izinkan terlebih dahulu.</string>
+    <string name="notification_title_active">AirBridge Aktif</string>
+    <string name="notification_idle">Server transfer lokal aktif (tanpa kuota)</string>
+    <string name="notification_stop">Hentikan</string>
+    <string name="notification_channel_name">AirBridge Transfer Lokal</string>
+    <string name="notification_channel_desc">Menjaga koneksi Wi-Fi &amp; server lokal aktif selama transfer berlangsung</string>
+    <string name="share_unreadable_title">File tidak bisa dibaca</string>
+    <string name="share_unreadable_body">File mungkin masih di cloud atau sudah dipindahkan. Coba unduh dulu di Galeri, lalu bagikan lagi.</string>
+    <string name="share_keep_running">Transfer tetap berjalan di notifikasi</string>
+    <string name="share_sheet_title">Kirim via AirBridge</string>
+    <string name="share_summary">%1$d file • %2$s • 0%% Kompresi</string>
+    <string name="toast_file_unavailable">File tidak tersedia lagi</string>
+    <string name="toast_no_app_for_file">Tidak ada aplikasi untuk membuka file ini</string>
+    <string name="toast_source_unavailable">Sumber file sudah tidak tersedia</string>
+    <string name="toast_copied">Disalin</string>
+    <string name="server_start_failed">Gagal menjalankan server HTTP lokal</string>
 </resources>

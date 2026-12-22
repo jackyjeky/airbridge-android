@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.airbridge.local.MainActivity
+import com.airbridge.local.R
 
 class TransferForegroundService : Service() {
 
@@ -39,7 +40,7 @@ class TransferForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        val text = intent?.getStringExtra(EXTRA_STATUS) ?: "Server transfer lokal aktif (0% Kuota)"
+        val text = intent?.getStringExtra(EXTRA_STATUS) ?: getString(R.string.notification_idle)
         val notification = buildNotification(text)
         val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -111,11 +112,11 @@ class TransferForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("AirBridge Aktif")
+            .setContentTitle(getString(R.string.notification_title_active))
             .setContentText(contentText)
             .setOngoing(true)
             .setContentIntent(openPi)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Hentikan", stopPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notification_stop), stopPi)
             .build()
     }
 
@@ -132,10 +133,10 @@ class TransferForegroundService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "AirBridge Transfer Lokal",
+                    context.getString(R.string.notification_channel_name),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Menjaga koneksi Wi-Fi & server lokal aktif selama transfer berlangsung"
+                    description = context.getString(R.string.notification_channel_desc)
                 }
                 context.getSystemService(NotificationManager::class.java)
                     .createNotificationChannel(channel)

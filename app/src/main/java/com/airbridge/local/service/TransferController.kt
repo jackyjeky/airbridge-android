@@ -113,6 +113,14 @@ object TransferController : ServerCallbacks {
     private fun text(resId: Int, vararg args: Any): String =
         appContext?.getString(resId, *args).orEmpty()
 
+    /** The estimate as text in the app's language; null while it is unknown. */
+    private fun etaText(span: Eta.Span?): String? = when (span) {
+        null -> null
+        is Eta.Span.Seconds -> text(R.string.eta_seconds, span.seconds)
+        is Eta.Span.Minutes -> text(R.string.eta_minutes, span.minutes, span.seconds)
+        is Eta.Span.Hours -> text(R.string.eta_hours, span.hours, span.minutes)
+    }
+
     /** A new session's token, and the optional PIN read from the setting or the mode. */
     private fun freshSession(
         appCtx: Context,
@@ -823,7 +831,7 @@ object TransferController : ServerCallbacks {
             TransferMetrics.sample(speed, now - transferStartMs, sent)
             emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
             val total = if (batchMode) batchTotalBytes else _uiState.value.totalBytes
-            val eta = Eta.formatEta((total - sent).coerceAtLeast(0L), emaSpeed)
+            val eta = etaText(Eta.estimate((total - sent).coerceAtLeast(0L), emaSpeed))
             _uiState.update {
                 it.copy(
                     bytesTransferred = if (it.totalBytes > 0L) sent.coerceAtMost(it.totalBytes) else sent,
@@ -1049,7 +1057,7 @@ object TransferController : ServerCallbacks {
             val speed = (totalSent / elapsedSec).toLong()
             TransferMetrics.sample(speed, now - transferStartMs, totalSent)
             emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
-            val eta = Eta.formatEta((batchTotalBytes - totalSent).coerceAtLeast(0L), emaSpeed)
+            val eta = etaText(Eta.estimate((batchTotalBytes - totalSent).coerceAtLeast(0L), emaSpeed))
             _uiState.update {
                 it.copy(
                     bytesTransferred = if (it.totalBytes > 0L) totalSent.coerceAtMost(it.totalBytes) else totalSent,

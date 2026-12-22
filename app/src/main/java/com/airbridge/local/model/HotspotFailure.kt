@@ -1,19 +1,23 @@
 package com.airbridge.local.model
 
 import android.net.wifi.WifiManager
+import com.airbridge.local.R
 
-/** Human messages for the LocalOnlyHotspot failure codes, testable on the JVM. */
+/** Message resources for the LocalOnlyHotspot failure codes, testable on the JVM. */
 object HotspotFailure {
 
-    fun message(reason: Int): String = when (reason) {
+    /** A string resource and the arguments that fill it. */
+    data class Message(val resId: Int, val args: List<Any> = emptyList())
+
+    fun message(reason: Int): Message = when (reason) {
         WifiManager.LocalOnlyHotspotCallback.ERROR_NO_CHANNEL ->
-            "Kanal Wi-Fi sibuk. Matikan Hotspot Pribadi atau Wi-Fi lain, lalu coba lagi."
+            Message(R.string.hotspot_no_channel)
         WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE ->
-            "Hotspot Pribadi sedang aktif. AirBridge akan mencoba memakainya."
+            Message(R.string.hotspot_incompatible)
         WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED ->
-            "Sistem melarang hotspot lokal. Cek setelan Hotspot atau kebijakan operator."
+            Message(R.string.hotspot_disallowed)
         WifiManager.LocalOnlyHotspotCallback.ERROR_GENERIC ->
-            "Gagal menyalakan hotspot lokal. Coba lagi."
-        else -> "Gagal menyalakan hotspot lokal (kode $reason)."
+            Message(R.string.hotspot_generic)
+        else -> Message(R.string.hotspot_failed_code, listOf(reason))
     }
 }

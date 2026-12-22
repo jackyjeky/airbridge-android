@@ -1099,7 +1099,7 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Peak", speedLabel(TransferMetrics.peakBytesPerSec))
             DiagnosticRow("Live speed", speedLabel(TransferMetrics.lastSampleBytesPerSec))
             DiagnosticRow(
-                "URL sesi",
+                "Session URL",
                 activeUrl?.let { InMemoryNfcDiagnostics.sanitize(it) } ?: "none (using test URL)"
             )
 
@@ -1227,17 +1227,17 @@ private fun DiagnosticsSheet(
                             appendLine("Battery: ${if (batteryIgnored) "unrestricted" else "optimized"}")
                             appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
                             appendLine("NFC preference: nfcHeld=${InMemoryNfcDiagnostics.isHeld()} • serviceAlive=${InMemoryNfcDiagnostics.isServiceAlive()}")
-                            appendLine("HCE AID terdaftar: $aidsLabel")
+                            appendLine("Registered HCE AIDs: $aidsLabel")
                             appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Wi-Fi band (STA): ${WifiBandReader.currentLabel(context)}")
                             appendLine("Hotspot band: unknown via public API • preference ${hotspotBand.name}")
                             appendLine(
                                 "Throughput: live=${speedLabel(TransferMetrics.lastSampleBytesPerSec)}" +
-                                    " rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
-                                    " puncak=${speedLabel(TransferMetrics.peakBytesPerSec)}"
+                                    " average=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
+                                    " peak=${speedLabel(TransferMetrics.peakBytesPerSec)}"
                             )
                             simulation?.let { r ->
-                                appendLine("Self-test: ${r.passedCount}/${r.steps.size} lulus")
+                                appendLine("Self-test: ${r.passedCount}/${r.steps.size} passed")
                                 appendLine("URL decode: ${r.decodedUrl ?: "-"}")
                                 r.steps.forEach { s ->
                                     appendLine("${if (s.passed) "PASS" else "FAIL"} ${s.label} • ${s.detail}")

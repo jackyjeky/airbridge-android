@@ -1,12 +1,17 @@
 package com.airbridge.local.model
 
+import com.airbridge.local.R
 import com.airbridge.local.security.SessionSecurity
 
-/** What the receive side offers while the Quick Settings tile is on. */
-enum class ReceiveVisibility(val title: String, val subtitle: String) {
-    OFF("Penerimaan Mati", ""),
-    PROTECTED_PIN("Privat (Wajib PIN)", "Wajib PIN 4 digit & konfirmasi"),
-    EVERYONE_10_MIN("Semua Orang (10 Menit)", "Tanpa PIN, otomatis mati dalam 10 menit");
+/**
+ * What the receive side offers while the Quick Settings tile is on. The enum
+ * carries resource ids, not words, so the model stays testable on the JVM and
+ * the UI reads the string in the user's language.
+ */
+enum class ReceiveVisibility(val titleRes: Int, val subtitleRes: Int?) {
+    OFF(R.string.visibility_off_title, null),
+    PROTECTED_PIN(R.string.visibility_pin_title, R.string.visibility_pin_subtitle),
+    EVERYONE_10_MIN(R.string.visibility_everyone_title, R.string.visibility_everyone_subtitle);
 
     companion object {
         /** The ordinary unscanned wait. */
@@ -38,20 +43,20 @@ enum class ReceiveVisibility(val title: String, val subtitle: String) {
             sending: Boolean,
             mode: ReceiveVisibility
         ): TileStatus = when {
-            !active -> TileStatus(false, "Mati")
-            sending -> TileStatus(true, "Mengirim...")
+            !active -> TileStatus(false, R.string.tile_off)
+            sending -> TileStatus(true, R.string.tile_sending)
             receiving -> TileStatus(
                 true,
                 when (mode) {
-                    OFF -> "Menerima..."
-                    PROTECTED_PIN -> "Privat"
-                    EVERYONE_10_MIN -> "10 menit"
+                    OFF -> R.string.tile_receiving
+                    PROTECTED_PIN -> R.string.tile_private
+                    EVERYONE_10_MIN -> R.string.tile_10_min
                 }
             )
-            else -> TileStatus(true, "Aktif")
+            else -> TileStatus(true, R.string.tile_active)
         }
     }
 }
 
-/** The tile's two words, separate from the Android Tile so it can be tested. */
-data class TileStatus(val active: Boolean, val subtitle: String)
+/** The tile's two words, as a resource id so it can be tested without Android. */
+data class TileStatus(val active: Boolean, val subtitleRes: Int)

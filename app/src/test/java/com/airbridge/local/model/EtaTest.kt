@@ -8,26 +8,26 @@ class EtaTest {
 
     @Test
     fun nothing_while_the_speed_is_unknown_or_tiny() {
-        assertNull(Eta.formatEta(1_000_000, 0.0))
-        assertNull(Eta.formatEta(1_000_000, 10_000.0))
-        assertNull(Eta.formatEta(0, 1_000_000.0))
+        assertNull(Eta.estimate(1_000_000, 0.0))
+        assertNull(Eta.estimate(1_000_000, 10_000.0))
+        assertNull(Eta.estimate(0, 1_000_000.0))
     }
 
     @Test
     fun seconds() {
-        assertEquals("~12 dtk lagi", Eta.formatEta(1_200_000, 100_000.0))
-        assertEquals("~59 dtk lagi", Eta.formatEta(5_900_000, 100_000.0))
+        assertEquals(Eta.Span.Seconds(12), Eta.estimate(1_200_000, 100_000.0))
+        assertEquals(Eta.Span.Seconds(59), Eta.estimate(5_900_000, 100_000.0))
     }
 
     @Test
     fun minutes_and_seconds() {
-        assertEquals("~2 mnt 10 dtk lagi", Eta.formatEta(13_000_000, 100_000.0))
-        assertEquals("~59 mnt 59 dtk lagi", Eta.formatEta(359_900_000, 100_000.0))
+        assertEquals(Eta.Span.Minutes(2, 10), Eta.estimate(13_000_000, 100_000.0))
+        assertEquals(Eta.Span.Minutes(59, 59), Eta.estimate(359_900_000, 100_000.0))
     }
 
     @Test
     fun hours_for_a_very_large_file() {
-        assertEquals("~1 jam 1 mnt lagi", Eta.formatEta(366_000_000, 100_000.0))
+        assertEquals(Eta.Span.Hours(1, 1), Eta.estimate(366_000_000, 100_000.0))
     }
 
     @Test

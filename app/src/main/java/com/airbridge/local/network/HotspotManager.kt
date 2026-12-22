@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.airbridge.local.R
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
@@ -106,7 +107,8 @@ class HotspotManager(private val context: Context) {
                         }
 
                         override fun onFailed(reason: Int) {
-                            val msg = HotspotFailure.message(reason)
+                            val failure = HotspotFailure.message(reason)
+                            val msg = context.getString(failure.resId, *failure.args.toTypedArray())
                             InMemoryNfcDiagnostics.record(
                                 "Hotspot",
                                 "startLocalOnlyHotspot gagal: kode=$reason • $msg"
@@ -125,7 +127,7 @@ class HotspotManager(private val context: Context) {
                 InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: izin ditolak")
                 if (cont.isActive) {
                     cont.resumeWithException(
-                        IllegalStateException("Izin Wi-Fi / Lokasi belum diberikan. Mohon izinkan terlebih dahulu.")
+                        IllegalStateException(context.getString(R.string.hotspot_permission_needed))
                     )
                 }
             } catch (e: Exception) {

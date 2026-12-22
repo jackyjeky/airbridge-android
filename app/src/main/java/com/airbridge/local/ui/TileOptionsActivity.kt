@@ -33,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.airbridge.local.MainActivity
+import com.airbridge.local.R
 import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.ReceiveVisibilityPrefs
@@ -101,7 +103,7 @@ class TileOptionsActivity : ComponentActivity() {
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = if (active) "Aktif" else "Mati",
+                                        text = if (active) stringResource(R.string.tile_active) else stringResource(R.string.tile_off),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -129,10 +131,10 @@ class TileOptionsActivity : ComponentActivity() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                                        if (option.subtitle.isNotEmpty()) {
+                                        Text(stringResource(option.titleRes), style = MaterialTheme.typography.bodyLarge)
+                                        option.subtitleRes?.let { subtitle ->
                                             Text(
-                                                text = option.subtitle,
+                                                text = stringResource(subtitle),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )

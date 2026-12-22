@@ -2,6 +2,7 @@ package com.airbridge.local.server
 
 import android.content.Context
 import android.net.Uri
+import com.airbridge.local.R
 import com.airbridge.local.model.IncomingFileMeta
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.SharedFileItem
@@ -926,7 +927,7 @@ class AirBridgeServer(
                 lastError = e
             }
         }
-        throw lastError ?: IllegalStateException("Gagal menjalankan server HTTP lokal")
+        throw lastError ?: IllegalStateException(appContext.getString(R.string.server_start_failed))
     }
 
     fun stop() {

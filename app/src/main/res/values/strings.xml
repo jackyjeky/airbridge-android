@@ -168,4 +168,41 @@
     <string name="update_no_internet">No internet. Updating needs a connection to GitHub.</string>
     <string name="update_release_unreadable">Release info could not be read from GitHub.</string>
     <string name="update_check_failed">Could not check for updates.</string>
+
+    <!-- Quick Settings tile, receive modes, ETA, notifications and share sheet -->
+    <string name="eta_seconds">~%1$ds left</string>
+    <string name="eta_minutes">~%1$dm %2$ds left</string>
+    <string name="eta_hours">~%1$dh %2$dm left</string>
+    <string name="visibility_off_title">Receive Off</string>
+    <string name="visibility_pin_title">Private (PIN required)</string>
+    <string name="visibility_pin_subtitle">4-digit PIN required &amp; confirmation</string>
+    <string name="visibility_everyone_title">Everyone (10 minutes)</string>
+    <string name="visibility_everyone_subtitle">No PIN, turns off automatically after 10 minutes</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_sending">Sending...</string>
+    <string name="tile_receiving">Receiving...</string>
+    <string name="tile_private">Private</string>
+    <string name="tile_10_min">10 minutes</string>
+    <string name="tile_active">Active</string>
+    <string name="hotspot_no_channel">Wi-Fi channel is busy. Turn off Personal Hotspot or other Wi-Fi, then try again.</string>
+    <string name="hotspot_incompatible">Personal Hotspot is on. AirBridge will try to use it.</string>
+    <string name="hotspot_disallowed">The system does not allow a local hotspot. Check the Hotspot settings or the carrier policy.</string>
+    <string name="hotspot_generic">Could not start the local hotspot. Try again.</string>
+    <string name="hotspot_failed_code">Could not start the local hotspot (code %1$d).</string>
+    <string name="hotspot_permission_needed">Wi-Fi / Location permission has not been granted. Please allow it first.</string>
+    <string name="notification_title_active">AirBridge Active</string>
+    <string name="notification_idle">Local transfer server active (no mobile data)</string>
+    <string name="notification_stop">Stop</string>
+    <string name="notification_channel_name">AirBridge Local Transfer</string>
+    <string name="notification_channel_desc">Keeps the Wi-Fi connection and the local server alive during a transfer</string>
+    <string name="share_unreadable_title">File cannot be read</string>
+    <string name="share_unreadable_body">The file may still be in the cloud or has been moved. Download it in the Gallery first, then share it again.</string>
+    <string name="share_keep_running">Transfer keeps running in the notification</string>
+    <string name="share_sheet_title">Send via AirBridge</string>
+    <string name="share_summary">%1$d files • %2$s • 0%% compression</string>
+    <string name="toast_file_unavailable">File is no longer available</string>
+    <string name="toast_no_app_for_file">No app can open this file</string>
+    <string name="toast_source_unavailable">Source file is no longer available</string>
+    <string name="toast_copied">Copied</string>
+    <string name="server_start_failed">Could not start the local HTTP server</string>
 </resources>

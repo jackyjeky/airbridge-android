@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -111,18 +112,18 @@ class ShareActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "File tidak bisa dibaca",
+                                text = stringResource(R.string.share_unreadable_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "File mungkin masih di cloud atau sudah dipindahkan. Coba unduh dulu di Galeri, lalu bagikan lagi.",
+                                text = stringResource(R.string.share_unreadable_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(14.dp))
-                            Button(onClick = { finish() }) { Text("Tutup") }
+                            Button(onClick = { finish() }) { Text(stringResource(R.string.close)) }
                         }
                     }
                 }
@@ -136,6 +137,7 @@ class ShareActivity : ComponentActivity() {
             AirBridgeTheme {
                 val uiState by TransferController.uiState.collectAsState()
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                val keepRunningText = stringResource(R.string.share_keep_running)
 
                 // The screen stays on only while a transfer needs it.
                 LaunchedEffect(uiState.phase, uiState.serverUrl) {
@@ -162,7 +164,7 @@ class ShareActivity : ComponentActivity() {
                         } else {
                             Toast.makeText(
                                 this,
-                                "Transfer tetap berjalan di notifikasi",
+                                keepRunningText,
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -192,7 +194,7 @@ class ShareActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "Kirim via AirBridge",
+                                text = stringResource(R.string.share_sheet_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -201,7 +203,11 @@ class ShareActivity : ComponentActivity() {
                                 Spacer(Modifier.height(4.dp))
                                 val total = uiState.filesToSend.sumOf { it.size }
                                 Text(
-                                    text = "${uiState.filesToSend.size} file • ${formatFileSize(total)} • 0% Kompresi",
+                                    text = stringResource(
+                                        R.string.share_summary,
+                                        uiState.filesToSend.size,
+                                        formatFileSize(total)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -234,7 +240,7 @@ class ShareActivity : ComponentActivity() {
                                     TransferController.stopSession(this@ShareActivity)
                                     finish()
                                 }) {
-                                    Text("Tutup")
+                                    Text(stringResource(R.string.close))
                                 }
                             }
                         }
