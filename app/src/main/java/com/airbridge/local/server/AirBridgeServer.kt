@@ -25,7 +25,6 @@ import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.receiveText
 import io.ktor.server.request.httpMethod
@@ -53,7 +52,6 @@ import java.io.BufferedOutputStream
 import java.io.FileInputStream
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipOutputStream
 
 interface ServerCallbacks {
@@ -66,6 +64,7 @@ interface ServerCallbacks {
     fun getApprovalStatus(transferId: String): String
     fun onIncomingUploadStarted(fileName: String)
     fun onIncomingFileSaved(uri: Uri?)
+    fun onIncomingBatchFileCompleted(transferId: String)
     fun onIncomingUploadCompleted()
     fun onPeerConnected(peerName: String)
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
@@ -97,8 +96,8 @@ class AirBridgeServer(
     private val pin: String? = null
 ) {
     private var engine: CIOApplicationEngine? = null
-    private val thumbCache = ConcurrentHashMap<String, ByteArray>()
-    private var activePort: Int = 8080
+    /** Bounded thumbnails: at most 24 MB, the oldest unused one goes first. */
+    private val thumbCache = ByteLruCache(24 * 1024 * 1024)
 
     private val streamBufferSize = StreamBuffers.IO_BYTES
 
@@ -524,9 +523,9 @@ class AirBridgeServer(
                             val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
                                 ?: return@get call.respond(HttpStatusCode.NotFound)
 
-                            val bytes = thumbCache[id] ?: withContext(Dispatchers.IO) {
+                            val bytes = thumbCache.get(id) ?: withContext(Dispatchers.IO) {
                                 FileResolver.generatePreviewThumbnail(appContext, item)?.also {
-                                    thumbCache[id] = it
+                                    thumbCache.put(id, it)
                                 }
                             }
                             if (bytes != null) {
@@ -688,7 +687,11 @@ class AirBridgeServer(
                             }
                             val body = call.readSmallBody()
                                 ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")
-                            val json = JSONObject(body)
+                            val json = try {
+                                JSONObject(body)
+                            } catch (_: Exception) {
+                                return@post call.respond(HttpStatusCode.BadRequest, "JSON tidak valid")
+                            }
                             val typed = json.optString("senderName").trim()
                             val senderName = if (typed.isEmpty() || DeviceDetector.isGeneric(typed)) {
                                 peerLabel(call)
@@ -771,7 +774,18 @@ class AirBridgeServer(
                         post("/api/upload/chunk/init") {
                             val body = call.readSmallBody()
                                 ?: return@post call.respond(HttpStatusCode.PayloadTooLarge, "Metadata terlalu besar")
-                            val json = JSONObject(body)
+                            val json = try {
+                                JSONObject(body)
+                            } catch (_: Exception) {
+                                return@post call.respond(HttpStatusCode.BadRequest, "JSON tidak valid")
+                            }
+                            val transferId = json.optString("transferId")
+                            UploadGate.refusal(
+                                callbacks.getCurrentState().mode,
+                                callbacks.getApprovalStatus(transferId)
+                            )?.let {
+                                return@post call.respond(HttpStatusCode(it.status, it.message), it.message)
+                            }
                             val fingerprint = json.optString("fingerprint").take(120)
                             val fileName = json.optString("fileName", "airbridge_${System.currentTimeMillis()}")
                             val mime = json.optString("mimeType", "application/octet-stream")
@@ -780,6 +794,7 @@ class AirBridgeServer(
                             if (fingerprint.isEmpty() || totalBytes <= 0L || chunkSize <= 0) {
                                 return@post call.respond(HttpStatusCode.BadRequest, "Parameter chunk tidak lengkap")
                             }
+                            callbacks.onIncomingUploadStarted(fileName)
                             val answer = PartialUploads.init(
                                 appContext,
                                 json.optString("uploadId"),
@@ -796,6 +811,13 @@ class AirBridgeServer(
                         put("/api/upload/chunk/{uploadId}") {
                             val id = call.parameters["uploadId"]
                                 ?: return@put call.respond(HttpStatusCode.BadRequest)
+                            val transferId = call.request.queryParameters["transferId"].orEmpty()
+                            UploadGate.refusal(
+                                callbacks.getCurrentState().mode,
+                                callbacks.getApprovalStatus(transferId)
+                            )?.let {
+                                return@put call.respond(HttpStatusCode(it.status, it.message), it.message)
+                            }
                             val index = call.request.queryParameters["index"]?.toIntOrNull() ?: -1
                             val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: -1L
                             val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
@@ -808,7 +830,9 @@ class AirBridgeServer(
                                 index,
                                 offset,
                                 call.receiveChannel()
-                            )) {
+                            ) { read ->
+                                callbacks.onProgressDelta(read.toLong(), null)
+                            }) {
                                 is ChunkOutcome.Written -> call.respondText(
                                     """{"ok":true,"uploadedBytes":${outcome.uploadedBytes}}""",
                                     ContentType.Application.Json
@@ -824,6 +848,13 @@ class AirBridgeServer(
                         post("/api/upload/chunk/{uploadId}/complete") {
                             val id = call.parameters["uploadId"]
                                 ?: return@post call.respond(HttpStatusCode.BadRequest)
+                            val transferId = call.request.queryParameters["transferId"].orEmpty()
+                            UploadGate.refusal(
+                                callbacks.getCurrentState().mode,
+                                callbacks.getApprovalStatus(transferId)
+                            )?.let {
+                                return@post call.respond(HttpStatusCode(it.status, it.message), it.message)
+                            }
                             val saved = PartialUploads.complete(appContext, id) { file, name, mime ->
                                 val channel = file.inputStream().toByteReadChannel()
                                 MediaSaver.saveIncomingStream(appContext, name, mime, channel) { written ->
@@ -837,7 +868,8 @@ class AirBridgeServer(
                                 )
                             } else {
                                 callbacks.onIncomingFileSaved(saved)
-                                callbacks.onIncomingUploadCompleted()
+                                // The batch finishes only after every file, not file #1.
+                                callbacks.onIncomingBatchFileCompleted(transferId)
                                 call.respondText("""{"ok":true}""", ContentType.Application.Json)
                             }
                         }
@@ -846,7 +878,6 @@ class AirBridgeServer(
                 }
                 server.start(wait = false)
                 engine = server
-                activePort = port
                 return port
             } catch (e: Exception) {
                 lastError = e

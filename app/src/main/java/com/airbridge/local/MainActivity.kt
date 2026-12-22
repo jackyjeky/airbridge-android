@@ -48,7 +48,9 @@ import com.airbridge.local.storage.TransferRecord
 import com.airbridge.local.ui.screens.MainScreen
 import com.airbridge.local.ui.theme.AirBridgeTheme
 import com.airbridge.local.update.UpdateChecker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -74,9 +76,31 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        permissionsDenied.value = result.values.any { granted -> !granted }
-        pendingAction?.invoke()
+        val granted = requiredPermissionsGranted(result)
+        permissionsDenied.value = !granted
+        // Never start a transfer that cannot work.
+        if (granted) pendingAction?.invoke()
         pendingAction = null
+    }
+
+    /** Notifications are optional; the Wi-Fi / location grant is not. */
+    private fun requiredPermissionsGranted(result: Map<String, Boolean>): Boolean {
+        val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            Manifest.permission.ACCESS_FINE_LOCATION
+        }
+        return result[required] != false
+    }
+
+    private fun requiredPermissionMissing(): Boolean {
+        val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            Manifest.permission.ACCESS_FINE_LOCATION
+        }
+        return ContextCompat.checkSelfPermission(this, required) !=
+            PackageManager.PERMISSION_GRANTED
     }
 
     private val pickMediaLauncher = registerForActivityResult(
@@ -107,7 +131,12 @@ class MainActivity : ComponentActivity() {
                 var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
                 var updateStatus by remember { mutableStateOf<UpdateCheckResult>(UpdateCheckResult.Idle) }
                 var requirePin by remember { mutableStateOf(prefs.getBoolean(REQUIRE_PIN, false)) }
-                var history by remember { mutableStateOf(TransferHistoryStore.from(this@MainActivity).load()) }
+                var history by remember { mutableStateOf(emptyList<TransferRecord>()) }
+                LaunchedEffect(Unit) {
+                    history = withContext(Dispatchers.IO) {
+                        TransferHistoryStore.from(this@MainActivity).load()
+                    }
+                }
                 var historyOpen by remember { mutableStateOf(false) }
                 var batteryIgnored by remember {
                     mutableStateOf(isBatteryOptimizationIgnored(this@MainActivity))
@@ -120,6 +149,10 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             batteryIgnored = isBatteryOptimizationIgnored(this@MainActivity)
+                            // Re-check only if the card was already shown.
+                            if (permissionsDenied.value) {
+                                permissionsDenied.value = requiredPermissionMissing()
+                            }
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)

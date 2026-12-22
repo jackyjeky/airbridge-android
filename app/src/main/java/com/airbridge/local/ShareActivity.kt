@@ -71,8 +71,13 @@ class ShareActivity : ComponentActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        startPending()
+    ) { result ->
+        val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            Manifest.permission.ACCESS_FINE_LOCATION
+        }
+        if (result[required] != false) startPending() else finish()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -80,6 +85,11 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         pendingUris = extractSharedUris(intent)
+        // Text sharing is gone: a text-only share closes quietly.
+        if (pendingUris.isEmpty() && !intent.getCharSequenceExtra(Intent.EXTRA_TEXT).isNullOrBlank()) {
+            finish()
+            return
+        }
         unreadable = SharePayload.modeFor(pendingUris.size) == SharePayloadMode.EMPTY
 
         if (unreadable) {

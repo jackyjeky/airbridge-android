@@ -123,7 +123,8 @@ object PartialUploads {
         id: String,
         index: Int,
         offset: Long,
-        channel: ByteReadChannel
+        channel: ByteReadChannel,
+        onProgress: (Int) -> Unit = {}
     ): ChunkOutcome {
         if (!UUID_PATTERN.matches(id)) return ChunkOutcome.NotFound
         val folder = live[id] ?: return ChunkOutcome.NotFound
@@ -163,6 +164,7 @@ object PartialUploads {
                     if (read > 0) {
                         out.write(buffer, 0, read)
                         room -= read
+                        onProgress(read)
                     }
                 }
             }
