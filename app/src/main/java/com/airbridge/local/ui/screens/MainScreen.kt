@@ -101,7 +101,9 @@ import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
+import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.network.WifiBandReader
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.nfc.IosCoreNfcSimulator
@@ -1045,6 +1047,9 @@ private fun DiagnosticsSheet(
                 InMemoryNfcDiagnostics.lastPreferredServiceResult()?.toString() ?: "belum dipanggil"
             )
             DiagnosticRow("nfcHeld", InMemoryNfcDiagnostics.isHeld().toString())
+            DiagnosticRow("Band Wi-Fi", WifiBandReader.currentLabel(context))
+            DiagnosticRow("Throughput terakhir", speedLabel(TransferMetrics.lastAverageBytesPerSec))
+            DiagnosticRow("Puncak throughput", speedLabel(TransferMetrics.peakBytesPerSec))
             DiagnosticRow(
                 "URL sesi",
                 activeUrl?.let { InMemoryNfcDiagnostics.sanitize(it) } ?: "tidak ada (pakai URL uji)"
@@ -1172,6 +1177,11 @@ private fun DiagnosticsSheet(
                             appendLine("AirBridge $installedVersion (${BuildConfig.VERSION_CODE})")
                             appendLine("NFC: ${if (adapter == null) "tidak ada" else if (adapter?.isEnabled == true) "aktif" else "mati"}")
                             appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
+                            appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
+                            appendLine(
+                                "Throughput: rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +
+                                    " puncak=${speedLabel(TransferMetrics.peakBytesPerSec)}"
+                            )
                             simulation?.let { r ->
                                 appendLine("Self-test: ${r.passedCount}/${r.steps.size} lulus")
                                 appendLine("URL decode: ${r.decodedUrl ?: "-"}")
@@ -1229,3 +1239,6 @@ private fun DiagnosticRow(label: String, value: String) {
 
 private fun clock(atMs: Long): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(atMs))
+
+private fun speedLabel(bytesPerSec: Long): String =
+    if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "belum ada"

@@ -5,6 +5,7 @@ import android.net.Uri
 import com.airbridge.local.model.IncomingFileMeta
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.SharedFileItem
+import com.airbridge.local.model.StreamBuffers
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
@@ -92,7 +93,7 @@ class AirBridgeServer(
     private val thumbCache = ConcurrentHashMap<String, ByteArray>()
     private var activePort: Int = 8080
 
-    private val streamBufferSize = 256 * 1024 // 256 KB high-speed Wi-Fi buffer
+    private val streamBufferSize = StreamBuffers.IO_BYTES
 
     /** Bad PIN tries for this session, shared by every endpoint. */
     private val pinFailures = PinLimiter()
@@ -276,7 +277,7 @@ class AirBridgeServer(
             override val status: HttpStatusCode? =
                 if (range != null) HttpStatusCode.PartialContent else null
             override val contentType: ContentType = parsedType
-            override val contentLength: Long? = length.takeIf { it > 0L }
+            override val contentLength: Long? = length
 
             override suspend fun writeTo(channel: ByteWriteChannel) {
                 var written = 0L

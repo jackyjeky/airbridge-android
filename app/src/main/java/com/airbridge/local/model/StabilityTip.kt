@@ -12,12 +12,6 @@ object StabilityTip {
 object PeerFilter {
 
     /** True for another host in the same /24: not us, not the network or broadcast address. */
-    fun isCandidate(candidateIp: String, selfIp: String): Boolean {
-        val candidate = candidateIp.split('.')
-        val self = selfIp.split('.')
-        if (candidate.size != 4 || self.size != 4) return false
-        if (candidate.take(3) != self.take(3)) return false
-        val last = candidate[3].toIntOrNull() ?: return false
-        return last in 1..254 && candidateIp != selfIp
-    }
+    fun isCandidate(candidateIp: String, selfIp: String): Boolean =
+        HotspotSubnet.sameSubnet(candidateIp, selfIp)
 }

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.airbridge.local.model.StreamBuffers
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,7 +16,7 @@ import java.io.FileOutputStream
 
 object MediaSaver {
 
-    private const val STREAM_BUFFER_SIZE = 256 * 1024 // 256 KB buffer untuk kecepatan 5 GHz
+    private const val STREAM_BUFFER_SIZE = StreamBuffers.IO_BYTES
 
     suspend fun saveIncomingStream(
         context: Context,

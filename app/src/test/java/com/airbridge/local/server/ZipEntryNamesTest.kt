@@ -18,12 +18,17 @@ class ZipEntryNamesTest {
 
     @Test
     fun path_traversal_cannot_survive() {
-        val used = mutableSetOf<String>()
-        assertEquals("_.._etc_passwd", ZipEntryNames.unique("../../etc/passwd", used))
-        assertEquals("_.._evil.txt", ZipEntryNames.unique("..\\..\\evil.txt", used))
-        assertEquals("file", ZipEntryNames.unique("..", used))
-        assertEquals("file", ZipEntryNames.unique("   ", used))
-        for (name in used) {
+        val cases = listOf(
+            "../../etc/passwd" to "_.._etc_passwd",
+            "..\\..\\evil.txt" to "_.._evil.txt",
+            ".." to "file",
+            "   " to "file",
+            "/absolute/path.jpg" to "_absolute_path.jpg"
+        )
+        for ((raw, expected) in cases) {
+            val used = mutableSetOf<String>()
+            val name = ZipEntryNames.unique(raw, used)
+            assertEquals(raw, expected, name)
             assertFalse(name, name.contains('/'))
             assertFalse(name, name.contains('\\'))
             assertFalse(name, name.startsWith('.'))

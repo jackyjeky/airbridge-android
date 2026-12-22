@@ -2,9 +2,9 @@ package com.airbridge.local.server
 
 import android.content.Context
 import android.net.Uri
+import com.airbridge.local.model.StreamBuffers
 import com.airbridge.local.storage.SafePaths
-import com.airbridge.local.storage.StorageSpace
-import io.ktor.utils.io.ByteReadChannel
+import com.airbridge.local.storage.StorageSpaceimport io.ktor.utils.io.ByteReadChannel
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
@@ -33,7 +33,7 @@ object PartialUploads {
     private const val MAX_PARALLEL_WRITES = 2
     private const val META = "meta.json"
     private const val DATA = "data.part"
-    private const val BUFFER = 256 * 1024
+    private const val BUFFER = StreamBuffers.IO_BYTES
     private val UUID_PATTERN =
         Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 

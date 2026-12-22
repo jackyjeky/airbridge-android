@@ -5,12 +5,16 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+import com.airbridge.local.model.StreamBuffers
+
 /** Writes ZIP entries with the Store method (0% compression), byte for byte. */
 object StoredZip {
 
     /**
      * Adds `name` as a STORED entry. `open` is called twice, so a big file is
      * never held in memory: once to measure its size and CRC, once to write it.
+     * A single pass would need a data descriptor, which iOS Files does not
+     * reliably accept for STORED entries, so the known-good double read stays.
      * `onChunk` hears every written length, for progress.
      */
     fun putEntry(
@@ -19,7 +23,7 @@ object StoredZip {
         open: () -> InputStream?,
         onChunk: (Int) -> Unit = {}
     ) {
-        val buffer = ByteArray(256 * 1024)
+        val buffer = StreamBuffers.newBuffer()
         var size = 0L
         val crc = CRC32()
         open()?.use { input ->
