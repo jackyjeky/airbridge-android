@@ -26,7 +26,10 @@ class AirBridgeNfcService : HostApduService() {
 
     override fun onCreate() {
         super.onCreate()
-        InMemoryNfcDiagnostics.record("NFC service", "onCreate")
+        InMemoryNfcDiagnostics.recordServiceAlive(
+            true,
+            "onCreate • nfcHeld=${InMemoryNfcDiagnostics.isHeld()}"
+        )
     }
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
@@ -76,7 +79,10 @@ class AirBridgeNfcService : HostApduService() {
     }
 
     override fun onDestroy() {
-        InMemoryNfcDiagnostics.record("NFC service", "onDestroy")
+        InMemoryNfcDiagnostics.recordServiceAlive(
+            false,
+            "onDestroy • nfcHeld=${InMemoryNfcDiagnostics.isHeld()}"
+        )
         super.onDestroy()
     }
 

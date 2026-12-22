@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.Lifecycle
 import com.airbridge.local.model.SharePayload
 import com.airbridge.local.model.SharePayloadMode
 import com.airbridge.local.model.TransferPhase
@@ -68,6 +67,8 @@ class ShareActivity : ComponentActivity() {
     private var unreadable = false
     /** Whether this window holds the NFC HCE preference right now. */
     private var nfcHeld = false
+    /** The real foreground state, set directly in onResume / onPause. */
+    private var resumed = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -274,10 +275,13 @@ class ShareActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        // The OS does not persist the preferred service: claim it on every resume.
         updateNfcPreference()
     }
 
     override fun onPause() {
+        resumed = false
         super.onPause()
         if (nfcHeld) {
             NfcSupport.release(this, "onPause")
@@ -296,7 +300,7 @@ class ShareActivity : ComponentActivity() {
 
     /** Holds NFC exactly while a session URL is offered, and only while visible. */
     private fun updateNfcPreference() {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (!resumed) return
         if (ActiveNfcSession.current() != null) {
             nfcHeld = NfcSupport.hold(this)
         } else if (nfcHeld) {

@@ -1089,8 +1089,9 @@ private fun DiagnosticsSheet(
                 InMemoryNfcDiagnostics.lastPreferredServiceResult()?.toString() ?: "belum dipanggil"
             )
             DiagnosticRow("nfcHeld", InMemoryNfcDiagnostics.isHeld().toString())
+            DiagnosticRow("serviceAlive", InMemoryNfcDiagnostics.isServiceAlive().toString())
             DiagnosticRow("HCE hardware", if (hceHardware) "ada" else "tidak ada")
-            DiagnosticRow(
+            DiagnosticBlock(
                 "Service HCE",
                 "${component.flattenToShortString()} • " +
                     if (serviceResolved) "terdaftar" else "TIDAK ditemukan"
@@ -1230,6 +1231,7 @@ private fun DiagnosticsSheet(
                             appendLine("NFC: ${if (adapter == null) "tidak ada" else if (adapter?.isEnabled == true) "aktif" else "mati"}")
                             appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
                             appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
+                            appendLine("NFC preference: nfcHeld=${InMemoryNfcDiagnostics.isHeld()} • serviceAlive=${InMemoryNfcDiagnostics.isServiceAlive()}")
                             appendLine("HCE AID terdaftar: $aidsLabel")
                             appendLine("HCE default AID: $defaultForAid • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
@@ -1288,6 +1290,28 @@ private fun DiagnosticRow(label: String, value: String) {
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End
+        )
+    }
+}
+
+/** Label on its own line, value under it: for long component names. */
+@Composable
+private fun DiagnosticBlock(label: String, value: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

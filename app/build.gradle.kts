@@ -24,8 +24,8 @@ android {
         applicationId = "com.airbridge.local"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.17.3"
+        versionCode = 22
+        versionName = "1.17.4"
 
         vectorDrawables {
             useSupportLibrary = true

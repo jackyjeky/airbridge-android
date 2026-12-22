@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var pendingAction: (() -> Unit)? = null
     /** Whether this window holds the NFC HCE preference right now. */
     private var nfcHeld = false
+    /** The real foreground state, set directly in onResume / onPause. */
+    private var resumed = false
     /** A needed permission was refused: the screen says so and links to Settings. */
     private val permissionsDenied = mutableStateOf(false)
 
@@ -335,15 +337,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         InMemoryNfcDiagnostics.record(
             "Activity",
             "onResume • URL=${if (ActiveNfcSession.current() == null) "kosong" else "ada"} • nfcHeld=$nfcHeld"
         )
+        // The OS does not persist the preferred service: claim it on every resume.
         updateNfcPreference()
     }
 
     override fun onPause() {
+        resumed = false
         super.onPause()
+        InMemoryNfcDiagnostics.record("Activity", "onPause • nfcHeld=$nfcHeld")
         if (nfcHeld) {
             NfcSupport.release(this, "onPause")
             nfcHeld = false
@@ -352,7 +358,7 @@ class MainActivity : ComponentActivity() {
 
     /** Holds NFC exactly while a session URL is offered, and only while visible. */
     private fun updateNfcPreference() {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (!resumed) return
         if (ActiveNfcSession.current() != null) {
             nfcHeld = NfcSupport.hold(this)
         } else if (nfcHeld) {

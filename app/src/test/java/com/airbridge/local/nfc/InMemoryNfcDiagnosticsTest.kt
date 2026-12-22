@@ -58,4 +58,19 @@ class InMemoryNfcDiagnosticsTest {
         assertFalse(report.contains("192.168.232.57"))
         InMemoryNfcDiagnostics.clear()
     }
+
+    @Test
+    fun the_service_lifecycle_is_separate_from_the_preference() {
+        InMemoryNfcDiagnostics.clear()
+        assertFalse(InMemoryNfcDiagnostics.isServiceAlive())
+        InMemoryNfcDiagnostics.recordServiceAlive(true, "onCreate")
+        assertTrue(InMemoryNfcDiagnostics.isServiceAlive())
+        InMemoryNfcDiagnostics.recordPreferredService(true)
+        assertTrue(InMemoryNfcDiagnostics.isHeld())
+        // The service instance can go while the HCE preference stays set.
+        InMemoryNfcDiagnostics.recordServiceAlive(false, "onDestroy")
+        assertFalse(InMemoryNfcDiagnostics.isServiceAlive())
+        assertTrue(InMemoryNfcDiagnostics.isHeld())
+        InMemoryNfcDiagnostics.clear()
+    }
 }

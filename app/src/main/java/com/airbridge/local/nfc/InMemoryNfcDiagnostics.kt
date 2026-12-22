@@ -25,6 +25,10 @@ object InMemoryNfcDiagnostics {
     @Volatile
     private var lastHeld: Boolean = false
 
+    /** Whether an AirBridgeNfcService instance exists right now (not the HCE preference). */
+    @Volatile
+    private var serviceAlive: Boolean = false
+
     @Synchronized
     fun record(kind: String, detail: String) {
         events.addLast(Event(System.currentTimeMillis(), kind, detail))
@@ -41,6 +45,14 @@ object InMemoryNfcDiagnostics {
         lastHeld = false
         record("unsetPreferredService", reason)
     }
+
+    /** The service instance came or went. The preference is a separate flag. */
+    fun recordServiceAlive(alive: Boolean, detail: String) {
+        serviceAlive = alive
+        record("NFC service", detail)
+    }
+
+    fun isServiceAlive(): Boolean = serviceAlive
 
     fun recordApdu(apdu: ByteArray, response: ByteArray) {
         val cla = apdu.getOrNull(0)?.toInt()?.and(0xFF) ?: 0
@@ -67,6 +79,7 @@ object InMemoryNfcDiagnostics {
         events.clear()
         lastPreferredService = null
         lastHeld = false
+        serviceAlive = false
     }
 
     /** A short text report; session tokens and PINs are masked. */
@@ -75,7 +88,7 @@ object InMemoryNfcDiagnostics {
         val lines = ArrayList<String>()
         lines += "AirBridge NFC diagnostics"
         lines += "setPreferredService terakhir: ${lastPreferredService?.toString() ?: "-"}"
-        lines += "nfcHeld: $lastHeld"
+        lines += "nfcHeld: $lastHeld • serviceAlive: $serviceAlive"
         lines += snapshot().map { event ->
             "${time.format(Date(event.atMs))}  ${event.kind}: ${sanitize(event.detail)}"
         }
