@@ -907,7 +907,7 @@ private const val MAX_CHUNK_BYTES = 16 * 1024 * 1024
 
 /** What a wrong or missing session token shows. */
 private const val INVALID_SESSION_PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AirBridge</title>
 <style>
   :root { color-scheme: light dark; }
