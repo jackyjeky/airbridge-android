@@ -7,9 +7,13 @@ import android.nfc.NfcAdapter
 import android.nfc.NfcManager
 import android.nfc.cardemulation.CardEmulation
 import android.os.Build
+import android.util.Log
+import com.airbridge.local.BuildConfig
 
 /** NFC hardware and the HCE preference, safely absent on phones without NFC. */
 object NfcSupport {
+
+    private const val TAG = "AirBridgeNFC"
 
     @Suppress("DEPRECATION")
     fun adapter(context: Context): NfcAdapter? =
@@ -22,20 +26,30 @@ object NfcSupport {
     /**
      * Makes AirBridge's HCE service the preferred one while a session waits: a
      * tap then opens the session URL. Without NFC this does nothing.
+     * Returns what `setPreferredService` answered (false on refusal).
      */
-    fun hold(activity: Activity) {
-        val adapter = adapter(activity) ?: return
-        runCatching {
+    fun hold(activity: Activity): Boolean {
+        val adapter = adapter(activity) ?: return false
+        val result = runCatching {
             CardEmulation.getInstance(adapter).setPreferredService(
                 activity,
                 ComponentName(activity, AirBridgeNfcService::class.java)
             )
+        }.getOrDefault(false)
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "setPreferredService -> $result")
         }
+        return result
     }
 
     /** Gives NFC back to its normal behaviour. */
     fun release(activity: Activity) {
         val adapter = adapter(activity) ?: return
-        runCatching { CardEmulation.getInstance(adapter).unsetPreferredService(activity) }
+        val result = runCatching {
+            CardEmulation.getInstance(adapter).unsetPreferredService(activity)
+        }
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "unsetPreferredService -> ${result.isSuccess}")
+        }
     }
 }

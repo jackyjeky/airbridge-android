@@ -73,10 +73,70 @@ class Type4TagSessionTest {
             session.process(apdu(0x00, 0xCA, 0x00, 0x00, 0x00), url)
         )
         assertArrayEquals(Type4TagSession.SW_NOT_FOUND, read(0, 10))
-        // Past the end of the file.
+        // Past the end of the file: a bad offset, not a missing file.
         selectAid()
         selectFile(0xE1, 0x04)
-        assertArrayEquals(Type4TagSession.SW_NOT_FOUND, read(9_999, 10))
+        assertArrayEquals(Type4TagSession.SW_WRONG_P1P2, read(9_999, 10))
+    }
+
+    @Test
+    fun select_aid_accepts_p2_0c_and_a_trailing_le() {
+        val aid = intArrayOf(0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01)
+        // With Le = 00 and P2 = 0C, as iOS sends it.
+        assertArrayEquals(
+            Type4TagSession.SW_OK,
+            session.process(apdu(0x00, 0xA4, 0x04, 0x0C, 0x07, *aid, 0x00), url)
+        )
+        // Without Le and with P2 = 00.
+        assertArrayEquals(
+            Type4TagSession.SW_OK,
+            session.process(apdu(0x00, 0xA4, 0x04, 0x00, 0x07, *aid), url)
+        )
+    }
+
+    @Test
+    fun select_file_accepts_p2_00_and_0c_with_a_trailing_le() {
+        selectAid()
+        assertArrayEquals(
+            Type4TagSession.SW_OK,
+            session.process(apdu(0x00, 0xA4, 0x00, 0x00, 0x02, 0xE1, 0x03, 0x00), url)
+        )
+        assertArrayEquals(
+            Type4TagSession.SW_OK,
+            session.process(apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x04, 0x00), url)
+        )
+        assertEquals(Type4TagSession.Selected.NDEF, session.selected)
+    }
+
+    @Test
+    fun read_binary_with_le_zero_is_256_clamped_to_the_rest() {
+        selectAid()
+        selectFile(0xE1, 0x04)
+        val file = NdefUrlEncoder.buildNdefFile(url)
+        val offset = file.size - 5
+        val answer = read(offset, 0)
+        // Only the 5 bytes left, not 256 and not 0.
+        assertEquals(5 + 2, answer.size)
+        assertArrayEquals(file.copyOfRange(offset, file.size), answer.copyOfRange(0, 5))
+        assertArrayEquals(
+            Type4TagSession.SW_OK,
+            answer.copyOfRange(answer.size - 2, answer.size)
+        )
+        // A short file (the 15-byte CC) is cut to its own length.
+        selectFile(0xE1, 0x03)
+        assertEquals(15 + 2, read(0, 0).size)
+    }
+
+    @Test
+    fun an_unknown_aid_keeps_the_current_selection() {
+        selectAid()
+        selectFile(0xE1, 0x04)
+        val unknown = apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x02, 0x00)
+        assertArrayEquals(Type4TagSession.SW_NOT_FOUND, session.process(unknown, url))
+        assertEquals(Type4TagSession.Selected.NDEF, session.selected)
+        // The selected NDEF file still answers after the failed SELECT.
+        val answer = read(0, 2)
+        assertEquals(2 + 2, answer.size)
     }
 
     @Test

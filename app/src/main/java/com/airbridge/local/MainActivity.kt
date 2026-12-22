@@ -38,6 +38,7 @@ import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.StabilityTip
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
+import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.TransferController
@@ -125,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 // The screen stays on only while a transfer needs it.
                 LaunchedEffect(uiState.phase) {
                     keepScreenOn(uiState.phase)
-                    updateNfcPreference(uiState.phase)
+                    updateNfcPreference()
                 }
 
                 // One silent check per launch, at most once a day, only with real internet.
@@ -333,7 +334,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        updateNfcPreference(TransferController.uiState.value.phase)
+        updateNfcPreference()
     }
 
     override fun onPause() {
@@ -344,12 +345,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Holds NFC only while the session waits for a tap, and only while visible. */
-    private fun updateNfcPreference(phase: TransferPhase) {
+    /** Holds NFC exactly while a session URL is offered, and only while visible. */
+    private fun updateNfcPreference() {
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        if (phase == TransferPhase.WAITING_CONNECTION) {
-            NfcSupport.hold(this)
-            nfcHeld = true
+        if (ActiveNfcSession.current() != null) {
+            nfcHeld = NfcSupport.hold(this)
         } else if (nfcHeld) {
             NfcSupport.release(this)
             nfcHeld = false

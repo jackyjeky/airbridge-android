@@ -48,6 +48,7 @@ import com.airbridge.local.model.SharePayload
 import com.airbridge.local.model.SharePayloadMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.components.ActiveSessionPanel
@@ -136,7 +137,7 @@ class ShareActivity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
-                    updateNfcPreference(uiState.phase)
+                    updateNfcPreference()
                 }
 
                 ModalBottomSheet(
@@ -273,7 +274,7 @@ class ShareActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        updateNfcPreference(TransferController.uiState.value.phase)
+        updateNfcPreference()
     }
 
     override fun onPause() {
@@ -293,12 +294,11 @@ class ShareActivity : ComponentActivity() {
         )
     }
 
-    /** Holds NFC only while the session waits for a tap, and only while visible. */
-    private fun updateNfcPreference(phase: TransferPhase) {
+    /** Holds NFC exactly while a session URL is offered, and only while visible. */
+    private fun updateNfcPreference() {
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        if (phase == TransferPhase.WAITING_CONNECTION) {
-            NfcSupport.hold(this)
-            nfcHeld = true
+        if (ActiveNfcSession.current() != null) {
+            nfcHeld = NfcSupport.hold(this)
         } else if (nfcHeld) {
             NfcSupport.release(this)
             nfcHeld = false

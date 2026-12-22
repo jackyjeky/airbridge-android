@@ -2,6 +2,8 @@ package com.airbridge.local.nfc
 
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
+import android.util.Log
+import com.airbridge.local.BuildConfig
 
 /**
  * Answers an NFC reader with the current session URL as a Type 4 Tag.
@@ -14,10 +16,40 @@ class AirBridgeNfcService : HostApduService() {
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
         if (commandApdu == null) return Type4TagSession.SW_UNKNOWN
-        return session.process(commandApdu, ActiveNfcSession.current())
+        val url = ActiveNfcSession.current()
+        val response = session.process(commandApdu, url)
+        if (BuildConfig.DEBUG) {
+            logExchange(commandApdu, response, url)
+        }
+        return response
+    }
+
+    /** The APDU in, its status word out, and the NDEF sizes: never the URL itself. */
+    private fun logExchange(commandApdu: ByteArray, response: ByteArray, url: String?) {
+        val hex = commandApdu.take(16).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+        val cla = commandApdu.getOrNull(0)?.toInt()?.and(0xFF) ?: 0
+        val ins = commandApdu.getOrNull(1)?.toInt()?.and(0xFF) ?: 0
+        val p1 = commandApdu.getOrNull(2)?.toInt()?.and(0xFF) ?: 0
+        val p2 = commandApdu.getOrNull(3)?.toInt()?.and(0xFF) ?: 0
+        val lc = commandApdu.getOrNull(4)?.toInt()?.and(0xFF) ?: 0
+        val sw = response.takeLast(2).joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+        Log.d(
+            TAG,
+            "APDU cla=%02X ins=%02X p1=%02X p2=%02X lc/le=%d [%s] -> SW=%s urlLen=%d"
+                .format(cla, ins, p1, p2, lc, hex, sw, url?.length ?: 0)
+        )
+        if (ins == 0xB0 && session.selected == Type4TagSession.Selected.NDEF && url != null) {
+            val file = NdefUrlEncoder.buildNdefFile(url)
+            val nlen = ((file[0].toInt() and 0xFF) shl 8) or (file[1].toInt() and 0xFF)
+            Log.d(TAG, "NDEF file: NLEN=$nlen size=${file.size}")
+        }
     }
 
     override fun onDeactivated(reason: Int) {
         session.reset()
+    }
+
+    private companion object {
+        const val TAG = "AirBridgeNFC"
     }
 }

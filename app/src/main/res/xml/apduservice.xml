@@ -3,7 +3,7 @@
      payment cards alone; the key is preferred only while a session waits. -->
 <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/nfc_service_desc"
-    android:requireDeviceUnlock="true">
+    android:requireDeviceUnlock="false">
     <aid-group
         android:category="other"
         android:description="@string/nfc_service_desc">

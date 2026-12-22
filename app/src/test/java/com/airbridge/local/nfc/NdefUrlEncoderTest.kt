@@ -2,6 +2,7 @@ package com.airbridge.local.nfc
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NdefUrlEncoderTest {
@@ -26,6 +27,18 @@ class NdefUrlEncoderTest {
         assertEquals(0x55, message[3].toInt()) // 'U'
         assertEquals(0x03, message[4].toInt()) // http://
         assertEquals("192.168.1.5:8080/s/abc", String(message.copyOfRange(5, message.size)))
+    }
+
+    @Test
+    fun the_http_prefix_is_removed_and_never_doubled() {
+        val url = "http://192.168.43.1:8080/s/abc123"
+        val message = NdefUrlEncoder.buildUriNdefMessage(url)
+        assertEquals(0x03, message[4].toInt() and 0xFF)
+        val text = String(message.copyOfRange(5, message.size))
+        assertFalse(text.startsWith("http://"))
+        assertEquals(url.removePrefix("http://"), text)
+        // Prefix byte plus text rebuilds exactly the original URL.
+        assertEquals(url, "http://" + text)
     }
 
     @Test
