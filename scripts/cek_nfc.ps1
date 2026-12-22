@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = "Continue"
 
 if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
-    Write-Host "ADB tidak ditemukan. Pasang Android platform-tools, lalu aktifkan USB debugging." -ForegroundColor Red
+    Write-Host "ADB not found. Install Android platform-tools and enable USB debugging." -ForegroundColor Red
     exit 1
 }
 
@@ -19,21 +19,21 @@ $devices = adb devices
 $devices
 $ready = @($devices | Where-Object { $_ -match "^[0-9A-Za-z._:-]+\s+device$" })
 if ($ready.Count -eq 0) {
-    Write-Host "Tidak ada perangkat berstatus 'device'. Setujui dialog USB debugging di Xiaomi 17T." -ForegroundColor Red
+    Write-Host "No device in the 'device' state. Accept the USB debugging dialog on the phone." -ForegroundColor Red
     exit 1
 }
 
 $dump = Join-Path $env:TEMP "nfc_dump.txt"
 $log = Join-Path $env:TEMP "nfc_tap.txt"
 
-Write-Host "Mengambil dumpsys nfc..." -ForegroundColor Cyan
+Write-Host "Taking a dumpsys nfc snapshot..." -ForegroundColor Cyan
 adb shell dumpsys nfc > $dump 2>&1
 adb logcat -c
 
 Write-Host ""
 Write-Host "==================================================================" -ForegroundColor Yellow
-Write-Host " TEMPELKAN POCO F3 KE XIAOMI 17T SEKARANG (rekam $Seconds detik)..." -ForegroundColor Yellow
-Write-Host " NFC Tools di Poco: tab BACA, tempel 3 detik di kamera belakang." -ForegroundColor Yellow
+Write-Host " TAP THE OTHER PHONE ON THIS ONE NOW (recording $Seconds seconds)..." -ForegroundColor Yellow
+Write-Host " NFC Tools on the other phone: READ tab, hold 3 seconds on the back camera." -ForegroundColor Yellow
 Write-Host "==================================================================" -ForegroundColor Yellow
 Write-Host ""
 
@@ -61,4 +61,4 @@ $report | Set-Content -Path $OutFile -Encoding UTF8
 $report | ForEach-Object { Write-Host $_ }
 
 Write-Host ""
-Write-Host "Ringkasan tersimpan di $OutFile - copy-paste isinya ke chat." -ForegroundColor Green
+Write-Host "Summary saved to $OutFile - copy-paste it into the chat." -ForegroundColor Green
