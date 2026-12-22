@@ -68,6 +68,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG gates the NFC diagnostics (logcat only in debug).
+        buildConfig = true
     }
 
     packaging {
