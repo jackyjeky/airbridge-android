@@ -41,7 +41,7 @@ object NetworkUtils {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return out
             while (interfaces.hasMoreElements()) {
                 val iface = interfaces.nextElement()
-                if (!iface.isUp || iface.isLoopback) continue
+                if (iface.isLoopback) continue
                 for (ia in iface.interfaceAddresses) {
                     val addr = ia.address
                     if (addr is Inet4Address && !addr.isLoopbackAddress) {

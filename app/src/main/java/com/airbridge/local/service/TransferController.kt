@@ -453,22 +453,21 @@ object TransferController : ServerCallbacks {
         _uiState.update { it.copy(statusMessage = "Menyalakan Hotspot Lokal (0% Kuota)...") }
         val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
         val info = hm.startHotspot()
-        // Give the AP interface a moment to get its IPv4 address.
-        delay(650)
+        // startHotspot already polled for the SoftAP address (up to 6 s).
         var ip: String? = hm.softApIp
-        for (attempt in 0 until 7) {
-            if (ip != null) break
-            // A Personal Hotspot already running is the only other source.
-            // The station wlan0 address is never used for the hotspot.
+        val mode = if (ip != null) {
+            hm.detectionMode
+        } else {
+            // Only a Personal Hotspot that is already on can rescue this.
             ip = NetworkUtils.findActivePersonalHotspotIp()
-            if (ip == null) delay(350)
+            if (ip != null) "personal_hotspot" else "timeout"
         }
         val resolved = ip ?: throw IllegalStateException(
             "IP hotspot lokal tidak terbaca. Pastikan Wi-Fi/Lokasi aktif, lalu coba lagi."
         )
         InMemoryNfcDiagnostics.record(
             "Hotspot",
-            "server IP=$resolved • interface=${hm.softApInterface ?: "-"} • mode=${hm.detectionMode}"
+            "server IP=$resolved • interface=${hm.softApInterface ?: "-"} • mode=$mode"
         )
         return StartedHotspot(info, resolved)
     }

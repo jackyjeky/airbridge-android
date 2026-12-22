@@ -3,13 +3,22 @@ package com.airbridge.local.model
 /** One IPv4 address of one network interface, as the OS reports it. */
 data class Ipv4Binding(val name: String, val address: String, val prefixLength: Int)
 
+/** What the polling for the SoftAP address found. */
+data class SoftApPollResult(
+    val binding: Ipv4Binding?,
+    val polls: Int,
+    val elapsedMs: Long,
+    val after: List<Ipv4Binding>
+)
+
 /**
  * Finds the SoftAP interface that appeared when the LocalOnlyHotspot started,
  * instead of trusting the station `wlan0` address that was already there.
  */
 object HotspotInterface {
 
-    private val AP_HINTS = listOf("ap", "swlan", "softap", "tether", "wlan1", "wlan2")
+    private val AP_HINTS =
+        listOf("ap", "swlan", "softap", "tether", "wlan1", "wlan2", "wlan3", "wifi-ap", "ap_br")
 
     /** A name that looks like the Access Point side, never the plain station `wlan0`. */
     fun isApName(name: String): Boolean {
@@ -17,16 +26,28 @@ object HotspotInterface {
         return AP_HINTS.any { n.contains(it) }
     }
 
+    /** An address that could be a local AP: not loopback, not link-local. */
+    fun isUsable(binding: Ipv4Binding): Boolean =
+        !binding.address.startsWith("127.") && !binding.address.startsWith("169.254.")
+
     /**
-     * The address that was not there before the hotspot started, preferring an
-     * AP-like interface name. A pre-existing `wlan0` on the router's subnet is
-     * never returned: null means "unknown", not "use the station address".
+     * The first `(name, address)` pair that was not there before the hotspot
+     * started, preferring an AP-like name and otherwise accepting any usable
+     * new pair. A pre-existing station address is never returned.
      */
     fun softApFrom(before: List<Ipv4Binding>, after: List<Ipv4Binding>): Ipv4Binding? {
         val fresh = after.filter { candidate ->
-            before.none { it.name == candidate.name && it.address == candidate.address }
+            isUsable(candidate) &&
+                before.none { it.name == candidate.name && it.address == candidate.address }
         }
-        return fresh.firstOrNull { isApName(it.name) }
+        return fresh.firstOrNull { isApName(it.name) } ?: fresh.firstOrNull()
+    }
+
+    /** How the winner was chosen, for the diagnostics panel. */
+    fun modeOf(binding: Ipv4Binding?): String = when {
+        binding == null -> "timeout"
+        isApName(binding.name) -> "diff_named"
+        else -> "diff_any"
     }
 
     /**
@@ -39,4 +60,37 @@ object HotspotInterface {
 
     /** A multicast source worth trusting, with the same gateway rule. */
     fun isPeerSource(ip: String, selfIp: String): Boolean = isProbeable(ip, selfIp)
+}
+
+/**
+ * Repeats the interface diff for a while: HyperOS raises the SoftAP interface
+ * a moment after onStarted, so one snapshot at millisecond 0 is not enough.
+ * The sleep and clock are parameters, so the retry logic is a unit test.
+ */
+object SoftApPoller {
+
+    fun poll(
+        before: List<Ipv4Binding>,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+        intervalMs: Long = DEFAULT_INTERVAL_MS,
+        snapshot: () -> List<Ipv4Binding>,
+        sleep: (Long) -> Unit = { Thread.sleep(it) },
+        clock: () -> Long = { System.currentTimeMillis() }
+    ): SoftApPollResult {
+        val start = clock()
+        var polls = 0
+        var after: List<Ipv4Binding> = emptyList()
+        while (true) {
+            polls++
+            after = snapshot()
+            val found = HotspotInterface.softApFrom(before, after)
+            val elapsed = clock() - start
+            if (found != null) return SoftApPollResult(found, polls, elapsed, after)
+            if (elapsed >= timeoutMs) return SoftApPollResult(null, polls, elapsed, after)
+            sleep(intervalMs)
+        }
+    }
+
+    const val DEFAULT_TIMEOUT_MS = 6_000L
+    const val DEFAULT_INTERVAL_MS = 200L
 }

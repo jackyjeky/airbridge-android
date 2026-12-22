@@ -50,8 +50,7 @@ class InMemoryNfcDiagnosticsTest {
     }
 
     @Test
-    fun a_hotspot_signal_keeps_only_the_last_octet() {
-        InMemoryNfcDiagnostics.clear()
+    fun a_hotspot_signal_keeps_only_the_last_octet() {        InMemoryNfcDiagnostics.clear()
         InMemoryNfcDiagnostics.record("Hotspot", "mDNS dari ...57")
         val report = InMemoryNfcDiagnostics.report()
         assertTrue(report.contains("...57"))
@@ -71,6 +70,18 @@ class InMemoryNfcDiagnosticsTest {
         InMemoryNfcDiagnostics.recordServiceAlive(false, "onDestroy")
         assertFalse(InMemoryNfcDiagnostics.isServiceAlive())
         assertTrue(InMemoryNfcDiagnostics.isHeld())
+        InMemoryNfcDiagnostics.clear()
+    }
+
+    @Test
+    fun identical_events_within_a_second_are_merged() {
+        InMemoryNfcDiagnostics.clear()
+        InMemoryNfcDiagnostics.recordPreferredService(true)
+        InMemoryNfcDiagnostics.recordPreferredService(true)
+        assertEquals(1, InMemoryNfcDiagnostics.snapshot().size)
+        // A different event is never merged away.
+        InMemoryNfcDiagnostics.recordReleased("URL sesi dikosongkan")
+        assertEquals(2, InMemoryNfcDiagnostics.snapshot().size)
         InMemoryNfcDiagnostics.clear()
     }
 }

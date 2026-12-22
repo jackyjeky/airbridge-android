@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.BuildConfig
 import com.airbridge.local.model.AppUpdateInfo
+import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
@@ -403,6 +404,7 @@ fun MainScreen(
     if (diagnosticsOpen) {
         DiagnosticsSheet(
             installedVersion = installedVersion,
+            hotspotBand = state.activeHotspotBand,
             onClose = { diagnosticsOpen = false }
         )
     }
@@ -1015,6 +1017,7 @@ private fun HistoryRow(
 @Composable
 private fun DiagnosticsSheet(
     installedVersion: String,
+    hotspotBand: HotspotBandPreference,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1133,7 +1136,8 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Default AID v1.0", defaultForAidV1.toString())
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
-            DiagnosticRow("Band Wi-Fi", WifiBandReader.currentLabel(context))
+            DiagnosticRow("Band Wi-Fi (STA)", WifiBandReader.currentLabel(context))
+            DiagnosticRow("Band Hotspot", "tidak diketahui • preferensi ${hotspotBand.name}")
             DiagnosticRow("Throughput terakhir", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Puncak throughput", speedLabel(TransferMetrics.peakBytesPerSec))
             DiagnosticRow("Kecepatan live", speedLabel(TransferMetrics.lastSampleBytesPerSec))
@@ -1268,7 +1272,8 @@ private fun DiagnosticsSheet(
                             appendLine("NFC preference: nfcHeld=${InMemoryNfcDiagnostics.isHeld()} • serviceAlive=${InMemoryNfcDiagnostics.isServiceAlive()}")
                             appendLine("HCE AID terdaftar: $aidsLabel")
                             appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
-                            appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
+                            appendLine("Band Wi-Fi (STA): ${WifiBandReader.currentLabel(context)}")
+                            appendLine("Band Hotspot: tidak diketahui via API publik • preferensi ${hotspotBand.name}")
                             appendLine(
                                 "Throughput: live=${speedLabel(TransferMetrics.lastSampleBytesPerSec)}" +
                                     " rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +

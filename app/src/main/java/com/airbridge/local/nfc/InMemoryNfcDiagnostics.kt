@@ -17,6 +17,9 @@ object InMemoryNfcDiagnostics {
 
     private const val CAPACITY = 20
 
+    /** The same event twice in a row (a double resume) is one entry. */
+    private const val DEDUPE_MS = 1000L
+
     private val events = ArrayDeque<Event>()
 
     @Volatile
@@ -31,7 +34,14 @@ object InMemoryNfcDiagnostics {
 
     @Synchronized
     fun record(kind: String, detail: String) {
-        events.addLast(Event(System.currentTimeMillis(), kind, detail))
+        val now = System.currentTimeMillis()
+        val last = events.lastOrNull()
+        if (last != null && last.kind == kind && last.detail == detail &&
+            now - last.atMs < DEDUPE_MS
+        ) {
+            return
+        }
+        events.addLast(Event(now, kind, detail))
         while (events.size > CAPACITY) events.removeFirst()
     }
 

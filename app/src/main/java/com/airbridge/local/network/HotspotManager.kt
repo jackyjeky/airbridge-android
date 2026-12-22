@@ -11,7 +11,14 @@ import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotInterface
 import com.airbridge.local.model.HotspotSubnet
+import com.airbridge.local.model.Ipv4Binding
+import com.airbridge.local.model.SoftApPoller
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -22,6 +29,8 @@ class HotspotIncompatibleModeException(message: String) : IllegalStateException(
 class HotspotManager(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var pollJob: Job? = null
 
     /** The SoftAP address found right after onStarted, and how it was found. */
     var softApIp: String? = null
@@ -56,11 +65,6 @@ class HotspotManager(private val context: Context) {
                         override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
                             reservation = res
                             val (ssid, pass) = extractCredentials(res)
-                            val after = NetworkUtils.ipv4Bindings()
-                            val ap = HotspotInterface.softApFrom(before, after)
-                            softApIp = ap?.address
-                            softApInterface = ap?.name
-                            detectionMode = if (ap != null) "diff" else "fallback"
                             val info = HotspotInfo(
                                 ssid = ssid,
                                 password = pass,
@@ -68,12 +72,32 @@ class HotspotManager(private val context: Context) {
                                 band = band
                             )
                             InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot OK • SSID=$ssid")
-                            InMemoryNfcDiagnostics.record(
-                                "Hotspot",
-                                "SoftAP interface=${ap?.name ?: "tidak terdeteksi"} • " +
-                                    "subnet=${HotspotSubnet.prefix(ap?.address.orEmpty()) ?: "?"}.0/24 • mode=$detectionMode"
-                            )
-                            if (cont.isActive) cont.resume(info)
+                            pollJob?.cancel()
+                            pollJob = scope.launch {
+                                // HyperOS raises the AP interface a moment later:
+                                // poll the diff instead of one snapshot at 0 ms.
+                                val result = SoftApPoller.poll(
+                                    before = before,
+                                    snapshot = { NetworkUtils.ipv4Bindings() }
+                                )
+                                softApIp = result.binding?.address
+                                softApInterface = result.binding?.name
+                                detectionMode = HotspotInterface.modeOf(result.binding)
+                                val subnet = result.binding?.let {
+                                    HotspotSubnet.prefix(it.address)
+                                }
+                                InMemoryNfcDiagnostics.record(
+                                    "Hotspot",
+                                    "before=${brief(before)} after=${brief(result.after)} " +
+                                        "polls=${result.polls} elapsed=${result.elapsedMs}ms mode=$detectionMode" +
+                                        (subnet?.let { " • subnet=$it.0/24" } ?: "")
+                                )
+                                InMemoryNfcDiagnostics.record(
+                                    "Hotspot",
+                                    "band SoftAP=tidak tersedia via API publik (compileSdk 34)"
+                                )
+                                if (cont.isActive) cont.resume(info)
+                            }
                         }
 
                         override fun onStopped() {
@@ -110,6 +134,7 @@ class HotspotManager(private val context: Context) {
             }
 
             cont.invokeOnCancellation {
+                pollJob?.cancel()
                 stopHotspot()
             }
         }
@@ -138,6 +163,8 @@ class HotspotManager(private val context: Context) {
     }
 
     fun stopHotspot() {
+        pollJob?.cancel()
+        pollJob = null
         try {
             reservation?.close()
         } catch (_: Exception) {
@@ -148,4 +175,10 @@ class HotspotManager(private val context: Context) {
             detectionMode = "-"
         }
     }
+
+    /** `wlan0=192.168.1.44/24` style, one line for the diagnostics. */
+    private fun brief(bindings: List<Ipv4Binding>): String =
+        bindings.joinToString(prefix = "[", postfix = "]") {
+            "${it.name}=${it.address}/${it.prefixLength}"
+        }
 }
