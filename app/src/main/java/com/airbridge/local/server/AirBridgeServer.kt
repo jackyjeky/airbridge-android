@@ -234,7 +234,7 @@ class AirBridgeServer(
             callbacks.onSourceMissing(item.name)
             return call.respond(
                 HttpStatusCode.Gone,
-                "File sumber tidak lagi tersedia atau sudah dihapus"
+                sourceGone(call)
             )
         }
         val totalSize = item.size
@@ -324,7 +324,7 @@ class AirBridgeServer(
             callbacks.onSourceMissing(item.name)
             return call.respond(
                 HttpStatusCode.Gone,
-                "File sumber tidak lagi tersedia atau sudah dihapus"
+                sourceGone(call)
             )
         }
         val totalSize = item.size
@@ -372,7 +372,16 @@ class AirBridgeServer(
                             )
                         ) {
                             // Ktor 2 has no named 421 constant.
-                            call.respond(HttpStatusCode(421, "Misdirected Request"), "Host tidak dikenal")
+                            call.respond(
+                                HttpStatusCode(421, "Misdirected Request"),
+                                WebLanguage.text(
+                                    WebLanguage.fromAcceptLanguage(
+                                        call.request.headers[HttpHeaders.AcceptLanguage]
+                                    ),
+                                    "Unknown host",
+                                    "Host tidak dikenal"
+                                )
+                            )
                             finish()
                             return@intercept
                         }
@@ -392,7 +401,11 @@ class AirBridgeServer(
                         // Constant-time token comparison.
                         if (!SessionSecurity.constantTimeEquals(tokenOf(path), sessionToken)) {
                             call.respondText(
-                                INVALID_SESSION_PAGE,
+                                invalidSessionPage(
+                                    WebLanguage.fromAcceptLanguage(
+                                        call.request.headers[HttpHeaders.AcceptLanguage]
+                                    )
+                                ),
                                 ContentType.Text.Html,
                                 HttpStatusCode.Forbidden
                             )
@@ -471,7 +484,7 @@ class AirBridgeServer(
                                 callbacks.onSourceMissing(gone.name)
                                 val body = JSONObject()
                                     .put("phase", "source_missing")
-                                    .put("message", "File sumber tidak lagi tersedia atau sudah dihapus")
+                                    .put("message", sourceGone(call))
                                 return@get call.respondText(
                                     body.toString(),
                                     ContentType.Application.Json,
@@ -597,7 +610,7 @@ class AirBridgeServer(
                                 callbacks.onSourceMissing(gone.name)
                                 return@get call.respond(
                                     HttpStatusCode.Gone,
-                                    "File sumber tidak lagi tersedia atau sudah dihapus"
+                                    sourceGone(call)
                                 )
                             }
                             val totalSize = files.sumOf { it.size }
@@ -905,9 +918,27 @@ private const val MAX_JSON_BYTES = 64 * 1024
 /** One chunk request is 8 MB by design; 16 MB is the hard ceiling. */
 private const val MAX_CHUNK_BYTES = 16 * 1024 * 1024
 
-/** What a wrong or missing session token shows. */
-private const val INVALID_SESSION_PAGE = """<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+/** The 410 text in the browser's language. */
+private fun sourceGone(call: ApplicationCall): String = WebLanguage.text(
+    WebLanguage.fromAcceptLanguage(call.request.headers[HttpHeaders.AcceptLanguage]),
+    "The source file is no longer available or was deleted",
+    "File sumber tidak lagi tersedia atau sudah dihapus"
+)
+
+/** What a wrong or missing session token shows, in the browser's language. */
+private fun invalidSessionPage(lang: String): String {
+    val title = WebLanguage.text(
+        lang,
+        "Session invalid or already closed",
+        "Sesi tidak valid atau sudah berakhir"
+    )
+    val body = WebLanguage.text(
+        lang,
+        "Open the QR from the AirBridge app on Android again.",
+        "Buka lagi QR dari aplikasi AirBridge di Android."
+    )
+    return """<!doctype html>
+<html lang="$lang"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AirBridge</title>
 <style>
   :root { color-scheme: light dark; }
@@ -915,5 +946,6 @@ private const val INVALID_SESSION_PAGE = """<!doctype html>
   p { color:#9aa7ba; }
   @media (prefers-color-scheme: light) { body { background:#f2f2f7; color:#1c1c1e; } p { color:#6e6e73; } }
 </style></head>
-<body><h1 style="font-size:22px">Sesi tidak valid atau sudah berakhir</h1>
-<p>Buka lagi QR dari aplikasi AirBridge di Android.</p></body></html>"""
+<body><h1 style="font-size:22px">$title</h1>
+<p>$body</p></body></html>"""
+}

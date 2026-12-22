@@ -61,6 +61,22 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun the_page_is_ready_for_a_public_release() {
+        // No personal device name, no zoom lock, no raw byte count.
+        assertTrue(!html.contains("Xiaomi 17T"))
+        assertTrue(!html.contains("maximum-scale=1.0"))
+        assertTrue(!html.contains("user-scalable=no"))
+        // The desktop drag-and-drop tip lives on the upload page only.
+        val upload = html.indexOf("id=\"viewSendPicker\"")
+        val tip = html.indexOf("id=\"generalTip\"")
+        val progress = html.indexOf("id=\"viewProgress\"")
+        assertTrue(upload in 0 until tip)
+        assertTrue(tip < progress)
+        // iOS keeps the ZIP button as its primary action.
+        assertTrue(html.contains("id=\"btnIosZipPrimary\""))
+    }
+
+    @Test
     fun the_page_offers_the_uncompressed_zip_and_a_finish() {
         assertTrue(html.contains("Unduh Semua"))
         assertTrue(html.contains("Unduh sebagai ZIP (0% kompresi)"))
