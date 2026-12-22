@@ -15,6 +15,9 @@ object NfcSupport {
 
     private const val TAG = "AirBridgeNFC"
 
+    /** The NFC Forum NDEF Tag Application AID (Type 4 Tag 2.0). */
+    const val NDEF_AID = "D2760000850101"
+
     @Suppress("DEPRECATION")
     fun adapter(context: Context): NfcAdapter? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -23,6 +26,10 @@ object NfcSupport {
             NfcAdapter.getDefaultAdapter(context)
         }
 
+    /** The exact service component the manifest declares and HCE routes to. */
+    fun hceComponent(context: Context): ComponentName =
+        ComponentName(context, AirBridgeNfcService::class.java)
+
     /**
      * Makes AirBridge's HCE service the preferred one while a session waits: a
      * tap then opens the session URL. Without NFC this does nothing.
@@ -30,17 +37,45 @@ object NfcSupport {
      */
     fun hold(activity: Activity): Boolean {
         val adapter = adapter(activity) ?: return false
+        val cardEmulation = runCatching { CardEmulation.getInstance(adapter) }.getOrNull()
+            ?: return false
+        val component = hceComponent(activity)
+        InMemoryNfcDiagnostics.record("HCE", "component=${component.flattenToShortString()}")
+        ensureAidRegistered(cardEmulation, component)
         val result = runCatching {
-            CardEmulation.getInstance(adapter).setPreferredService(
-                activity,
-                ComponentName(activity, AirBridgeNfcService::class.java)
-            )
+            cardEmulation.setPreferredService(activity, component)
         }.getOrDefault(false)
         InMemoryNfcDiagnostics.recordPreferredService(result)
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "setPreferredService -> $result")
         }
         return result
+    }
+
+    /**
+     * The runtime fallback for a phone whose manifest aid-group was not read:
+     * only when the AID list is empty or misses the NDEF AID. A group that is
+     * already correct is never touched.
+     */
+    private fun ensureAidRegistered(cardEmulation: CardEmulation, component: ComponentName) {
+        val aids = runCatching {
+            cardEmulation.getAidsForService(component, CardEmulation.CATEGORY_OTHER)
+        }.getOrNull()
+        if (aids != null && aids.contains(NDEF_AID)) return
+        val merged = ((aids ?: emptyList()) + NDEF_AID).distinct()
+        val outcome = runCatching {
+            cardEmulation.registerAidsForService(
+                component,
+                CardEmulation.CATEGORY_OTHER,
+                merged
+            )
+        }
+        InMemoryNfcDiagnostics.record(
+            "HCE",
+            "AID belum terdaftar ($aids) • registerAidsForService -> " +
+                (outcome.getOrNull()?.toString()
+                    ?: "gagal:${outcome.exceptionOrNull()?.javaClass?.simpleName}")
+        )
     }
 
     /** Gives NFC back to its normal behaviour. */

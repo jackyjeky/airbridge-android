@@ -1,7 +1,9 @@
 package com.airbridge.local.ui.screens
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.nfc.cardemulation.CardEmulation
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -1000,6 +1002,38 @@ private fun DiagnosticsSheet(
     }
     val activeUrl = remember { ActiveNfcSession.current() }
     val testUrl = activeUrl ?: "http://192.168.1.10:8080/s/SELFTEST01"
+    val component = remember(context) { NfcSupport.hceComponent(context) }
+    val cardEmulation = remember(adapter) {
+        adapter?.let { runCatching { CardEmulation.getInstance(it) }.getOrNull() }
+    }
+    val registeredAids = remember(cardEmulation) {
+        runCatching {
+            cardEmulation?.getAidsForService(component, CardEmulation.CATEGORY_OTHER)
+        }.getOrNull()
+    }
+    val defaultForAid = remember(cardEmulation) {
+        runCatching {
+            cardEmulation?.isDefaultServiceForAid(component, NfcSupport.NDEF_AID)
+        }.getOrDefault(false)
+    }
+    val foregroundAllowed = remember(cardEmulation) {
+        runCatching {
+            cardEmulation?.categoryAllowsForegroundPreference(CardEmulation.CATEGORY_OTHER)
+        }.getOrDefault(false)
+    }
+    val selectionMode = remember(cardEmulation) {
+        runCatching {
+            cardEmulation?.getSelectionModeForCategory(CardEmulation.CATEGORY_OTHER)
+        }.getOrNull() ?: "-"
+    }
+    val hceHardware = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
+    }
+    val serviceResolved = remember(context) {
+        runCatching {
+            context.packageManager.resolveService(Intent().setComponent(component), 0) != null
+        }.getOrDefault(false)
+    }
     var simulation by remember { mutableStateOf<SimulationResult?>(null) }
     var events by remember { mutableStateOf(InMemoryNfcDiagnostics.snapshot()) }
     var previewTrigger by remember { mutableLongStateOf(0L) }
@@ -1047,6 +1081,19 @@ private fun DiagnosticsSheet(
                 InMemoryNfcDiagnostics.lastPreferredServiceResult()?.toString() ?: "belum dipanggil"
             )
             DiagnosticRow("nfcHeld", InMemoryNfcDiagnostics.isHeld().toString())
+            DiagnosticRow("HCE hardware", if (hceHardware) "ada" else "tidak ada")
+            DiagnosticRow(
+                "Service HCE",
+                "${component.flattenToShortString()} • " +
+                    if (serviceResolved) "terdaftar" else "TIDAK ditemukan"
+            )
+            DiagnosticRow(
+                "AID terdaftar",
+                registeredAids?.joinToString(", ")?.ifEmpty { "kosong" } ?: "tidak terbaca"
+            )
+            DiagnosticRow("Default AID", defaultForAid.toString())
+            DiagnosticRow("Foreground pref", foregroundAllowed.toString())
+            DiagnosticRow("Selection mode", selectionMode)
             DiagnosticRow("Band Wi-Fi", WifiBandReader.currentLabel(context))
             DiagnosticRow("Throughput terakhir", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Puncak throughput", speedLabel(TransferMetrics.peakBytesPerSec))
@@ -1177,6 +1224,9 @@ private fun DiagnosticsSheet(
                             appendLine("AirBridge $installedVersion (${BuildConfig.VERSION_CODE})")
                             appendLine("NFC: ${if (adapter == null) "tidak ada" else if (adapter?.isEnabled == true) "aktif" else "mati"}")
                             appendLine("Baterai: ${if (batteryIgnored) "tanpa pembatasan" else "dioptimalkan"}")
+                            appendLine("HCE: hardware=$hceHardware • service=${component.flattenToShortString()} • resolved=$serviceResolved")
+                            appendLine("HCE AID terdaftar: ${registeredAids?.joinToString(", ") ?: "-"}")
+                            appendLine("HCE default AID: $defaultForAid • foreground=$foregroundAllowed • selection=$selectionMode")
                             appendLine("Band Wi-Fi: ${WifiBandReader.currentLabel(context)}")
                             appendLine(
                                 "Throughput: rata-rata=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +

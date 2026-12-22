@@ -39,6 +39,7 @@ import com.airbridge.local.model.StabilityTip
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.nfc.ActiveNfcSession
+import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.TransferController
@@ -334,6 +335,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        InMemoryNfcDiagnostics.record(
+            "Activity",
+            "onResume • URL=${if (ActiveNfcSession.current() == null) "kosong" else "ada"} • nfcHeld=$nfcHeld"
+        )
         updateNfcPreference()
     }
 

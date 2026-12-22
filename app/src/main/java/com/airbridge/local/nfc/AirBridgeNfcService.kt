@@ -1,7 +1,9 @@
 package com.airbridge.local.nfc
 
+import android.content.Intent
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
+import android.os.IBinder
 import android.util.Log
 import com.airbridge.local.BuildConfig
 
@@ -9,6 +11,9 @@ import com.airbridge.local.BuildConfig
  * Answers an NFC reader with the current session URL as a Type 4 Tag.
  * Registered for the NDEF AID only, and only preferred while a session waits
  * for its peer (see MainActivity / ShareActivity).
+ *
+ * Every lifecycle call is recorded in the in-memory diagnostics, so a tap that
+ * never arrives can be told apart from one the framework never routed here.
  */
 class AirBridgeNfcService : HostApduService() {
 
@@ -21,9 +26,28 @@ class AirBridgeNfcService : HostApduService() {
         }
     })
 
+    override fun onCreate() {
+        super.onCreate()
+        InMemoryNfcDiagnostics.record("NFC service", "onCreate")
+    }
+
+    override fun onBind(intent: Intent?): IBinder? {
+        InMemoryNfcDiagnostics.record("NFC service", "onBind action=${intent?.action ?: "-"}")
+        return super.onBind(intent)
+    }
+
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
-        if (commandApdu == null) return Type4TagSession.SW_UNKNOWN
+        // First line, before any check: prove that an APDU reached us at all.
         val url = ActiveNfcSession.current()
+        if (url == null) {
+            InMemoryNfcDiagnostics.record(
+                "APDU masuk tapi URL kosong",
+                "len=${commandApdu?.size ?: 0} • CLA/INS/P1/P2=${
+                    commandApdu?.take(4)?.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } ?: "-"
+                }"
+            )
+        }
+        if (commandApdu == null) return Type4TagSession.SW_UNKNOWN
         val response = session.process(commandApdu, url)
         InMemoryNfcDiagnostics.recordApdu(commandApdu, response)
         if (BuildConfig.DEBUG) {
@@ -56,6 +80,11 @@ class AirBridgeNfcService : HostApduService() {
     override fun onDeactivated(reason: Int) {
         InMemoryNfcDiagnostics.record("onDeactivated", "reason=$reason")
         session.reset()
+    }
+
+    override fun onDestroy() {
+        InMemoryNfcDiagnostics.record("NFC service", "onDestroy")
+        super.onDestroy()
     }
 
     private companion object {

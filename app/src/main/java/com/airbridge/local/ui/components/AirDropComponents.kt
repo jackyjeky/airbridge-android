@@ -1147,9 +1147,9 @@ private fun NfcHint() {
         Spacer(Modifier.width(6.dp))
         Text(
             text = if (adapter.isEnabled) {
-                "Dekatkan bagian atas perangkat untuk membuka via NFC"
+                "Tempel bagian atas HP untuk membuka link"
             } else {
-                "NFC mati • nyalakan untuk membuka via NFC"
+                "NFC mati • nyalakan untuk membuka link"
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
