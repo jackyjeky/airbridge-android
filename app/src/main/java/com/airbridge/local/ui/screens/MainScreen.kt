@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -93,6 +96,7 @@ import com.airbridge.local.storage.TransferRecord
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.components.IncomingApprovalDialog
+import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AppleGreen
 
@@ -116,6 +120,10 @@ fun MainScreen(
     onShareText: (String) -> Unit,
     onToggleRequirePin: (Boolean) -> Unit,
     onAddTile: () -> Unit,
+    showStabilityTip: Boolean,
+    onDismissStabilityTip: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onShowStabilityTipAgain: () -> Unit,
     onRestartSession: () -> Unit,
     onGrantSenderApproval: () -> Unit,
     onDenySenderApproval: () -> Unit,
@@ -172,16 +180,19 @@ fun MainScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "AirBridge",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "${state.deviceName} • 0% Kuota Internet",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -198,12 +209,12 @@ fun MainScreen(
                     color = AppleGreen.copy(alpha = 0.14f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(AppleGreen)
                         )
@@ -212,7 +223,9 @@ fun MainScreen(
                             text = "Offline Lokal",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = AppleGreen
+                            color = AppleGreen,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -289,51 +302,17 @@ fun MainScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Shortcut khusus HyperOS / Xiaomi agar background server tidak dimatikan sistem
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable {
-                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.fromParts("package", context.packageName, null)
-                        }
-                        context.startActivity(intent)
-                    },
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Tips Stabilitas HyperOS / Xiaomi",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Ketuk untuk buka Penghemat Baterai â†’ pilih 'Tanpa pembatasan' agar kirim video besar lancar.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            // Battery tip: it hides itself once HyperOS leaves AirBridge alone.
+            AnimatedVisibility(visible = showStabilityTip) {
+                StabilityTipCard(
+                    onOpen = onOpenBatterySettings,
+                    onDismiss = onDismissStabilityTip
+                )
+            }
+
+            if (!showStabilityTip) {
+                TextButton(onClick = onShowStabilityTipAgain, modifier = Modifier.fillMaxWidth()) {
+                    Text("Tips Stabilitas Baterai", style = MaterialTheme.typography.labelSmall)
                 }
             }
 
@@ -741,6 +720,61 @@ private fun PermissionCard(onOpenSettings: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onOpenSettings) {
                 Text("Buka Pengaturan Aplikasi")
+            }
+        }
+    }
+}
+
+@Composable
+private fun StabilityTipCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tips Stabilitas HyperOS / Xiaomi",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Buka Penghemat Baterai → pilih 'Tanpa pembatasan' agar kirim video besar lancar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) {
+                    Text("Atur")
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Tutup tips",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

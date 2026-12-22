@@ -85,3 +85,15 @@ fun Modifier.appleGlassSurface(
         .background(fill, shape)
         .border(0.8.dp, hairline, shape)
 }
+
+/** The thin card outline of the iOS grouped look, for surfaces drawn by Material. */
+@Composable
+fun Modifier.airDropCardBorder(shape: Shape = RoundedCornerShape(26.dp)): Modifier {
+    val dark = isSystemInDarkTheme()
+    val hairline = if (dark) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        Color.Black.copy(alpha = 0.06f)
+    }
+    return border(1.dp, hairline, shape)
+}

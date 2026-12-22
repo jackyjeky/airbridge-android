@@ -9,6 +9,7 @@ import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.NetworkChoice
+import com.airbridge.local.model.PeerFilter
 import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.Eta
 import com.airbridge.local.model.TransferMode
@@ -469,7 +470,6 @@ object TransferController : ServerCallbacks {
         val parts = host.split('.')
         if (parts.size != 4) return
         val prefix = parts.take(3).joinToString(".")
-        val self = parts[3].toIntOrNull() ?: return
         val job = coroutineContext[Job]
         probeJob = job
         val gate = Semaphore(16)
@@ -477,13 +477,14 @@ object TransferController : ServerCallbacks {
             while (coroutineContext.isActive) {
                 val found = coroutineScope {
                     (1..254)
-                        .filter { it != self }
-                        .map { last ->
+                        .map { last -> "$prefix.$last" }
+                        .filter { ip -> PeerFilter.isCandidate(ip, host) }
+                        .map { ip ->
                             async {
                                 gate.withPermit {
                                     try {
                                         Socket().use { socket ->
-                                            socket.connect(InetSocketAddress("$prefix.$last", 80), 150)
+                                            socket.connect(InetSocketAddress(ip, 80), 150)
                                         }
                                         true
                                     } catch (e: ConnectException) {

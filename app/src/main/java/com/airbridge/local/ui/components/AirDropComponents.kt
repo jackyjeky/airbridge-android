@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,9 +42,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
@@ -92,6 +95,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.model.HotspotInfo
+import com.airbridge.local.model.QrStage
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferPhase
@@ -175,7 +179,7 @@ fun AirDropRadarRing(
                 listOf(pulse1, pulse2, pulse3).forEach { p ->
                     drawCircle(
                         color = primary.copy(alpha = (1f - p) * 0.34f),
-                        radius = maxR * (0.30f + p * 0.70f),
+                        radius = maxR * (0.28f + p * 0.60f),
                         center = center,
                         style = Stroke(width = 2.5.dp.toPx())
                     )
@@ -492,9 +496,10 @@ fun ActiveSessionPanel(
     onDenySenderApproval: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var qrStep by remember(state.isUsingHotspot, state.serverUrl) {
-        mutableIntStateOf(if (state.isUsingHotspot) 1 else 2)
+    val stageMachine = remember(state.isUsingHotspot, state.serverUrl) {
+        QrStageMachine().apply { start(state.isUsingHotspot) }
     }
+    var stage by remember(stageMachine) { mutableStateOf(stageMachine.stage) }
     // A connected device folds the QR away; it can always be shown again.
     var showQr by remember(state.peerConnected, state.phase) {
         mutableStateOf(!state.peerConnected)
@@ -521,6 +526,7 @@ fun ActiveSessionPanel(
     }
 
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     // A light buzz on the moments that matter, once per change.
     LaunchedEffect(state.peerConnected) {
         if (state.peerConnected) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -532,26 +538,33 @@ fun ActiveSessionPanel(
         if (state.phase == TransferPhase.COMPLETED) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
-    // QR 1 -> QR 2 by itself once a device appears on the hotspot, best effort:
-    // a light TCP probe of the subnet, no blind timer.
-    LaunchedEffect(state.phase, state.isUsingHotspot, qrStep, state.serverUrl) {
+    // WIFI -> LINK by itself once a device really appears on the hotspot:
+    // a light TCP probe, never a blind timer, with a short debounce.
+    LaunchedEffect(state.phase, state.isUsingHotspot, stage, state.serverUrl) {
         val url = state.serverUrl
         if (state.phase == TransferPhase.WAITING_CONNECTION &&
-            state.isUsingHotspot && qrStep == 1 && url != null
+            state.isUsingHotspot && stage == QrStage.WIFI && url != null
         ) {
-            TransferController.probeHotspotPeer(url) { qrStep = 2 }
+            TransferController.probeHotspotPeer(url) {
+                scope.launch {
+                    delay(500)
+                    if (stageMachine.peerSeen()) {
+                        stage = stageMachine.stage
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                }
+            }
         }
     }
 
-    // A new step restarts the idle countdown.
-    LaunchedEffect(qrStep) { TransferController.onQrStepChanged() }
+    // A new stage restarts the idle countdown.
+    LaunchedEffect(stage) { TransferController.onQrStepChanged() }
 
     // --- NameDrop-style NFC feedback ---
     val context = LocalContext.current
     val nfcAdapter = remember(context) { NfcSupport.adapter(context) }
     val nfcReady = nfcAdapter?.isEnabled == true
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
     var tapTrigger by remember { mutableLongStateOf(0L) }
     var nfcMessage by remember { mutableStateOf<String?>(null) }
     val bumpScale = remember { Animatable(1f) }
@@ -630,16 +643,25 @@ fun ActiveSessionPanel(
 
         if (state.isSharedWifiNetwork && state.phase == TransferPhase.WAITING_CONNECTION) {
             Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = AppleAmber.copy(alpha = 0.14f)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppleAmber.copy(alpha = 0.12f))
+                    .border(1.dp, AppleAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = AppleAmber,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Wi-Fi bersama • Untuk file sensitif, gunakan Hotspot Offline atau aktifkan PIN",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    text = "Wi-Fi bersama • Gunakan Hotspot atau aktifkan PIN untuk keamanan",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
@@ -765,14 +787,26 @@ fun ActiveSessionPanel(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (state.isUsingHotspot && state.hotspotInfo != null) {
                             HotspotStepSwitcher(
-                                step = qrStep,
+                                stage = stage,
                                 hotspotInfo = state.hotspotInfo,
                                 serverUrl = pageUrl,
                                 canReturnToWifi = state.canReturnToWifi,
-                                onSelectStep = { qrStep = it },
+                                onShowWifi = {
+                                    stageMachine.showWifi()
+                                    stage = stageMachine.stage
+                                },
+                                onShowLink = {
+                                    stageMachine.showLink()
+                                    stage = stageMachine.stage
+                                },
                                 onSwitchToWifi = onSwitchToWifi
                             )
                         } else {
+                            StepCapsule(
+                                if (state.mode == TransferMode.RECEIVE) "1 QR • SIAP MENERIMA"
+                                else "1 QR • SIAP MENGIRIM"
+                            )
+                            Spacer(Modifier.height(10.dp))
                             QrWithCopy(content = pageUrl, size = 200.dp)
                             Spacer(Modifier.height(10.dp))
                             Text(
@@ -781,21 +815,10 @@ fun ActiveSessionPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = pageUrl,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Spacer(Modifier.height(6.dp))
+                            UrlPill(pageUrl)
                             NfcHint()
-                            TextButton(onClick = onSwitchToHotspot) {
-                                Text(
-                                    text = "Perangkat beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            SwitchPill("Beralih ke Hotspot Offline", onSwitchToHotspot)
                         }
                         if (state.peerConnected) {
                             TextButton(onClick = { showQr = false }) {
@@ -882,159 +905,178 @@ fun ActiveSessionPanel(
 
 @Composable
 private fun HotspotStepSwitcher(
-    step: Int,
+    stage: QrStage,
     hotspotInfo: HotspotInfo,
     serverUrl: String,
     canReturnToWifi: Boolean,
-    onSelectStep: (Int) -> Unit,
+    onShowWifi: () -> Unit,
+    onShowLink: () -> Unit,
     onSwitchToWifi: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        StepPill(
-            selected = step == 1,
-            icon = Icons.Rounded.Wifi,
-            label = "1. Konek Wi-Fi",
-            onClick = { onSelectStep(1) },
-            modifier = Modifier.weight(1f)
-        )
-        StepPill(
-            selected = step == 2,
-            icon = Icons.Rounded.QrCode2,
-            label = "2. Buka Browser",
-            onClick = { onSelectStep(2) },
-            modifier = Modifier.weight(1f)
-        )
-    }
-
-    Spacer(Modifier.height(14.dp))
-
+    StepCapsule(
+        if (stage == QrStage.WIFI) "1 · 2 — Sambungkan Wi-Fi"
+        else "2 · 2 — Scan atau tempel NFC"
+    )
+    Spacer(Modifier.height(10.dp))
     AnimatedContent(
-        targetState = step,
+        targetState = stage,
         transitionSpec = {
-            (fadeIn(tween(200)) + scaleIn(initialScale = 0.97f)) togetherWith fadeOut(tween(120))
+            (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(140))
         },
-        label = "qr-step"
+        label = "qr-stage"
     ) { current ->
-        if (current == 1) {
+        if (current == QrStage.WIFI) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RoundedQrCode(content = hotspotInfo.wifiQrPayload, size = 195.dp)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Langkah 1: Scan QR Wi-Fi di perangkat tujuan",
+                    text = "Scan QR Wi-Fi di perangkat tujuan",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "SSID: ${hotspotInfo.ssid}  •  Pass: ${hotspotInfo.password}",
+                    text = "SSID: ${hotspotInfo.ssid} • Pass: ${hotspotInfo.password}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = { onSelectStep(2) },
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text("Perangkat Sudah Konek → Lanjut QR 2")
-                }
-                if (canReturnToWifi) {
-                    TextButton(onClick = onSwitchToWifi) {
-                        Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
-                    }
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = onShowLink) {
+                    Text("Sudah tersambung? Lanjut ke QR Link", style = MaterialTheme.typography.labelSmall)
                 }
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 QrWithCopy(content = serverUrl, size = 195.dp)
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Langkah 2: Scan QR ini di perangkat tujuan untuk membuka halaman AirBridge di browser",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = serverUrl,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                UrlPill(serverUrl)
                 NfcHint()
+                if (canReturnToWifi) {
+                    TextButton(onClick = onSwitchToWifi) {
+                        Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                TextButton(onClick = onShowWifi) {
+                    Text("Kembali ke QR Wi-Fi", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }
 }
 
-@Composable
-private fun StepPill(
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(38.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        shadowElevation = if (selected) 2.dp else 0.dp
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/** A quiet line about tapping the phone, only when the device has NFC. */
+/** One quiet line about tapping the phone, only when the device has NFC. */
 @Composable
 private fun NfcHint() {
     val context = LocalContext.current
     val adapter = remember(context) { NfcSupport.adapter(context) } ?: return
     Spacer(Modifier.height(4.dp))
-    Text(
-        text = if (adapter.isEnabled) {
-            "Atau dekatkan bagian atas perangkat untuk membuka tautan via NFC"
-        } else {
-            "NFC mati • nyalakan untuk membuka tautan dengan tap"
-        },
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Rounded.WifiTethering,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(13.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = if (adapter.isEnabled) {
+                "Dekatkan bagian atas perangkat untuk membuka via NFC"
+            } else {
+                "NFC mati • nyalakan untuk membuka via NFC"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
-/** Two or three short ticks: no VIBRATE permission, just the view's feedback. */
-private fun tapHaptics(view: View) {
-    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-    } else {
-        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+@Composable
+private fun StepCapsule(text: String) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun UrlPill(url: String) {
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    var copied by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2000)
+            copied = false
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                .border(
+                    0.8.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                    RoundedCornerShape(999.dp)
+                )
+                .clickable {
+                    clipboard.setText(AnnotatedString(url))
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    copied = true
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = url,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Rounded.ContentCopy,
+                contentDescription = "Salin tautan",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        if (copied) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Tautan disalin",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwitchPill(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+    ) {
+        Text(
+            text = "$text ›",
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelMedium
+        )
     }
 }
 

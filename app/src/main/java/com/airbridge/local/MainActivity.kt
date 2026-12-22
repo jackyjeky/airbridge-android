@@ -12,6 +12,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
@@ -20,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,10 +29,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.ReceiveVisibility
+import com.airbridge.local.model.StabilityTip
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.nfc.NfcSupport
@@ -100,6 +105,22 @@ class MainActivity : ComponentActivity() {
                 var requirePin by remember { mutableStateOf(prefs.getBoolean(REQUIRE_PIN, false)) }
                 var history by remember { mutableStateOf(TransferHistoryStore.from(this@MainActivity).load()) }
                 var historyOpen by remember { mutableStateOf(false) }
+                var batteryIgnored by remember {
+                    mutableStateOf(isBatteryOptimizationIgnored(this@MainActivity))
+                }
+                var tipDismissed by remember {
+                    mutableStateOf(prefs.getBoolean("stability_tip_dismissed", false))
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            batteryIgnored = isBatteryOptimizationIgnored(this@MainActivity)
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
 
                 // The screen stays on only while a transfer needs it.
                 LaunchedEffect(uiState.phase) {
@@ -229,7 +250,23 @@ class MainActivity : ComponentActivity() {
                                 Toast.makeText(this, "Sumber file sudah tidak tersedia", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onAddTile = { addTileToControlCenter() }
+                    onAddTile = { addTileToControlCenter() },
+                    showStabilityTip = StabilityTip.shouldShow(batteryIgnored, tipDismissed),
+                    onDismissStabilityTip = {
+                        tipDismissed = true
+                        prefs.edit().putBoolean("stability_tip_dismissed", true).apply()
+                    },
+                    onOpenBatterySettings = {
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", packageName, null)
+                            }
+                        )
+                    },
+                    onShowStabilityTipAgain = {
+                        tipDismissed = false
+                        prefs.edit().putBoolean("stability_tip_dismissed", false).apply()
+                    }
                 )
             }
         }
@@ -276,8 +313,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Keeps the display on through the phases where the other device is working. */
-    private fun keepScreenOn(phase: TransferPhase) {
+    private fun isBatteryOptimizationIgnored(context: android.content.Context): Boolean = try {
+        (context.getSystemService(android.content.Context.POWER_SERVICE) as PowerManager)
+            .isIgnoringBatteryOptimizations(context.packageName)
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Keeps the display on through the phases where the other device is working. */    private fun keepScreenOn(phase: TransferPhase) {
         val keep = phase == TransferPhase.WAITING_CONNECTION ||
             phase == TransferPhase.WAITING_APPROVAL ||
             phase == TransferPhase.TRANSFERRING
