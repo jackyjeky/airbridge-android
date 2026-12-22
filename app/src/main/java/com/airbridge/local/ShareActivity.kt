@@ -128,7 +128,7 @@ class ShareActivity : ComponentActivity() {
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
                 // The screen stays on only while a transfer needs it.
-                LaunchedEffect(uiState.phase) {
+                LaunchedEffect(uiState.phase, uiState.serverUrl) {
                     val keep = uiState.phase == TransferPhase.WAITING_CONNECTION ||
                         uiState.phase == TransferPhase.WAITING_APPROVAL ||
                         uiState.phase == TransferPhase.TRANSFERRING

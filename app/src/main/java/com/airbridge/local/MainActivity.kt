@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // The screen stays on only while a transfer needs it.
-                LaunchedEffect(uiState.phase) {
+                LaunchedEffect(uiState.phase, uiState.serverUrl) {
                     keepScreenOn(uiState.phase)
                     updateNfcPreference()
                 }
