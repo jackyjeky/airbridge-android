@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">AirBridge architecture</title>
+  <desc id="desc">An Android phone runs a Ktor server and hotspot, while any browser talks to it over the local network under a token-scoped session URL.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05070c"/>
+      <stop offset="0.55" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#101a2b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0A84FF"/>
+      <stop offset="1" stop-color="#30D158"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8CC8FF"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="640" fill="url(#bg)"/>
+  <circle cx="150" cy="90" r="180" fill="#0A84FF" opacity="0.10"/>
+  <circle cx="1080" cy="560" r="200" fill="#30D158" opacity="0.08"/>
+
+  <g font-family="Segoe UI, -apple-system, SF Pro Display, Roboto, sans-serif">
+    <text x="48" y="58" fill="#ffffff" font-size="28" font-weight="700">AirBridge architecture</text>
+    <text x="48" y="86" fill="#9AA7BA" font-size="15">Android serves · any browser receives · nothing leaves the local network</text>
+    <text x="1152" y="58" text-anchor="end" fill="#8CC8FF" font-size="12" font-weight="700" letter-spacing="1">OFFLINE · LOSSLESS</text>
+
+    <!-- Android side -->
+    <rect x="48" y="120" width="560" height="430" rx="26" fill="rgba(28,28,30,0.72)" stroke="rgba(255,255,255,0.14)"/>
+    <rect x="76" y="146" width="132" height="26" rx="13" fill="rgba(10,132,255,0.16)" stroke="rgba(10,132,255,0.45)"/>
+    <text x="142" y="164" text-anchor="middle" fill="#8CC8FF" font-size="12" font-weight="700">ANDROID PHONE</text>
+
+    <g>
+      <rect x="76" y="192" width="240" height="76" rx="16" fill="rgba(118,118,128,0.22)" stroke="rgba(255,255,255,0.10)"/>
+      <text x="94" y="220" fill="#ffffff" font-size="15" font-weight="700">NFC HCE</text>
+      <text x="94" y="241" fill="#9AA7BA" font-size="12">Type 4 Tag v1.0 / v2.0</text>
+      <text x="94" y="258" fill="#9AA7BA" font-size="11">AID D2760000850101 · 0100</text>
+
+      <rect x="332" y="192" width="248" height="76" rx="16" fill="rgba(118,118,128,0.22)" stroke="rgba(255,255,255,0.10)"/>
+      <text x="350" y="220" fill="#ffffff" font-size="15" font-weight="700">Hotspot or shared Wi-Fi</text>
+      <text x="350" y="241" fill="#9AA7BA" font-size="12">LocalOnlyHotspot · LAN</text>
+      <text x="350" y="258" fill="#9AA7BA" font-size="11">QR 1 (Wi-Fi) → QR 2 (link)</text>
+
+      <rect x="76" y="284" width="504" height="48" rx="14" fill="rgba(10,132,255,0.12)" stroke="rgba(10,132,255,0.35)"/>
+      <text x="94" y="314" fill="#ffffff" font-size="15" font-weight="700">Ktor CIO server</text>
+      <text x="562" y="314" text-anchor="end" fill="#8CC8FF" font-size="12">:8080 – 8090</text>
+
+      <rect x="76" y="348" width="240" height="44" rx="12" fill="rgba(118,118,128,0.22)"/>
+      <text x="94" y="375" fill="#ffffff" font-size="13" font-weight="600">/s/{token}</text>
+      <text x="298" y="375" text-anchor="end" fill="#9AA7BA" font-size="11">session scope</text>
+
+      <rect x="332" y="348" width="248" height="44" rx="12" fill="rgba(118,118,128,0.22)"/>
+      <text x="350" y="375" fill="#ffffff" font-size="13" font-weight="600">CSP nonce</text>
+      <text x="562" y="375" text-anchor="end" fill="#9AA7BA" font-size="11">no inline JS</text>
+
+      <rect x="76" y="408" width="160" height="52" rx="12" fill="rgba(255,159,10,0.12)" stroke="rgba(255,159,10,0.35)"/>
+      <text x="156" y="430" text-anchor="middle" fill="#FFD18A" font-size="13" font-weight="700">UploadGate</text>
+      <text x="156" y="448" text-anchor="middle" fill="#9AA7BA" font-size="10">403 / 409 approval</text>
+
+      <rect x="252" y="408" width="160" height="52" rx="12" fill="rgba(48,209,88,0.12)" stroke="rgba(48,209,88,0.35)"/>
+      <text x="332" y="430" text-anchor="middle" fill="#7CF0A0" font-size="13" font-weight="700">DownloadLedger</text>
+      <text x="332" y="448" text-anchor="middle" fill="#9AA7BA" font-size="10">parallel Range 206</text>
+
+      <rect x="428" y="408" width="152" height="52" rx="12" fill="rgba(48,209,88,0.12)" stroke="rgba(48,209,88,0.35)"/>
+      <text x="504" y="430" text-anchor="middle" fill="#7CF0A0" font-size="13" font-weight="700">ZIP STORED</text>
+      <text x="504" y="448" text-anchor="middle" fill="#9AA7BA" font-size="10">0% compression · 2-pass</text>
+
+      <rect x="76" y="480" width="504" height="46" rx="12" fill="rgba(118,118,128,0.16)"/>
+      <text x="94" y="508" fill="#9AA7BA" font-size="12">WebLanguage EN / ID from <tspan fill="#ffffff" font-weight="600">Accept-Language</tspan> (q-values)</text>
+    </g>
+
+    <!-- Browser side -->
+    <rect x="700" y="120" width="452" height="430" rx="26" fill="rgba(28,28,30,0.72)" stroke="rgba(255,255,255,0.14)"/>
+    <rect x="728" y="146" width="150" height="26" rx="13" fill="rgba(48,209,88,0.14)" stroke="rgba(48,209,88,0.45)"/>
+    <text x="803" y="164" text-anchor="middle" fill="#7CF0A0" font-size="12" font-weight="700">ANY BROWSER</text>
+
+    <g>
+      <rect x="728" y="192" width="396" height="64" rx="16" fill="rgba(118,118,128,0.22)"/>
+      <text x="746" y="219" fill="#ffffff" font-size="15" font-weight="700">index.html</text>
+      <text x="746" y="240" fill="#9AA7BA" font-size="12">one page · bilingual text dictionary</text>
+
+      <rect x="728" y="272" width="396" height="64" rx="16" fill="rgba(118,118,128,0.22)"/>
+      <text x="746" y="299" fill="#ffffff" font-size="15" font-weight="700">Safari · Chrome · Edge</text>
+      <text x="746" y="320" fill="#9AA7BA" font-size="12">iPhone, iPad, Mac, Windows, Linux</text>
+
+      <rect x="728" y="352" width="188" height="64" rx="16" fill="rgba(10,132,255,0.12)" stroke="rgba(10,132,255,0.35)"/>
+      <text x="822" y="379" text-anchor="middle" fill="#8CC8FF" font-size="13" font-weight="700">QR scan</text>
+      <text x="822" y="398" text-anchor="middle" fill="#9AA7BA" font-size="11">camera / Google Lens</text>
+
+      <rect x="936" y="352" width="188" height="64" rx="16" fill="rgba(10,132,255,0.12)" stroke="rgba(10,132,255,0.35)"/>
+      <text x="1030" y="379" text-anchor="middle" fill="#8CC8FF" font-size="13" font-weight="700">NFC tap</text>
+      <text x="1030" y="398" text-anchor="middle" fill="#9AA7BA" font-size="11">top of the phone</text>
+
+      <rect x="728" y="432" width="396" height="52" rx="12" fill="rgba(118,118,128,0.16)"/>
+      <text x="746" y="454" fill="#ffffff" font-size="12" font-weight="600">One-shot session</text>
+      <text x="746" y="471" fill="#9AA7BA" font-size="11">closes itself when the transfer is done · optional 4-digit PIN</text>
+
+      <rect x="728" y="500" width="396" height="28" rx="9" fill="rgba(48,209,88,0.10)"/>
+      <text x="926" y="519" text-anchor="middle" fill="#7CF0A0" font-size="11" font-weight="700">No cloud · no compression · no app on the receiver</text>
+    </g>
+
+    <!-- Connections -->
+    <g stroke="#8CC8FF" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M626 236 L700 236" opacity="0.9"/>
+      <path d="M700 300 L626 300" opacity="0.6"/>
+    </g>
+    <text x="663" y="224" text-anchor="middle" fill="#8CC8FF" font-size="11" font-weight="600">HTTP LAN</text>
+    <text x="663" y="290" text-anchor="middle" fill="#9AA7BA" font-size="11">upload</text>
+
+    <path d="M626 384 C670 384 670 384 728 384" stroke="#30D158" stroke-width="2" fill="none" stroke-dasharray="6 5" opacity="0.65"/>
+    <text x="677" y="410" text-anchor="middle" fill="#7CF0A0" font-size="10">NFC URL</text>
+
+    <g filter="url(#glow)">
+      <rect x="48" y="584" width="1104" height="1.5" fill="url(#accent)" opacity="0.7"/>
+    </g>
+    <text x="48" y="612" fill="#9AA7BA" font-size="12">Every request: Host guard · same-origin check · token compare · security headers · per-page CSP nonce.</text>
+    <text x="1152" y="612" text-anchor="end" fill="#9AA7BA" font-size="12">AirBridge · MIT</text>
+  </g>
+</svg>

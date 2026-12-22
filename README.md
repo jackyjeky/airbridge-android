@@ -16,15 +16,18 @@ iPhone, iPad, Mac, Windows, Linux or ChromeOS: no internet, no app on the other 
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84?logo=android&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<!-- docs/assets/demo.gif will go here once the device recordings exist:
-![AirBridge demo](docs/assets/demo.gif)
--->
+<p align="center">
+  <img src="docs/assets/demo.gif" width="760" alt="Animated AirBridge UI walkthrough: send files from Android, scan the QR, download in the browser and finish the transfer">
+</p>
+<p align="center"><em>Animated UI walkthrough (actual layout and flows — real hardware recordings coming soon).</em></p>
 
 ## Why another transfer app?
 
 Sending a video from Android to iPhone usually means a cloud drive (uploaded twice, costs data), a chat app (compresses it), or a cable (drivers, iTunes). On a plane, in a car, or on a dead network, none of them work.
 
 AirBridge turns the Android phone into a tiny local web server and hotspot. The iPhone only needs Safari.
+
+![AirBridge feature showcase: Send and multi-file, offline hotspot QR with NFC, receive append and approval, security and one-time link](docs/assets/feature-showcase.png)
 
 | | AirBridge | Quick Share | Cloud drive | Chat app | Cable |
 |---|---|---|---|---|---|
@@ -101,6 +104,12 @@ The APK is in `app/build/outputs/apk/debug/`. No Android SDK? Push a branch: Git
 ```bash
 sha256sum -c SHA256SUMS.txt
 ```
+
+## Architecture
+
+![AirBridge architecture diagram: Android Ktor server and hotspot, browser client, token-scoped session URL, CSP nonce, upload gate, parallel Range download ledger and 0% STORED ZIP](docs/assets/architecture.svg)
+
+The Android phone is the server: a Ktor CIO instance under `/s/{token}`, reached over the current Wi-Fi or its own LocalOnlyHotspot. The browser only needs the page it serves; NFC can hand the same URL over with a tap.
 
 ## Tech
 
