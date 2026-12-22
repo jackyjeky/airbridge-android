@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.QrStage
+import com.airbridge.local.model.QrStageMachine
 import com.airbridge.local.model.IncomingTransferRequest
 import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferPhase
@@ -962,6 +963,17 @@ private fun HotspotStepSwitcher(
                 }
             }
         }
+    }
+}
+
+/** Two or three short ticks: no VIBRATE permission, just the view's feedback. */
+private fun tapHaptics(view: View) {
+    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    } else {
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 }
 
