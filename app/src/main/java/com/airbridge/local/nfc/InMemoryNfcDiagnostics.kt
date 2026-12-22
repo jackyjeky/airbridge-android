@@ -82,7 +82,7 @@ object InMemoryNfcDiagnostics {
         return lines.joinToString("\n")
     }
 
-    /** `/s/<token>` becomes `/s/****`, and a PIN query value is dropped. */
+    /** Masks the session token in a URL path and drops a PIN query value. */
     fun sanitize(text: String): String = text
         .replace(Regex("/s/[A-Za-z0-9_-]+"), "/s/****")
         .replace(Regex("([?&]pin=)[^&\\s]+"), "$1****")
