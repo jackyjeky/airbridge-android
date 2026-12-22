@@ -25,6 +25,7 @@ import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
+import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.DownloadLedger
