@@ -22,6 +22,7 @@ import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.server.AirBridgeServer
+import com.airbridge.local.server.DownloadLedger
 import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
 import com.airbridge.local.server.SessionLifecycle
@@ -81,8 +82,8 @@ object TransferController : ServerCallbacks {
     private var batchMode = false
     private var batchTotalBytes = 0L
     private var completedBatchBytes = 0L
-    private var batchCompleteRequested = false
-    private val downloadedIds = mutableSetOf<String>()
+    /** Which files of this run already reached the browser, shared by request threads. */
+    private val downloads = DownloadLedger()
     private val activeIds = mutableSetOf<String>()
     private var activeDownloads = 0
     /** Highest byte mark of each file, across resumed requests. */
@@ -566,7 +567,10 @@ object TransferController : ServerCallbacks {
         idleTimeoutJob = scope.launch {
             delay(durationMs)
             // The transfer may have started in the very last second: never cut it.
-            if (!SessionLifecycle.idleTimeoutMayClose(_uiState.value.phase)) return@launch
+            // A partial multi-file run may still wait for the next download, though.
+            val state = _uiState.value
+            val awaitingMore = activeDownloads == 0 && downloads.hasFinished()
+            if (!SessionLifecycle.idleTimeoutMayClose(state.phase, awaitingMore)) return@launch
             closeNetworkKeepingCard(SessionCloseReason.TIMEOUT)
         }
     }
@@ -697,10 +701,9 @@ object TransferController : ServerCallbacks {
         batchMode = false
         batchTotalBytes = 0L
         completedBatchBytes = 0L
-        batchCompleteRequested = false
         batchRecorded = false
         emaSpeed = 0.0
-        downloadedIds.clear()
+        downloads.reset()
         activeIds.clear()
         activeDownloads = 0
         fileProgress.clear()
@@ -763,13 +766,13 @@ object TransferController : ServerCallbacks {
         cancelIdleTimeout()
         syncTile()
         if (!activeIds.add(id)) return
-        if (activeIds.size == 1) {
-            // A new run: one batch over all files, or just this one.
+        if (activeIds.size == 1 && !downloads.hasFinished()) {
+            // A new run: one batch over all files, or just this one. A later
+            // file of the same run must not wipe what already finished.
             batchMode = batch
             batchTotalBytes = if (batch) _uiState.value.filesToSend.sumOf { it.size } else size
             completedBatchBytes = 0L
-            batchCompleteRequested = false
-            downloadedIds.clear()
+            downloads.reset()
             fileProgress.clear()
             bytesCounter.set(0L)
             transferStartMs = System.currentTimeMillis()
@@ -816,7 +819,7 @@ object TransferController : ServerCallbacks {
     @Synchronized
     override fun onFileDownloadFinished(id: String, size: Long, reachedEnd: Boolean) {
         if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
-        if (downloadedIds.add(id)) {
+        if (downloads.markFinished(id)) {
             fileProgress[id] = maxOf(fileProgress[id] ?: 0L, size)
             completedBatchBytes += size
         }
@@ -838,13 +841,44 @@ object TransferController : ServerCallbacks {
             return
         }
         finishBatchIfDone()
+        // Some files may still follow: keep the session, but not forever.
+        if (_uiState.value.phase == TransferPhase.TRANSFERRING && activeDownloads == 0) {
+            val remaining = _uiState.value.filesToSend.size - downloads.finishedCount()
+            _uiState.update {
+                it.copy(
+                    statusMessage = "${downloads.finishedCount()} file terkirim • $remaining lagi menunggu di browser"
+                )
+            }
+            scheduleIdleTimeout(connectedTimeoutMs())
+        }
     }
 
     @Synchronized
     override fun onBatchCompleteRequested() {
-        batchCompleteRequested = true
+        downloads.markBatchComplete()
         finishBatchIfDone()
     }
+
+    @Synchronized
+    override fun onPeerFinishedRequested() {
+        downloads.markBatchComplete()
+        if (activeDownloads > 0) return
+        if (batchMode) {
+            finishBatchIfDone()
+            return
+        }
+        // Nothing was downloaded: the browser only wants the session closed.
+        cancelIdleTimeout()
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.COMPLETED,
+                statusMessage = "Selesai • sesi ditutup"
+            )
+        }
+        scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1200L)
+    }
+
+    override fun getFinishedFileIds(): List<String> = downloads.finishedIds().toList()
 
     override fun onTextReceived(text: String) {
         ActiveNfcSession.clear()
@@ -928,9 +962,10 @@ object TransferController : ServerCallbacks {
     @Synchronized
     private fun finishBatchIfDone() {
         if (!batchMode) return
+        if (activeDownloads > 0) return
         val all = _uiState.value.filesToSend.map { it.id }.toSet()
-        val everyFile = all.isNotEmpty() && downloadedIds.containsAll(all)
-        if (!everyFile && !(batchCompleteRequested && activeDownloads == 0)) return
+        val everyFile = all.isNotEmpty() && downloads.containsAll(all)
+        if (!everyFile && !downloads.isBatchComplete()) return
         val sent = maxOf(bytesCounter.get(), completedBatchBytes)
         val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
         _uiState.update {
@@ -943,8 +978,14 @@ object TransferController : ServerCallbacks {
         }
         if (!batchRecorded) {
             batchRecorded = true
-            recordSentFiles(downloadedIds.size, batchTotalBytes, "${downloadedIds.size} file", null)
+            recordSentFiles(
+                downloads.finishedCount(),
+                sent,
+                "${downloads.finishedCount()} file",
+                null
+            )
         }
+        // A short pause so the browser can paint its final state first.
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1800L)
     }
 

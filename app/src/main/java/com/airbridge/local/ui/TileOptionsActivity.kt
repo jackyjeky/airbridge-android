@@ -70,6 +70,7 @@ class TileOptionsActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth(0.92f),
                         shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         shadowElevation = 12.dp
                     ) {
                         Column(modifier = Modifier.padding(vertical = 18.dp)) {
@@ -96,7 +97,8 @@ class TileOptionsActivity : ComponentActivity() {
                                     Text(
                                         text = "AirBridge",
                                         style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = if (active) "Aktif" else "Mati",

@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,6 +32,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,21 +41,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,8 +75,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,6 +107,7 @@ import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.AppleAmber
 import com.airbridge.local.ui.theme.AppleRed
+import com.airbridge.local.ui.theme.AppleBlue
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -204,7 +202,7 @@ fun AirDropRadarRing(
                 )
             }
 
-            if (phase == TransferPhase.TRANSFERRING || phase == TransferPhase.COMPLETED) {
+            if (phase == TransferPhase.TRANSFERRING) {
                 val strokePx = 9.dp.toPx()
                 val arcSize = Size(size.width - strokePx, size.height - strokePx)
                 val topLeft = Offset(strokePx / 2f, strokePx / 2f)
@@ -219,22 +217,23 @@ fun AirDropRadarRing(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
                 drawArc(
-                    color = if (phase == TransferPhase.COMPLETED) AppleGreen else primary,
+                    color = primary,
                     startAngle = -90f,
-                    sweepAngle = 360f * if (phase == TransferPhase.COMPLETED) 1f else animatedProgress,
+                    sweepAngle = 360f * animatedProgress,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
-                if (burst > 0f && burst < 1f) {
-                    drawCircle(
-                        color = AppleGreen.copy(alpha = (1f - burst) * 0.45f),
-                        radius = maxR * (0.55f + burst * 0.45f),
-                        center = center,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                }
+            }
+            // One soft green ripple on completion, then it stops.
+            if (phase == TransferPhase.COMPLETED && burst > 0f && burst < 1f) {
+                drawCircle(
+                    color = AppleGreen.copy(alpha = (1f - burst) * 0.45f),
+                    radius = maxR * (0.55f + burst * 0.45f),
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx())
+                )
             }
         }
 
@@ -245,7 +244,7 @@ fun AirDropRadarRing(
                 .clip(CircleShape)
                 .background(
                     when (phase) {
-                        TransferPhase.COMPLETED -> AppleGreen.copy(alpha = 0.16f)
+                        TransferPhase.COMPLETED -> Color.Transparent
                         TransferPhase.DECLINED, TransferPhase.ERROR -> AppleRed.copy(alpha = 0.15f)
                         else -> primary.copy(alpha = 0.14f)
                     }
@@ -271,11 +270,7 @@ fun AirDropRadarRing(
                     }
                 }
                 TransferPhase.COMPLETED -> {
-                    val drawn = remember { Animatable(0f) }
-                    LaunchedEffect(Unit) {
-                        drawn.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
-                    }
-                    ApplePayCheck(progress = drawn.value, color = AppleGreen)
+                    IosSuccessMark()
                 }
                 TransferPhase.DECLINED, TransferPhase.ERROR -> {
                     Icon(
@@ -307,37 +302,40 @@ fun AirDropRadarRing(
     }
 }
 
-/** Apple Pay's mark: the circle is drawn first, then the check, both by PathMeasure. */
+/** The iOS success mark: a soft green disc, a thin ring and a sharp check that scales in. */
 @Composable
-private fun ApplePayCheck(progress: Float, color: Color) {
-    Canvas(modifier = Modifier.size(44.dp)) {
-        val stroke = 3.dp.toPx()
-        val circle = Path().apply {
-            addOval(
-                androidx.compose.ui.geometry.Rect(
-                    Offset(stroke / 2f, stroke / 2f),
-                    Size(size.width - stroke, size.height - stroke)
-                )
-            )
-        }
-        val check = Path().apply {
-            moveTo(size.width * 0.28f, size.height * 0.52f)
-            lineTo(size.width * 0.44f, size.height * 0.68f)
-            lineTo(size.width * 0.74f, size.height * 0.34f)
-        }
-        val circleMeasure = PathMeasure().apply { setPath(circle, false) }
-        val checkMeasure = PathMeasure().apply { setPath(check, false) }
-        val done = progress.coerceIn(0f, 1f) * (circleMeasure.length + checkMeasure.length)
-        if (done <= 0f) return@Canvas
-        val circlePart = minOf(done, circleMeasure.length)
-        val segment = Path()
-        circleMeasure.getSegment(0f, circlePart, segment, true)
-        drawPath(segment, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
-        if (done > circleMeasure.length) {
-            val checkSegment = Path()
-            checkMeasure.getSegment(0f, done - circleMeasure.length, checkSegment, true)
-            drawPath(checkSegment, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
-        }
+private fun IosSuccessMark() {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.65f,
+        animationSpec = AirBridgeMotion.bouncy(),
+        label = "success-scale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(280),
+        label = "success-alpha"
+    )
+    Box(
+        modifier = Modifier
+            .size(84.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+            }
+            .clip(CircleShape)
+            .background(AppleGreen.copy(alpha = 0.14f))
+            .border(2.dp, AppleGreen.copy(alpha = 0.7f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = "Selesai",
+            tint = AppleGreen,
+            modifier = Modifier.size(38.dp)
+        )
     }
 }
 
@@ -495,6 +493,7 @@ fun ActiveSessionPanel(
     onRestartSession: () -> Unit,
     onGrantSenderApproval: () -> Unit,
     onDenySenderApproval: () -> Unit,
+    onOpenAppSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val stageMachine = remember(state.isUsingHotspot, state.serverUrl) {
@@ -632,7 +631,8 @@ fun ActiveSessionPanel(
             text = state.statusMessage.ifBlank { "Menunggu perangkat..." },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface
         )
 
         if ((state.phase == TransferPhase.WAITING_CONNECTION || state.phase == TransferPhase.WAITING_APPROVAL) &&
@@ -852,12 +852,31 @@ fun ActiveSessionPanel(
                 color = AppleRed,
                 textAlign = TextAlign.Center
             )
-            TextButton(onClick = onRestartSession) {
-                Text("Mulai Ulang Sesi", style = MaterialTheme.typography.labelMedium)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onOpenAppSettings != null) {
+                    OutlinedButton(
+                        onClick = onOpenAppSettings,
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Text("Buka Izin", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                TextButton(
+                    onClick = onRestartSession,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text("Mulai Ulang Sesi", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 
-        if (state.phase == TransferPhase.WAITING_CONNECTION && state.idleTimeoutAtElapsedMs != null) {
+        if (state.idleTimeoutAtElapsedMs != null &&
+            (state.phase == TransferPhase.WAITING_CONNECTION ||
+                state.phase == TransferPhase.TRANSFERRING)
+        ) {
             var now by remember(state.idleTimeoutAtElapsedMs) {
                 mutableLongStateOf(SystemClock.elapsedRealtime())
             }
@@ -882,23 +901,33 @@ fun ActiveSessionPanel(
 
         Spacer(Modifier.height(20.dp))
 
-        OutlinedButton(
-            onClick = onStop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Text(
-                text = when {
-                    state.phase == TransferPhase.COMPLETED ||
-                        state.phase == TransferPhase.DECLINED ||
-                        state.phase == TransferPhase.TIMEOUT -> "Selesai"
-                    else -> "Batalkan Sesi"
-                },
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp
-            )
+        val finished = state.phase == TransferPhase.COMPLETED ||
+            state.phase == TransferPhase.DECLINED ||
+            state.phase == TransferPhase.TIMEOUT
+        if (finished) {
+            Button(
+                onClick = onStop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppleBlue,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Selesai", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+        } else {
+            OutlinedButton(
+                onClick = onStop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Batalkan Sesi", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
         }
     }
     }
@@ -914,6 +943,7 @@ private fun HotspotStepSwitcher(
     onShowLink: () -> Unit,
     onSwitchToWifi: () -> Unit
 ) {
+    var wifiDetailsOpen by remember { mutableStateOf(false) }
     StepCapsule(
         if (stage == QrStage.WIFI) "1 · 2 — Sambungkan Wi-Fi"
         else "2 · 2 — Scan atau tempel NFC"
@@ -928,7 +958,11 @@ private fun HotspotStepSwitcher(
     ) { current ->
         if (current == QrStage.WIFI) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                RoundedQrCode(content = hotspotInfo.wifiQrPayload, size = 195.dp)
+                RoundedQrCode(
+                    content = hotspotInfo.wifiQrPayload,
+                    size = 195.dp,
+                    modifier = Modifier.clickable { wifiDetailsOpen = true }
+                )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Scan QR Wi-Fi di perangkat tujuan",
@@ -942,10 +976,30 @@ private fun HotspotStepSwitcher(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+                Text(
+                    text = "Ketuk QR untuk lihat nama & sandi",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onShowLink) {
+                TextButton(
+                    onClick = onShowLink,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
                     Text("Sudah tersambung? Lanjut ke QR Link", style = MaterialTheme.typography.labelSmall)
                 }
+            }
+            if (wifiDetailsOpen) {
+                WifiDetailsDialog(
+                    ssid = hotspotInfo.ssid,
+                    password = hotspotInfo.password,
+                    onContinue = {
+                        wifiDetailsOpen = false
+                        onShowLink()
+                    },
+                    onDismiss = { wifiDetailsOpen = false }
+                )
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -954,13 +1008,99 @@ private fun HotspotStepSwitcher(
                 UrlPill(serverUrl)
                 NfcHint()
                 if (canReturnToWifi) {
-                    TextButton(onClick = onSwitchToWifi) {
+                    TextButton(
+                        onClick = onSwitchToWifi,
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
                         Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                TextButton(onClick = onShowWifi) {
+                TextButton(
+                    onClick = onShowWifi,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
                     Text("Kembali ke QR Wi-Fi", style = MaterialTheme.typography.labelSmall)
                 }
+            }
+        }
+    }
+}
+
+/** The Wi-Fi QR can fail to scan: the same details, readable and copyable, plus the next step. */
+@Composable
+private fun WifiDetailsDialog(
+    ssid: String,
+    password: String,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Wi-Fi Hotspot AirBridge", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column {
+                CopyDetailRow(label = "Nama Wi-Fi (SSID)", value = ssid)
+                Spacer(Modifier.height(10.dp))
+                CopyDetailRow(label = "Sandi", value = password)
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Kalau kamera tidak bisa scan QR 1, sambungkan manual dengan data di atas lalu lanjut ke QR Link.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onContinue) { Text("Lanjut ke QR Link") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Tutup") }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+/** One labelled value with its own copy button. */
+@Composable
+private fun CopyDetailRow(label: String, value: String) {
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            IconButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(value))
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = "Salin $label",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
     }
@@ -1081,14 +1221,17 @@ private fun UrlPill(url: String) {
 private fun SwitchPill(text: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
     ) {
-        Text(
-            text = "$text ›",
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelMedium
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = "$text ›",
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
     }
 }
 

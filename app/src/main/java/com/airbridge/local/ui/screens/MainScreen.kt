@@ -261,6 +261,7 @@ fun MainScreen(
                     onRestartSession = onRestartSession,
                     onGrantSenderApproval = onGrantSenderApproval,
                     onDenySenderApproval = onDenySenderApproval,
+                    onOpenAppSettings = onOpenAppSettings,
                     modifier = Modifier.padding(22.dp)
                 )
             }

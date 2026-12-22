@@ -68,7 +68,9 @@ interface ServerCallbacks {
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
     fun onFileDownloadProgress(id: String, deltaBytes: Long)
     fun onFileDownloadFinished(id: String, size: Long, reachedEnd: Boolean)
+    fun getFinishedFileIds(): List<String>
     fun onBatchCompleteRequested()
+    fun onPeerFinishedRequested()
     fun onTextReceived(text: String)
     fun onTextAcknowledged()
     fun onSenderApprovalRequested(peerName: String)
@@ -214,6 +216,88 @@ class AirBridgeServer(
         }
     }
 
+    /**
+     * Streams one shared file to the browser: the missing-source guard first,
+     * then Range support, then the per-file lifecycle callbacks.
+     */
+    private suspend fun streamFile(call: ApplicationCall, item: SharedFileItem) {
+        // A cloud-only or deleted file cannot be streamed: say so before the
+        // headers go out, and end the session cleanly.
+        if (sourceState(item) != SourceState.OK) {
+            callbacks.onSourceMissing(item.name)
+            return call.respond(
+                HttpStatusCode.Gone,
+                "File sumber tidak lagi tersedia atau sudah dihapus"
+            )
+        }
+        val totalSize = item.size
+        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+        call.response.header(HttpHeaders.ETag, "\"${item.id}-$totalSize\"")
+        call.response.header(
+            HttpHeaders.ContentDisposition,
+            DownloadNames.contentDisposition(item.name)
+        )
+        call.response.header("X-AirBridge-Bytes", totalSize.toString())
+
+        val range = when (
+            val asked = Resumable.parseRange(
+                call.request.headers[HttpHeaders.Range],
+                totalSize
+            )
+        ) {
+            is RangeRequest.Partial -> asked.range
+            RangeRequest.Unsatisfiable -> {
+                call.response.header(HttpHeaders.ContentRange, "bytes */$totalSize")
+                return call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+            }
+            RangeRequest.None -> null
+        }
+        val start = range?.start ?: 0L
+        val length = range?.length ?: totalSize
+        if (range != null) {
+            call.response.header(
+                HttpHeaders.ContentRange,
+                "bytes ${range.start}-${range.end}/$totalSize"
+            )
+        }
+        callbacks.onFileDownloadStarted(
+            item.id,
+            item.name,
+            totalSize,
+            call.request.queryParameters["batch"] == "1",
+            start
+        )
+        val parsedType = try {
+            ContentType.parse(item.mimeType)
+        } catch (_: Exception) {
+            ContentType.Application.OctetStream
+        }
+        call.respond(object : OutgoingContent.WriteChannelContent() {
+            override val status: HttpStatusCode? =
+                if (range != null) HttpStatusCode.PartialContent else null
+            override val contentType: ContentType = parsedType
+            override val contentLength: Long? = length.takeIf { it > 0L }
+
+            override suspend fun writeTo(channel: ByteWriteChannel) {
+                var written = 0L
+                try {
+                    withContext(Dispatchers.IO) {
+                        streamFrom(item, start, length, channel) { read ->
+                            written += read
+                            callbacks.onFileDownloadProgress(item.id, read.toLong())
+                        }
+                    }
+                } finally {
+                    callbacks.onFileDownloadFinished(
+                        item.id,
+                        written,
+                        SessionLifecycle.reachedEnd(start, written, totalSize)
+                    )
+                }
+            }
+        })
+    }
+
     fun start(): Int {
         stop()
         // Old, abandoned partial uploads go at every start.
@@ -272,7 +356,9 @@ class AirBridgeServer(
                             finish()
                             return@intercept
                         }
-                        val api = path.removePrefix("/s/$sessionToken").startsWith("/api/")
+                        val api = path.removePrefix("/s/$sessionToken").let {
+                            it.startsWith("/api/") || it == "/finish"
+                        }
                         if (api) {
                             when (pinFailure(call)) {
                                 HttpStatusCode.Unauthorized -> {
@@ -389,6 +475,7 @@ class AirBridgeServer(
                                 put("totalBytes", st.totalBytes)
                                 put("speedBytesPerSec", st.speedBytesPerSec)
                                 put("currentFileName", st.currentFileName)
+                                put("finishedIds", JSONArray(callbacks.getFinishedFileIds()))
                                 val texts = JSONArray()
                                 st.outgoingTexts.forEach { note ->
                                     texts.put(JSONObject().put("text", note.text).put("at", note.at))
@@ -424,84 +511,24 @@ class AirBridgeServer(
                             if (senderBlocked()) {
                                 return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
                             }
-                            val st = callbacks.getCurrentState()
-                            val item = st.filesToSend.firstOrNull { it.id == call.parameters["id"] }
+                            val id = call.parameters["id"]
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
-                            // A cloud-only or deleted file cannot be streamed: say so
-                            // before the headers go out, and end the session cleanly.
-                            if (sourceState(item) != SourceState.OK) {
-                                callbacks.onSourceMissing(item.name)
-                                return@get call.respond(
-                                    HttpStatusCode.Gone,
-                                    "File sumber tidak lagi tersedia atau sudah dihapus"
-                                )
-                            }
-                            val totalSize = item.size
-                            call.response.header(HttpHeaders.AcceptRanges, "bytes")
-                            call.response.header(HttpHeaders.ETag, "\"${item.id}-$totalSize\"")
-                            call.response.header(
-                                HttpHeaders.ContentDisposition,
-                                DownloadNames.contentDisposition(item.name)
-                            )
-                            call.response.header("X-AirBridge-Bytes", totalSize.toString())
+                            val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == id }
+                                ?: return@get call.respond(HttpStatusCode.NotFound, "File tidak ditemukan")
+                            streamFile(call, item)
+                        }
 
-                            val range = when (
-                                val asked = Resumable.parseRange(
-                                    call.request.headers[HttpHeaders.Range],
-                                    totalSize
-                                )
-                            ) {
-                                is RangeRequest.Partial -> asked.range
-                                RangeRequest.Unsatisfiable -> {
-                                    call.response.header(HttpHeaders.ContentRange, "bytes */$totalSize")
-                                    return@get call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
-                                }
-                                RangeRequest.None -> null
+                        // 5a. The same by position (0..files-1): a negative or
+                        // past-the-end index is refused before anything is served.
+                        get("/api/file/{index}") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, "Menunggu persetujuan pengirim")
                             }
-                            val start = range?.start ?: 0L
-                            val length = range?.length ?: totalSize
-                            if (range != null) {
-                                call.response.header(
-                                    HttpHeaders.ContentRange,
-                                    "bytes ${range.start}-${range.end}/$totalSize"
-                                )
-                            }
-                            callbacks.onFileDownloadStarted(
-                                item.id,
-                                item.name,
-                                totalSize,
-                                call.request.queryParameters["batch"] == "1",
-                                start
-                            )
-                            val parsedType = try {
-                                ContentType.parse(item.mimeType)
-                            } catch (_: Exception) {
-                                ContentType.Application.OctetStream
-                            }
-                            call.respond(object : OutgoingContent.WriteChannelContent() {
-                                override val status: HttpStatusCode? =
-                                    if (range != null) HttpStatusCode.PartialContent else null
-                                override val contentType: ContentType = parsedType
-                                override val contentLength: Long? = length.takeIf { it > 0L }
-
-                                override suspend fun writeTo(channel: ByteWriteChannel) {
-                                    var written = 0L
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            streamFrom(item, start, length, channel) { read ->
-                                                written += read
-                                                callbacks.onFileDownloadProgress(item.id, read.toLong())
-                                            }
-                                        }
-                                    } finally {
-                                        callbacks.onFileDownloadFinished(
-                                            item.id,
-                                            written,
-                                            SessionLifecycle.reachedEnd(start, written, totalSize)
-                                        )
-                                    }
-                                }
-                            })
+                            val index = call.parameters["index"]?.toIntOrNull()
+                                ?: return@get call.respond(HttpStatusCode.BadRequest, "Indeks file tidak valid")
+                            val item = DownloadSelection.fileAt(callbacks.getCurrentState().filesToSend, index)
+                                ?: return@get call.respond(HttpStatusCode.BadRequest, "Indeks file di luar jangkauan")
+                            streamFile(call, item)
                         }
 
                         // 5b. Opsi ZIP tanpa kompresi: entri STORED (0%), bukan DEFLATE.
@@ -585,6 +612,12 @@ class AirBridgeServer(
                         // 5d. The browser finished triggering the batch's downloads.
                         post("/api/download/complete") {
                             callbacks.onBatchCompleteRequested()
+                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
+                        }
+
+                        // 5e. The browser is done, even if it took only some files.
+                        post("/finish") {
+                            callbacks.onPeerFinishedRequested()
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 

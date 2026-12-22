@@ -90,6 +90,19 @@ class SessionLifecycleTest {
     fun only_a_waiting_session_may_time_out() {
         assertTrue(SessionLifecycle.idleTimeoutMayClose(TransferPhase.WAITING_CONNECTION))
         assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.TRANSFERRING))
+        // A partial multi-file run waits for the next download: it may time out too.
+        assertTrue(
+            SessionLifecycle.idleTimeoutMayClose(
+                TransferPhase.TRANSFERRING,
+                awaitingMoreFiles = true
+            )
+        )
+        assertFalse(
+            SessionLifecycle.idleTimeoutMayClose(
+                TransferPhase.COMPLETED,
+                awaitingMoreFiles = true
+            )
+        )
         assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.COMPLETED))
         assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.TIMEOUT))
     }

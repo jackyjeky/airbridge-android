@@ -6,21 +6,25 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -46,6 +51,7 @@ import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.components.AirBridgeMotion
+import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.theme.AirBridgeTheme
 
 /**
@@ -152,60 +158,72 @@ class ShareActivity : ComponentActivity() {
                     },
                     sheetState = sheetState,
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    dragHandle = { BottomSheetDefaults.DragHandle() }
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    dragHandle = { SheetDragHandle() }
                 ) {
-                    Column(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 22.dp)
-                            .padding(bottom = 24.dp)
-                            .animateContentSize(AirBridgeMotion.snappy()),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .airDropCardBorder(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
-                        Text(
-                            text = "Kirim via AirBridge",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (uiState.filesToSend.isNotEmpty()) {
-                            Spacer(Modifier.height(4.dp))
-                            val total = uiState.filesToSend.sumOf { it.size }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 22.dp)
+                                .padding(bottom = 24.dp)
+                                .animateContentSize(AirBridgeMotion.snappy()),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
-                                text = "${uiState.filesToSend.size} file • ${formatFileSize(total)} • 0% Kompresi",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Kirim via AirBridge",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                        }
+                            if (uiState.filesToSend.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                val total = uiState.filesToSend.sumOf { it.size }
+                                Text(
+                                    text = "${uiState.filesToSend.size} file • ${formatFileSize(total)} • 0% Kompresi",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
 
-                        Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(16.dp))
 
-                        ActiveSessionPanel(
-                            state = uiState,
-                            onStop = {
-                                TransferController.stopSession(this@ShareActivity)
-                                finish()
-                            },
-                            onSwitchToHotspot = {
-                                TransferController.switchSessionNetwork(this@ShareActivity, true)
-                            },
-                            onSwitchToWifi = {
-                                TransferController.switchSessionNetwork(this@ShareActivity, false)
-                            },
-                            onRestartSession = {
-                                TransferController.restartSession(this@ShareActivity)
-                            },
-                            onGrantSenderApproval = { TransferController.grantSenderApproval() },
-                            onDenySenderApproval = { TransferController.denySenderApproval() }
-                        )
+                            ActiveSessionPanel(
+                                state = uiState,
+                                onStop = {
+                                    TransferController.stopSession(this@ShareActivity)
+                                    finish()
+                                },
+                                onSwitchToHotspot = {
+                                    TransferController.switchSessionNetwork(this@ShareActivity, true)
+                                },
+                                onSwitchToWifi = {
+                                    TransferController.switchSessionNetwork(this@ShareActivity, false)
+                                },
+                                onRestartSession = {
+                                    TransferController.restartSession(this@ShareActivity)
+                                },
+                                onGrantSenderApproval = { TransferController.grantSenderApproval() },
+                                onDenySenderApproval = { TransferController.denySenderApproval() },
+                                onOpenAppSettings = { openAppSettings() }
+                            )
 
-                        if (uiState.phase == TransferPhase.ERROR) {
-                            TextButton(onClick = {
-                                TransferController.stopSession(this@ShareActivity)
-                                finish()
-                            }) {
-                                Text("Tutup")
+                            if (uiState.phase == TransferPhase.ERROR) {
+                                TextButton(onClick = {
+                                    TransferController.stopSession(this@ShareActivity)
+                                    finish()
+                                }) {
+                                    Text("Tutup")
+                                }
                             }
                         }
                     }
@@ -265,6 +283,15 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
+    /** Opens this app's page in Settings, where Wi-Fi / notification grants live. */
+    private fun openAppSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+        )
+    }
+
     /** Holds NFC only while the session waits for a tap, and only while visible. */
     private fun updateNfcPreference(phase: TransferPhase) {
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -302,4 +329,17 @@ class ShareActivity : ComponentActivity() {
         }
         return SharePayload.dedupe(result)
     }
+}
+
+/** The small iOS grabber: a quiet pill instead of the default wide handle. */
+@Composable
+private fun SheetDragHandle() {
+    Box(
+        modifier = Modifier
+            .padding(top = 8.dp, bottom = 6.dp)
+            .width(36.dp)
+            .height(5.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+    )
 }

@@ -18,9 +18,13 @@ object SessionLifecycle {
         return "%d:%02d".format(seconds / 60, seconds % 60)
     }
 
-    /** An idle timeout only ends a session that is still waiting for the peer. */
-    fun idleTimeoutMayClose(phase: TransferPhase): Boolean =
-        phase == TransferPhase.WAITING_CONNECTION
+    /**
+     * An idle timeout ends a session that waits for the peer, and also one
+     * that already delivered some files and waits for the next download.
+     */
+    fun idleTimeoutMayClose(phase: TransferPhase, awaitingMoreFiles: Boolean = false): Boolean =
+        phase == TransferPhase.WAITING_CONNECTION ||
+            (awaitingMoreFiles && phase == TransferPhase.TRANSFERRING)
 
     /** The range reached the file's last byte (a resumed chunk usually does not). */
     fun reachedEnd(startOffset: Long, bytesSent: Long, totalBytes: Long): Boolean =
