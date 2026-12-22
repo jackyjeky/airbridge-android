@@ -3,6 +3,7 @@ package com.airbridge.local.update
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.airbridge.local.R
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.network.NetworkUtils
@@ -58,20 +59,20 @@ object UpdateChecker {
             if (System.currentTimeMillis() - last < DAY_MS) return@withContext UpdateCheckResult.Idle
         }
         if (!NetworkUtils.hasValidatedInternet(context)) {
-            return@withContext UpdateCheckResult.Error("Tidak ada internet. Update butuh koneksi ke GitHub.")
+            return@withContext UpdateCheckResult.Error(context.getString(R.string.update_no_internet))
         }
         runCatching { fetchLatest() }.fold(
             onSuccess = { info ->
                 prefs.edit().putLong(LAST_CHECK, System.currentTimeMillis()).apply()
                 when {
-                    info == null -> UpdateCheckResult.Error("Info rilis tidak terbaca dari GitHub.")
+                    info == null -> UpdateCheckResult.Error(context.getString(R.string.update_release_unreadable))
                     isNewer(info.latestVersion, installedVersion(context)) ->
                         UpdateCheckResult.UpdateAvailable(info)
                     else -> UpdateCheckResult.UpToDate
                 }
             },
             onFailure = { error ->
-                UpdateCheckResult.Error(error.message ?: "Gagal memeriksa update.")
+                UpdateCheckResult.Error(error.message ?: context.getString(R.string.update_check_failed))
             }
         )
     }

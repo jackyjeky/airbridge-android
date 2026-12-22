@@ -8,6 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import com.airbridge.local.R
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.IncomingTransferRequest
@@ -108,6 +109,10 @@ object TransferController : ServerCallbacks {
     /** A hotspot that is ready, with the IP the other device reaches it on. */
     private data class StartedHotspot(val info: HotspotInfo?, val ip: String)
 
+    /** One UI message from the app context: every session sets it first. */
+    private fun text(resId: Int, vararg args: Any): String =
+        appContext?.getString(resId, *args).orEmpty()
+
     /** A new session's token, and the optional PIN read from the setting or the mode. */
     private fun freshSession(
         appCtx: Context,
@@ -138,7 +143,7 @@ object TransferController : ServerCallbacks {
                     it.copy(
                         mode = TransferMode.IDLE,
                         phase = TransferPhase.ERROR,
-                        errorMessage = "Tidak ada file valid yang dipilih."
+                        errorMessage = text(R.string.no_valid_files)
                     )
                 }
                 return@launch
@@ -163,7 +168,7 @@ object TransferController : ServerCallbacks {
                     sessionToken = token,
                     pinRequired = pinRequired,
                     sessionPin = pin,
-                    statusMessage = "Menyiapkan server lokal..."
+                    statusMessage = text(R.string.preparing_server)
                 )
             }
             bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
@@ -197,7 +202,7 @@ object TransferController : ServerCallbacks {
                     pinRequired = pinRequired,
                     sessionPin = pin,
                     receiveVisibility = visibility,
-                    statusMessage = "Menyalakan mode Terima..."
+                    statusMessage = text(R.string.starting_receive)
                 )
             }
             bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
@@ -231,7 +236,7 @@ object TransferController : ServerCallbacks {
                         hotspotInfo = null,
                         serverUrl = null,
                         errorMessage = null,
-                        statusMessage = "Beralih ke Hotspot Offline..."
+                        statusMessage = text(R.string.switching_hotspot)
                     )
                 }
                 bootNetworkAndServer(appCtx, NetworkChoice.FORCE_HOTSPOT)
@@ -247,7 +252,7 @@ object TransferController : ServerCallbacks {
                         hotspotInfo = null,
                         serverUrl = null,
                         errorMessage = null,
-                        statusMessage = "Kembali ke Wi-Fi..."
+                        statusMessage = text(R.string.switching_wifi)
                     )
                 }
                 bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
@@ -278,8 +283,8 @@ object TransferController : ServerCallbacks {
                 _uiState.update {
                     if (it.phase == TransferPhase.STARTING || it.phase == TransferPhase.WAITING_CONNECTION) {
                         it.copy(
-                            statusMessage = "Jaringan berubah atau terputus",
-                            errorMessage = "Koneksi jaringan hilang. Tekan Mulai Ulang Sesi untuk menyambung lagi."
+                            statusMessage = text(R.string.network_changed),
+                            errorMessage = text(R.string.network_lost)
                         )
                     } else {
                         it
@@ -328,7 +333,7 @@ object TransferController : ServerCallbacks {
             }
 
             val resolvedIp = ip ?: throw IllegalStateException(
-                "Gagal mendeteksi IP lokal. Pastikan Wi-Fi aktif atau coba Hotspot Offline."
+                appCtx.getString(R.string.local_ip_failed)
             )
             val isUsingHotspot = hotspotInfo != null
 
@@ -359,13 +364,13 @@ object TransferController : ServerCallbacks {
                     isSharedWifiNetwork = sharedWifi,
                     errorMessage = null,
                     statusMessage = if (isUsingHotspot) {
-                        "Scan QR 1 (Wi-Fi) lalu QR 2 (Browser) di perangkat tujuan"
+                        text(R.string.status_hotspot_qr)
                     } else {
-                        "Satu Wi-Fi terdeteksi • Cukup scan 1 QR atau buka alamat di browser"
+                        text(R.string.status_shared_wifi)
                     }
                 )
             }
-            TransferForegroundService.updateNotification(appCtx, "AirBridge Aktif • Siap Transfer")
+            TransferForegroundService.updateNotification(appCtx, text(R.string.notification_active))
             // Nothing scanned yet: the hotspot is not left on for ever.
             scheduleIdleTimeout(unscannedTimeoutMs)
             syncTile()
@@ -377,7 +382,7 @@ object TransferController : ServerCallbacks {
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.ERROR,
-                    errorMessage = e.message ?: "Terjadi kesalahan saat memulai sesi."
+                    errorMessage = e.message ?: text(R.string.session_start_failed)
                 )
             }
         }
@@ -394,15 +399,15 @@ object TransferController : ServerCallbacks {
             delay(200)
             val ip = NetworkUtils.findActivePersonalHotspotIp()
                 ?: throw IllegalStateException(
-                    "Hotspot Pribadi HP aktif tapi IP-nya tidak terbaca. Matikan Hotspot Pribadi di pengaturan, lalu coba lagi."
+                    appCtx.getString(R.string.personal_hotspot_ip_unreadable)
                 )
-            _uiState.update { it.copy(statusMessage = "Memakai Hotspot Pribadi yang sudah aktif...") }
+            _uiState.update { it.copy(statusMessage = text(R.string.using_existing_personal_hotspot)) }
             return StartedHotspot(null, ip)
         }
     }
 
     private suspend fun startHotspotAndFindIp(appCtx: Context): StartedHotspot {
-        _uiState.update { it.copy(statusMessage = "Menyalakan Hotspot Lokal (0% Kuota)...") }
+        _uiState.update { it.copy(statusMessage = text(R.string.starting_local_hotspot)) }
         val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
         val info = hm.startHotspot()
         // startHotspot already polled for the SoftAP address (up to 6 s).
@@ -415,7 +420,7 @@ object TransferController : ServerCallbacks {
             if (ip != null) "personal_hotspot" else "timeout"
         }
         val resolved = ip ?: throw IllegalStateException(
-            "IP hotspot lokal tidak terbaca. Pastikan Wi-Fi/Lokasi aktif, lalu coba lagi."
+            appCtx.getString(R.string.hotspot_ip_unreadable)
         )
         InMemoryNfcDiagnostics.record(
             "Hotspot",
@@ -488,10 +493,10 @@ object TransferController : ServerCallbacks {
         stopWatchingNetwork()
         appContext?.let { TransferForegroundService.stop(it) }
         val message = when (reason) {
-            SessionCloseReason.COMPLETED -> "Selesai • sesi ditutup"
-            SessionCloseReason.DECLINED -> "Transfer ditolak • sesi ditutup"
-            SessionCloseReason.ERROR -> "Terjadi kesalahan • sesi ditutup"
-            SessionCloseReason.TIMEOUT -> "Sesi berakhir otomatis karena tidak ada aktivitas"
+            SessionCloseReason.COMPLETED -> text(R.string.session_closed_done)
+            SessionCloseReason.DECLINED -> text(R.string.session_closed_declined)
+            SessionCloseReason.ERROR -> text(R.string.session_closed_error)
+            SessionCloseReason.TIMEOUT -> text(R.string.session_closed_timeout)
         }
         _uiState.update {
             it.copy(
@@ -605,7 +610,7 @@ object TransferController : ServerCallbacks {
                 it.copy(
                     senderApprovalGranted = true,
                     phase = TransferPhase.WAITING_CONNECTION,
-                    statusMessage = "Akses diizinkan • Menunggu tindakan di browser"
+                    statusMessage = text(R.string.sender_access_granted)
                 )
             } else {
                 it
@@ -620,7 +625,7 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.DECLINED,
-                statusMessage = "Permintaan ditolak • sesi ditutup"
+                statusMessage = text(R.string.request_declined)
             )
         }
         scheduleSessionAutoClose(SessionCloseReason.DECLINED, delayMs = 1200L)
@@ -640,7 +645,10 @@ object TransferController : ServerCallbacks {
                     bytesTransferred = 0L,
                     speedBytesPerSec = 0L,
                     pendingApproval = null,
-                    statusMessage = "Menerima file dari ${req?.senderName ?: "perangkat"}..."
+                    statusMessage = text(
+                        R.string.receiving_files_from,
+                        req?.senderName ?: text(R.string.device_generic)
+                    )
                 )
             }
         } else {
@@ -648,7 +656,7 @@ object TransferController : ServerCallbacks {
                 it.copy(
                     phase = TransferPhase.DECLINED,
                     pendingApproval = null,
-                    statusMessage = "Permintaan ditolak • sesi ditutup"
+                    statusMessage = text(R.string.request_declined)
                 )
             }
             // The browser gets a moment to poll the refusal before the server goes.
@@ -730,8 +738,8 @@ object TransferController : ServerCallbacks {
                 timestampMs = System.currentTimeMillis(),
                 contentUri = uri
             ),
-            "Terkirim ke ${state.peerDeviceName}",
-            "$itemCount file"
+            text(R.string.sent_to, state.peerDeviceName),
+            text(R.string.files_count, itemCount)
         )
     }
 
@@ -750,7 +758,7 @@ object TransferController : ServerCallbacks {
                 peerConnected = true,
                 peerDeviceName = peerName,
                 statusMessage = if (busy) it.statusMessage
-                else "$peerName terhubung • Menunggu tindakan di browser"
+                else text(R.string.peer_connected_waiting, peerName)
             )
         }
         // A page was opened: the idle window is longer now.
@@ -790,9 +798,14 @@ object TransferController : ServerCallbacks {
                 speedBytesPerSec = 0L,
                 currentFileName = fileName,
                 statusMessage = if (startOffset > 0L) {
-                    "Melanjutkan $fileName dari ${startOffset / 1024} KB ke ${it.peerDeviceName}..."
+                    text(
+                        R.string.resume_from,
+                        fileName,
+                        formatFileSize(startOffset),
+                        it.peerDeviceName
+                    )
                 } else {
-                    "Mengirim $fileName ke ${it.peerDeviceName}..."
+                    text(R.string.sending_file, fileName, it.peerDeviceName)
                 }
             )
         }
@@ -857,10 +870,13 @@ object TransferController : ServerCallbacks {
                     it.copy(
                         phase = TransferPhase.TRANSFERRING,
                         statusMessage = if (coveredBytes < totalSize) {
-                            "Terhenti di ${formatFileSize(coveredBytes)} / " +
-                                "${formatFileSize(totalSize)} — menunggu lanjut"
+                            text(
+                                R.string.transfer_stalled,
+                                formatFileSize(coveredBytes),
+                                formatFileSize(totalSize)
+                            )
                         } else {
-                            "Hampir selesai • menunggu konfirmasi akhir"
+                            text(R.string.nearly_done)
                         }
                     )
                 }
@@ -874,11 +890,11 @@ object TransferController : ServerCallbacks {
                     phase = TransferPhase.COMPLETED,
                     totalBytes = totalSize,
                     bytesTransferred = maxOf(bytesCounter.get(), totalSize),
-                    statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
+                    statusMessage = text(R.string.sent_success, it.peerDeviceName)
                 )
             }
             val item = _uiState.value.filesToSend.firstOrNull { it.id == id }
-            recordSentFiles(1, totalSize, item?.name ?: "File", item?.uri?.toString())
+            recordSentFiles(1, totalSize, item?.name ?: text(R.string.file_generic), item?.uri?.toString())
             releaseTransferLocks()
             val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
             TransferMetrics.complete((bytesCounter.get() / elapsedSec).toLong())
@@ -892,7 +908,11 @@ object TransferController : ServerCallbacks {
             val remaining = _uiState.value.filesToSend.size - downloads.finishedCount()
             _uiState.update {
                 it.copy(
-                    statusMessage = "${downloads.finishedCount()} file terkirim • $remaining lagi menunggu di browser"
+                    statusMessage = text(
+                        R.string.batch_progress,
+                        downloads.finishedCount(),
+                        remaining
+                    )
                 )
             }
             scheduleIdleTimeout(connectedTimeoutMs())
@@ -919,7 +939,7 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.COMPLETED,
-                statusMessage = "Selesai • sesi ditutup"
+                statusMessage = text(R.string.session_closed_done)
             )
         }
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = 1200L)
@@ -936,11 +956,11 @@ object TransferController : ServerCallbacks {
                 phase = TransferPhase.WAITING_APPROVAL,
                 peerConnected = true,
                 peerDeviceName = peerName,
-                statusMessage = "$peerName meminta akses kiriman"
+                statusMessage = text(R.string.sender_requests_access, peerName)
             )
         }
         appContext?.let {
-            TransferForegroundService.updateNotification(it, "Menunggu persetujuan pengirim")
+            TransferForegroundService.updateNotification(it, text(R.string.notification_waiting_sender))
         }
     }
 
@@ -948,8 +968,8 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.ERROR,
-                errorMessage = "Sesi ditutup: terlalu banyak percobaan PIN salah",
-                statusMessage = "Sesi ditutup: terlalu banyak percobaan PIN salah"
+                errorMessage = text(R.string.pin_locked),
+                statusMessage = text(R.string.pin_locked)
             )
         }
         scheduleSessionAutoClose(SessionCloseReason.ERROR, delayMs = 800L)
@@ -959,8 +979,8 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.ERROR,
-                errorMessage = "File sumber tidak lagi tersedia atau sudah dihapus",
-                statusMessage = "File sumber tidak tersedia: $fileName"
+                errorMessage = text(R.string.source_missing),
+                statusMessage = text(R.string.source_missing_file, fileName)
             )
         }
         scheduleSessionAutoClose(SessionCloseReason.ERROR, delayMs = 1000L)
@@ -981,7 +1001,7 @@ object TransferController : ServerCallbacks {
                 phase = TransferPhase.COMPLETED,
                 bytesTransferred = maxOf(sent, batchTotalBytes),
                 speedBytesPerSec = (sent / elapsedSec).toLong(),
-                statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
+                statusMessage = text(R.string.sent_success, it.peerDeviceName)
             )
         }
         if (!batchRecorded) {
@@ -989,7 +1009,7 @@ object TransferController : ServerCallbacks {
             recordSentFiles(
                 downloads.finishedCount(),
                 sent,
-                "${downloads.finishedCount()} file",
+                text(R.string.files_count, downloads.finishedCount()),
                 null
             )
         }
@@ -1016,7 +1036,7 @@ object TransferController : ServerCallbacks {
                 bytesTransferred = 0L,
                 speedBytesPerSec = 0L,
                 currentFileName = fileName,
-                statusMessage = "Mengirim ke ${it.peerDeviceName}..."
+                statusMessage = text(R.string.sending_to_device, it.peerDeviceName)
             )
         }
     }
@@ -1051,14 +1071,14 @@ object TransferController : ServerCallbacks {
                 phase = TransferPhase.COMPLETED,
                 bytesTransferred = maxOf(sent, it.totalBytes),
                 speedBytesPerSec = avgSpeed,
-                statusMessage = "Berhasil dikirim ke ${it.peerDeviceName} (100% Asli)"
+                statusMessage = text(R.string.sent_success, it.peerDeviceName)
             )
         }
         val files = _uiState.value.filesToSend
         recordSentFiles(
             files.size,
             sent,
-            if (files.size == 1) files.first().name else "ZIP ${files.size} file",
+            if (files.size == 1) files.first().name else text(R.string.zip_files_title, files.size),
             null
         )
         TransferMetrics.complete(avgSpeed)
@@ -1072,7 +1092,7 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.DECLINED,
-                statusMessage = "Ditolak oleh ${it.peerDeviceName}"
+                statusMessage = text(R.string.declined_by, it.peerDeviceName)
             )
         }
         scheduleSessionAutoClose(SessionCloseReason.DECLINED, delayMs = 1000L)
@@ -1090,7 +1110,11 @@ object TransferController : ServerCallbacks {
                 phase = TransferPhase.WAITING_APPROVAL,
                 pendingApproval = request,
                 peerDeviceName = request.senderName.ifBlank { it.peerDeviceName },
-                statusMessage = "${request.senderName} ingin mengirim ${request.files.size} file"
+                statusMessage = text(
+                    R.string.incoming_upload_request,
+                    request.senderName,
+                    request.files.size
+                )
             )
         }
     }
@@ -1108,7 +1132,7 @@ object TransferController : ServerCallbacks {
             it.copy(
                 phase = TransferPhase.TRANSFERRING,
                 currentFileName = fileName,
-                statusMessage = "Menyimpan $fileName ke Galeri..."
+                statusMessage = text(R.string.saving_file, fileName)
             )
         }
     }
@@ -1128,7 +1152,7 @@ object TransferController : ServerCallbacks {
             onIncomingUploadCompleted()
         } else {
             _uiState.update {
-                it.copy(statusMessage = "$done/$expected file tersimpan di Galeri / AirBridge")
+                it.copy(statusMessage = text(R.string.files_saved_progress, done, expected))
             }
         }
     }
@@ -1142,7 +1166,7 @@ object TransferController : ServerCallbacks {
                 phase = TransferPhase.COMPLETED,
                 bytesTransferred = maxOf(received, it.totalBytes),
                 speedBytesPerSec = avgSpeed,
-                statusMessage = "${it.receivedCount} file tersimpan di Galeri / AirBridge"
+                statusMessage = text(R.string.files_saved, it.receivedCount)
             )
         }
         val state = _uiState.value
@@ -1152,7 +1176,7 @@ object TransferController : ServerCallbacks {
                 id = UUID.randomUUID().toString(),
                 direction = TransferRecord.RECEIVED,
                 type = TransferRecord.FILE,
-                title = "${state.receivedCount} file",
+                title = text(R.string.files_count, state.receivedCount),
                 itemCount = state.receivedCount,
                 totalBytes = state.totalBytes,
                 durationMs = duration,
@@ -1161,8 +1185,8 @@ object TransferController : ServerCallbacks {
                 timestampMs = System.currentTimeMillis(),
                 contentUri = lastSavedUri?.toString()
             ),
-            "Diterima dari ${state.peerDeviceName}",
-            "${state.receivedCount} file"
+            text(R.string.received_from, state.peerDeviceName),
+            text(R.string.files_count, state.receivedCount)
         )
         lastSavedUri = null
         TransferMetrics.complete(avgSpeed)
