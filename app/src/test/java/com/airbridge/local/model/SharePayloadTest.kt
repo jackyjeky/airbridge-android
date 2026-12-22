@@ -24,6 +24,6 @@ class SharePayloadTest {
     @Test
     fun duplicates_keep_their_first_place() {
         assertEquals(listOf("a", "b", "c"), SharePayload.dedupe(listOf("a", "b", "a", "c", "b")))
-        assertEquals(emptyList<String>(), SharePayload.dedupe(emptyList()))
+        assertEquals(emptyList<String>(), SharePayload.dedupe(emptyList<String>()))
     }
 }
