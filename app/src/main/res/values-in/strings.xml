@@ -205,4 +205,13 @@
     <string name="toast_source_unavailable">Sumber file sudah tidak tersedia</string>
     <string name="toast_copied">Disalin</string>
     <string name="server_start_failed">Gagal menjalankan server HTTP lokal</string>
+
+    <!-- Konfirmasi navigasi Back -->
+    <string name="back_stop_title">Transfer sedang berjalan</string>
+    <string name="back_stop_body">Hentikan transfer dan keluar?</string>
+    <string name="back_stay">Tetap</string>
+    <string name="back_stop_leave">Hentikan &amp; Keluar</string>
+    <string name="back_close_title">Tutup sesi yang sedang aktif?</string>
+    <string name="back_keep_open">Biarkan Aktif</string>
+    <string name="back_close_session">Tutup Sesi</string>
 </resources>

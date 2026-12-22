@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -102,6 +104,8 @@ import androidx.compose.ui.unit.sp
 import com.airbridge.local.BuildConfig
 import com.airbridge.local.R
 import com.airbridge.local.model.AppUpdateInfo
+import com.airbridge.local.model.BackAction
+import com.airbridge.local.model.BackNavigator
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
@@ -173,6 +177,9 @@ fun MainScreen(
     var lastSecretTapAt by remember { mutableLongStateOf(0L) }
     // A Wi-Fi-off warning before the offline hotspot would start empty.
     var wifiWarning by remember { mutableStateOf(false) }
+    // Back asks before it stops a transfer or closes a waiting session.
+    var stopTransferConfirm by remember { mutableStateOf(false) }
+    var closeSessionConfirm by remember { mutableStateOf(false) }
 
     // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
@@ -405,6 +412,68 @@ fun MainScreen(
             }
         }
     }
+    }
+
+    // Back: overlays first, then the session state; Idle leaves it to the system.
+    val backAction = BackNavigator.resolve(
+        phase = state.phase,
+        historyOpen = historyOpen,
+        diagnosticsOpen = diagnosticsOpen,
+        approvalDialogOpen = state.pendingApproval != null,
+        stopDialogOpen = stopTransferConfirm,
+        closeDialogOpen = closeSessionConfirm
+    )
+    BackHandler(enabled = backAction != BackAction.SYSTEM_EXIT) {
+        when (backAction) {
+            BackAction.DISMISS_OVERLAY -> when {
+                stopTransferConfirm -> stopTransferConfirm = false
+                closeSessionConfirm -> closeSessionConfirm = false
+                diagnosticsOpen -> diagnosticsOpen = false
+                historyOpen -> onCloseHistory()
+                else -> state.pendingApproval?.let { onRespondApproval(it.transferId, false) }
+            }
+            BackAction.RETURN_IDLE -> onStopSession()
+            BackAction.CONFIRM_STOP_TRANSFER -> stopTransferConfirm = true
+            BackAction.CONFIRM_CLOSE_SESSION -> closeSessionConfirm = true
+            BackAction.PREVIOUS_TOUR_SLIDE, BackAction.SYSTEM_EXIT -> Unit
+        }
+    }
+
+    if (stopTransferConfirm) {
+        AlertDialog(
+            onDismissRequest = { stopTransferConfirm = false },
+            title = { Text(stringResource(R.string.back_stop_title)) },
+            text = { Text(stringResource(R.string.back_stop_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    stopTransferConfirm = false
+                    onStopSession()
+                }) { Text(stringResource(R.string.back_stop_leave)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { stopTransferConfirm = false }) {
+                    Text(stringResource(R.string.back_stay))
+                }
+            }
+        )
+    }
+
+    if (closeSessionConfirm) {
+        AlertDialog(
+            onDismissRequest = { closeSessionConfirm = false },
+            title = { Text(stringResource(R.string.back_close_title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    closeSessionConfirm = false
+                    onStopSession()
+                }) { Text(stringResource(R.string.back_close_session)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { closeSessionConfirm = false }) {
+                    Text(stringResource(R.string.back_keep_open))
+                }
+            }
+        )
     }
 
     if (diagnosticsOpen) {

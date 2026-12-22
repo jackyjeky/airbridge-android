@@ -205,4 +205,13 @@
     <string name="toast_source_unavailable">Source file is no longer available</string>
     <string name="toast_copied">Copied</string>
     <string name="server_start_failed">Could not start the local HTTP server</string>
+
+    <!-- Back navigation confirmations -->
+    <string name="back_stop_title">Transfer in progress</string>
+    <string name="back_stop_body">Stop the transfer and leave?</string>
+    <string name="back_stay">Stay</string>
+    <string name="back_stop_leave">Stop &amp; Leave</string>
+    <string name="back_close_title">Close this active session?</string>
+    <string name="back_keep_open">Keep Open</string>
+    <string name="back_close_session">Close Session</string>
 </resources>

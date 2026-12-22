@@ -457,6 +457,43 @@
 
     .hidden { display: none !important; }
 
+    /* The device name field follows the card surface in both themes. */
+    #deviceNameInput {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      background: var(--surface-sub);
+      color: var(--text-primary);
+      font: inherit;
+      padding: 8px 10px;
+      outline: none;
+      text-align: right;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    #deviceNameInput:focus { border-color: var(--accent); }
+
+    /* Space between the picker button and the queue it fills. */
+    #selectedFileList { margin-top: 12px; }
+
+    .file-remove {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 50%;
+      background: var(--surface-sub);
+      color: var(--text-secondary);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .file-remove:active { opacity: 0.6; }
+
     .pulse-radar {
       width: 72px;
       height: 72px;
@@ -675,8 +712,7 @@
 
         <div class="tip-note" style="margin: 0 0 14px; display: flex; align-items: center; gap: 10px;">
           <span style="flex-shrink: 0; font-weight: 600;" data-i18n="deviceName">Device name</span>
-          <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off"
-            style="flex: 1; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; outline: none; text-align: right;" />
+          <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off" />
         </div>
 
         <input type="file" id="fileInputAny" multiple class="hidden" />
@@ -827,6 +863,8 @@
       "downloadSelectedCount": "Download Selected ({n})",
       "sendTo": "Send to {device}",
       "sendFilesCount": "Send {n} Files ({size})",
+      "filesSkipped": "Duplicate files skipped: {n}",
+      "removeFile": "Remove {name}",
       "finishedCheck": "Done ✓",
       "failedRetry": "Failed • Try Again",
       "filesDownloaded": "{n} files downloaded",
@@ -931,6 +969,8 @@
       "downloadSelectedCount": "Unduh Pilihan ({n})",
       "sendTo": "Kirim ke {device}",
       "sendFilesCount": "Kirim {n} File ({size})",
+      "filesSkipped": "File duplikat dilewati: {n}",
+      "removeFile": "Hapus {name}",
       "finishedCheck": "Selesai ✓",
       "failedRetry": "Gagal • Coba Lagi",
       "filesDownloaded": "{n} file diunduh",
@@ -1357,7 +1397,17 @@
         const size = document.createElement('span');
         size.className = 'file-size';
         size.textContent = formatBytes(f.size);
-        row.append(name, size);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'file-remove';
+        remove.setAttribute('aria-label', t('removeFile', { name: f.name }));
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+          const key = fingerprintOf(f);
+          selectedFiles = selectedFiles.filter(item => fingerprintOf(item) !== key);
+          renderSelectedList();
+        });
+        row.append(name, size, remove);
         return row;
       }));
       listEl.classList.remove('hidden');
@@ -1538,12 +1588,24 @@
       document.getElementById('fileInputAny').click();
     });
 
+    // Append, never replace: a second pick adds to the queue, duplicates stay out.
+    function addPickedFiles(files) {
+      const list = Array.from(files || []);
+      if (list.length === 0) return;
+      const known = new Set(selectedFiles.map(fingerprintOf));
+      let skipped = 0;
+      list.forEach(f => {
+        const key = fingerprintOf(f);
+        if (known.has(key)) { skipped += 1; return; }
+        known.add(key);
+        selectedFiles.push(f);
+      });
+      renderSelectedList();
+      if (skipped > 0) toast(t('filesSkipped', { n: skipped }));
+    }
+
     function handleFilePicked(e) {
-      const files = Array.from(e.target.files || []);
-      if (files.length > 0) {
-        selectedFiles = files;
-        renderSelectedList();
-      }
+      addPickedFiles(e.target.files);
       e.target.value = '';
     }
 
@@ -1551,7 +1613,7 @@
     document.getElementById('fileInputAny').addEventListener('change', handleFilePicked);
 
     document.getElementById('btnStartUpload').addEventListener('click', () => {
-      if (selectedFiles.length > 0) startUpload(selectedFiles);
+      if (selectedFiles.length > 0) startUpload(selectedFiles.slice());
     });
 
     // One upload run: browser -> Android, with Android's approval in the middle.
@@ -1806,7 +1868,7 @@
         hide();
         if (!receiving()) return;
         const files = Array.from(event.dataTransfer?.files || []);
-        if (files.length > 0) startUpload(files);
+        if (files.length > 0) addPickedFiles(files);
       });
     }
 

@@ -27,6 +27,7 @@ import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.server.AirBridgeServer
+import com.airbridge.local.server.ApprovalFlow
 import com.airbridge.local.server.DownloadLedger
 import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
@@ -512,7 +513,12 @@ object TransferController : ServerCallbacks {
                 serverUrl = null,
                 peerConnected = false,
                 idleTimeoutAtElapsedMs = null,
-                phase = if (reason == SessionCloseReason.TIMEOUT) TransferPhase.TIMEOUT else it.phase,
+                phase = when (reason) {
+                    SessionCloseReason.COMPLETED -> it.phase
+                    SessionCloseReason.DECLINED -> TransferPhase.DECLINED
+                    SessionCloseReason.ERROR -> TransferPhase.ERROR
+                    SessionCloseReason.TIMEOUT -> TransferPhase.TIMEOUT
+                },
                 statusMessage = message
             )
         }
@@ -633,6 +639,7 @@ object TransferController : ServerCallbacks {
         _uiState.update {
             it.copy(
                 phase = TransferPhase.DECLINED,
+                pendingApproval = null,
                 statusMessage = text(R.string.request_declined)
             )
         }
@@ -640,6 +647,12 @@ object TransferController : ServerCallbacks {
     }
 
     fun respondToIncomingApproval(transferId: String, approved: Boolean) {
+        if (!ApprovalFlow.mayAnswerIncoming(_uiState.value.phase)) {
+            // A closed session keeps its answer: a late or repeated reply never reopens it.
+            approvalMap[transferId] = "DECLINED"
+            _uiState.update { it.copy(pendingApproval = null) }
+            return
+        }
         approvalMap[transferId] = if (approved) "APPROVED" else "DECLINED"
         if (approved) {
             val req = _uiState.value.pendingApproval
@@ -957,7 +970,7 @@ object TransferController : ServerCallbacks {
 
     override fun onSenderApprovalRequested(peerName: String) {
         val state = _uiState.value
-        if (state.senderApprovalGranted || state.phase == TransferPhase.WAITING_APPROVAL) return
+        if (!ApprovalFlow.mayPromptSender(state.phase, state.senderApprovalGranted)) return
         cancelIdleTimeout()
         _uiState.update {
             it.copy(
@@ -1107,6 +1120,11 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onIncomingUploadRequest(request: IncomingTransferRequest) {
+        if (ApprovalFlow.isClosed(_uiState.value.phase)) {
+            // The session is over: a late request is refused, never shown again.
+            approvalMap[request.transferId] = "DECLINED"
+            return
+        }
         ActiveNfcSession.clear()
         cancelIdleTimeout()
         syncTile()

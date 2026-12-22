@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -37,6 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +52,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.airbridge.local.model.SharePayload
 import com.airbridge.local.model.SharePayloadMode
+import com.airbridge.local.model.BackAction
+import com.airbridge.local.model.BackNavigator
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.nfc.ActiveNfcSession
@@ -138,6 +145,7 @@ class ShareActivity : ComponentActivity() {
                 val uiState by TransferController.uiState.collectAsState()
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 val keepRunningText = stringResource(R.string.share_keep_running)
+                var backConfirm by remember { mutableStateOf<BackAction?>(null) }
 
                 // The screen stays on only while a transfer needs it.
                 LaunchedEffect(uiState.phase, uiState.serverUrl) {
@@ -176,6 +184,14 @@ class ShareActivity : ComponentActivity() {
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     dragHandle = { SheetDragHandle() }
                 ) {
+                    // Back never stops a running transfer silently.
+                    BackHandler {
+                        when (val action = BackNavigator.resolve(phase = uiState.phase)) {
+                            BackAction.CONFIRM_STOP_TRANSFER,
+                            BackAction.CONFIRM_CLOSE_SESSION -> backConfirm = action
+                            else -> finish()
+                        }
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -245,6 +261,46 @@ class ShareActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                backConfirm?.let { action ->
+                    val stopping = action == BackAction.CONFIRM_STOP_TRANSFER
+                    AlertDialog(
+                        onDismissRequest = { backConfirm = null },
+                        title = {
+                            Text(
+                                stringResource(
+                                    if (stopping) R.string.back_stop_title else R.string.back_close_title
+                                )
+                            )
+                        },
+                        text = if (stopping) {
+                            { Text(stringResource(R.string.back_stop_body)) }
+                        } else {
+                            null
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                backConfirm = null
+                                TransferController.stopSession(this@ShareActivity)
+                                finish()
+                            }) {
+                                Text(
+                                    stringResource(
+                                        if (stopping) R.string.back_stop_leave else R.string.back_close_session
+                                    )
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { backConfirm = null }) {
+                                Text(
+                                    stringResource(
+                                        if (stopping) R.string.back_stay else R.string.back_keep_open
+                                    )
+                                )
+                            }
+                        }
+                    )
                 }
             }
         }

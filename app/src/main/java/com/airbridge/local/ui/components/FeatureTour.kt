@@ -1,6 +1,7 @@
 package com.airbridge.local.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.airbridge.local.R
+import com.airbridge.local.model.BackAction
+import com.airbridge.local.model.BackNavigator
+import com.airbridge.local.model.TransferPhase
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -87,6 +91,20 @@ fun FeatureTour(visible: Boolean, onDone: () -> Unit) {
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Back pages through the tour before it closes it.
+            BackHandler {
+                when (
+                    BackNavigator.resolve(
+                        phase = TransferPhase.IDLE,
+                        tourOpen = true,
+                        tourSlide = pager.currentPage
+                    )
+                ) {
+                    BackAction.PREVIOUS_TOUR_SLIDE ->
+                        scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+                    else -> onDone()
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDone) {
                     Text(stringResource(R.string.tour_skip))

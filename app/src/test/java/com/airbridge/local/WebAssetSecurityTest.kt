@@ -56,6 +56,41 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun the_send_queue_appends_and_skips_duplicates() {
+        // Append, never replace, and a duplicate is skipped by name+size+date.
+        assertTrue(html.contains("selectedFiles.push(f)"))
+        assertTrue(html.contains("const known = new Set(selectedFiles.map(fingerprintOf));"))
+        assertTrue(html.contains("if (skipped > 0) toast(t('filesSkipped', { n: skipped }))"))
+        // The input is cleared so a removed file can be picked again.
+        assertTrue(html.contains("e.target.value = '';"))
+        // Drag and drop fills the same queue instead of starting a second run.
+        assertTrue(html.contains("if (files.length > 0) addPickedFiles(files);"))
+        // Every queued file can be removed again.
+        assertTrue(html.contains("remove.className = 'file-remove'"))
+        assertTrue(html.contains("selectedFiles = selectedFiles.filter("))
+    }
+
+    @Test
+    fun the_queue_and_device_name_follow_the_card_style() {
+        assertTrue(html.contains("#selectedFileList { margin-top: 12px; }"))
+        assertTrue(html.contains("#deviceNameInput {"))
+        assertTrue(html.contains("#deviceNameInput:focus { border-color: var(--accent); }"))
+        assertTrue(
+            html.contains(
+                """<input id="deviceNameInput" type="text" maxlength="32" autocomplete="off" />"""
+            )
+        )
+    }
+
+    @Test
+    fun the_new_queue_texts_exist_in_both_languages() {
+        listOf("filesSkipped", "removeFile").forEach { key ->
+            assertTrue(key, dictionary.getJSONObject("en").has(key))
+            assertTrue(key, dictionary.getJSONObject("id").has(key))
+        }
+    }
+
+    @Test
     fun there_are_no_inline_event_handlers() {
         val handlers = Regex("""\son[a-z]+\s*=""").findAll(html).map { it.value }.toList()
         assertTrue("inline handlers left: $handlers", handlers.isEmpty())

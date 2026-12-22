@@ -43,4 +43,19 @@ class DownloadNamesTest {
     fun a_name_of_nothing_still_has_a_fallback() {
         assertTrue(DownloadNames.contentDisposition("").contains("filename=\"file\""))
     }
+
+    @Test
+    fun a_live_photo_keeps_its_prefix_and_extension() {
+        // Motion Photo / Live Photo names must survive the header untouched.
+        listOf(
+            "MVIMG_20240101_120000.heic",
+            "MVIMG_20240101_120000.jpg",
+            "IMG_0001.mov",
+            "PXL_20240101_120000.MP.jpg"
+        ).forEach { name ->
+            val header = DownloadNames.contentDisposition(name)
+            assertTrue(name, header.contains("filename=\"$name\""))
+            assertTrue(name, header.contains("filename*=UTF-8''$name"))
+        }
+    }
 }

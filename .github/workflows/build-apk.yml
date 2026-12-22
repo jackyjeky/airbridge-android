@@ -162,4 +162,5 @@ jobs:
             release-output/*.apk
             release-output/SHA256SUMS.txt
           generate_release_notes: true
-          make_latest: true
+          # A test release must never take the "latest" spot from the stable one.
+          make_latest: false
