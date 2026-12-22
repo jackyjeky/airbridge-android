@@ -2,6 +2,17 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.2] - 2026-12-22
+
+### Changed
+- Full English/Indonesian localization of the Android UI and of the web receiver page, which follows the browser's `Accept-Language` (q-values respected).
+- File sizes on the web page use the language's decimal separator (`327.5 MB` vs `327,5 MB`).
+- The ETA is structured data (`Eta.Span`) rendered from string resources; receive modes and hotspot failures carry resource ids, so their JVM tests need no Android context.
+- The hidden Diagnostics panel keeps its English labels and log lines, with its five remaining Indonesian labels now in English.
+
+### Kept
+- NFC HCE, QR 1, hotspot polling, the download ledger, the upload gate, the 0% ZIP, the feature tour and the web/server security guards are unchanged.
+
 ## [2.0.0] - 2026-12-22
 
 ### Security
