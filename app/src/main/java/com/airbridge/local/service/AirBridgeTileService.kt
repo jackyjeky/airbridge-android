@@ -41,6 +41,7 @@ class AirBridgeTileService : TileService() {
         }
     }
 
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     private fun toggle() {
         if (isActive(TransferController.uiState.value.phase)) {
             // Off: end the session without opening the app.
