@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +88,7 @@ import com.airbridge.local.model.SharedFileItem
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.theme.AppleGreen
@@ -626,6 +628,7 @@ fun ActiveSessionPanel(
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium
                             )
+                            NfcHint()
                             TextButton(onClick = onSwitchToHotspot) {
                                 Text(
                                     text = "Perangkat beda Wi-Fi / gagal buka? Beralih ke Hotspot Offline",
@@ -793,6 +796,7 @@ private fun HotspotStepSwitcher(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
+                NfcHint()
             }
         }
     }
@@ -833,6 +837,24 @@ private fun StepPill(
             )
         }
     }
+}
+
+/** A quiet line about tapping the phone, only when the device has NFC. */
+@Composable
+private fun NfcHint() {
+    val context = LocalContext.current
+    val adapter = remember(context) { NfcSupport.adapter(context) } ?: return
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = if (adapter.isEnabled) {
+            "Atau dekatkan bagian atas perangkat untuk membuka tautan via NFC"
+        } else {
+            "NFC mati • nyalakan untuk membuka tautan dengan tap"
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
 }
 
 @Composable

@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 
+    <!-- Tap NFC untuk membuka URL sesi (opsional: APK tetap jalan tanpa NFC) -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature
+        android:name="android.hardware.nfc.hce"
+        android:required="false" />
+
     <!-- Android 13+ LocalOnlyHotspot Permission -->
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
@@ -93,6 +99,19 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+        </service>
+
+        <!-- NFC HCE: only preferred while a session waits, so daily NFC is untouched -->
+        <service
+            android:name=".nfc.AirBridgeNfcService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/apduservice" />
         </service>
     </application>
 </manifest>

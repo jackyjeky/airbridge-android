@@ -15,6 +15,7 @@ import com.airbridge.local.model.TextNote
 import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
+import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
@@ -362,6 +363,8 @@ object TransferController : ServerCallbacks {
             server = srv
 
             val url = "http://$resolvedIp:$port/s/${session.sessionToken}"
+            // A tap on NFC opens the same URL the QR shows, while the session waits.
+            ActiveNfcSession.setUrl(url)
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.WAITING_CONNECTION,
@@ -499,6 +502,7 @@ object TransferController : ServerCallbacks {
      * cleared, so the old /s/<token> URL serves nothing.
      */
     private fun closeNetworkKeepingCard(reason: SessionCloseReason) {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         server?.stop()
         server = null
@@ -595,6 +599,7 @@ object TransferController : ServerCallbacks {
     }
 
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         autoCloseJob?.cancel()
         autoCloseJob = null
@@ -683,6 +688,7 @@ object TransferController : ServerCallbacks {
 
     @Synchronized
     override fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long) {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         if (!activeIds.add(id)) return
         if (activeIds.size == 1) {
@@ -769,6 +775,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onTextReceived(text: String) {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         _uiState.update {
             it.copy(incomingTexts = (it.incomingTexts + TextNote(text)).takeLast(20))
@@ -795,6 +802,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onTextAcknowledged() {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         _uiState.update {
             it.copy(
@@ -830,6 +838,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onDownloadStarted(totalBytes: Long, fileName: String) {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         bytesCounter.set(0L)
         transferStartMs = System.currentTimeMillis()
@@ -887,6 +896,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onTransferDeclinedByPeer() {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         _uiState.update {
             it.copy(
@@ -898,6 +908,7 @@ object TransferController : ServerCallbacks {
     }
 
     override fun onIncomingUploadRequest(request: IncomingTransferRequest) {
+        ActiveNfcSession.clear()
         cancelIdleTimeout()
         approvalMap[request.transferId] = "PENDING"
         _uiState.update {

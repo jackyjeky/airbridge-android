@@ -1,0 +1,87 @@
+package com.airbridge.local.nfc
+
+/**
+ * The APDU side of a Type 4 Tag: SELECT the NDEF application / the Capability
+ * Container / the NDEF file, then READ BINARY. Pure Kotlin, so a full reader
+ * sequence is a unit test.
+ */
+class Type4TagSession {
+
+    enum class Selected { NONE, CC, NDEF }
+
+    var selected: Selected = Selected.NONE
+        private set
+
+    fun reset() {
+        selected = Selected.NONE
+    }
+
+    /**
+     * One command APDU in, one response APDU out: data plus `90 00`, or a
+     * two-byte ISO 7816-4 status. A null or empty URL is refused, so an old
+     * address is never emitted.
+     */
+    fun process(apdu: ByteArray, url: String?): ByteArray {
+        if (apdu.size < 4) return SW_UNKNOWN
+        val ins = apdu[1].toInt() and 0xFF
+        val p1 = apdu[2].toInt() and 0xFF
+        val p2 = apdu[3].toInt() and 0xFF
+        val le = if (apdu.size > 4) apdu[4].toInt() and 0xFF else 0
+        return when (ins) {
+            0xA4 -> select(apdu, p1, p2, le)
+            0xB0 -> readBinary(p1, p2, le, url)
+            else -> SW_UNKNOWN
+        }
+    }
+
+    private fun select(apdu: ByteArray, p1: Int, p2: Int, length: Int): ByteArray {
+        if (length == 0 || apdu.size < 5 + length) return SW_NOT_FOUND
+        val data = apdu.copyOfRange(5, 5 + length)
+        if (p1 == 0x04) {
+            // Select by application identifier: the NDEF Tag Application.
+            return if (data.contentEquals(AID)) {
+                selected = Selected.NONE
+                SW_OK
+            } else {
+                SW_NOT_FOUND
+            }
+        }
+        if (p1 == 0x00 && (p2 == 0x0C || p2 == 0x00) && data.size == 2 && data[0] == 0xE1.toByte()) {
+            when (data[1].toInt() and 0xFF) {
+                0x03 -> {
+                    selected = Selected.CC
+                    return SW_OK
+                }
+                0x04 -> {
+                    selected = Selected.NDEF
+                    return SW_OK
+                }
+            }
+        }
+        return SW_NOT_FOUND
+    }
+
+    private fun readBinary(p1: Int, p2: Int, le: Int, url: String?): ByteArray {
+        val file = when (selected) {
+            Selected.NONE -> return SW_NOT_FOUND
+            Selected.CC -> NdefUrlEncoder.buildCapabilityContainer()
+            Selected.NDEF -> {
+                if (url.isNullOrBlank()) return SW_NOT_FOUND
+                NdefUrlEncoder.buildNdefFile(url)
+            }
+        }
+        val offset = (p1 shl 8) or p2
+        if (offset >= file.size) return SW_NOT_FOUND
+        // Le = 0 means 256 bytes in short APDUs, cut to what is left.
+        val wanted = if (le == 0) 256 else le
+        val end = minOf(offset + wanted, file.size)
+        return file.copyOfRange(offset, end) + SW_OK
+    }
+
+    companion object {
+        val AID = byteArrayOf(0xD2.toByte(), 0x76, 0x00, 0x00, 0x85.toByte(), 0x01, 0x01)
+        val SW_OK = byteArrayOf(0x90.toByte(), 0x00)
+        val SW_NOT_FOUND = byteArrayOf(0x6A, 0x82.toByte())
+        val SW_UNKNOWN = byteArrayOf(0x6D, 0x00)
+    }
+}

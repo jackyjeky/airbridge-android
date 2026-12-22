@@ -34,6 +34,7 @@ AirBridge turns the Android phone into a tiny local web server and hotspot. The 
 - **Works in the background.** A foreground service keeps the server and hotspot alive during a multi-gigabyte transfer.
 - **iPhone connected state.** The QR steps advance on their own once the iPhone joins the hotspot, and the app says when Safari has opened the page.
 - **Update check from GitHub Releases.** The app checks at most once a day (only with real internet); the download opens in the browser, so the app needs no install permission.
+- **Optional NFC tap.** On a phone with NFC, holding it to the other device opens the session URL while the session waits; the QR stays as the backup.
 - **Every file arrives on its own.** Sending several files downloads each original separately (no ZIP), and the progress ring spans the whole set. A ZIP with the Store method (0%) stays as an option for large batches on iOS Safari.
 - **Byte proof.** Each download carries `X-AirBridge-Bytes`, and `/api/verify/{id}` returns the exact byte count and SHA-256 of the original.
 - **Session token and optional PIN.** Every session has a random token in its URL (`/s/<token>`); a 4-digit PIN can be required on top (off by default, shown next to the QR).

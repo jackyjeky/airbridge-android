@@ -32,8 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.theme.AirBridgeTheme
@@ -47,6 +49,8 @@ class ShareActivity : ComponentActivity() {
 
     private var pendingUris: List<Uri> = emptyList()
     private var pendingText: String? = null
+    /** Whether this window holds the NFC HCE preference right now. */
+    private var nfcHeld = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -82,6 +86,7 @@ class ShareActivity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
+                    updateNfcPreference(uiState.phase)
                 }
 
                 ModalBottomSheet(
@@ -177,6 +182,31 @@ class ShareActivity : ComponentActivity() {
             text.isEmpty() -> null
             subject.isEmpty() -> text
             else -> "$subject\n$text"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateNfcPreference(TransferController.uiState.value.phase)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (nfcHeld) {
+            NfcSupport.release(this)
+            nfcHeld = false
+        }
+    }
+
+    /** Holds NFC only while the session waits for a tap, and only while visible. */
+    private fun updateNfcPreference(phase: TransferPhase) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (phase == TransferPhase.WAITING_CONNECTION) {
+            NfcSupport.hold(this)
+            nfcHeld = true
+        } else if (nfcHeld) {
+            NfcSupport.release(this)
+            nfcHeld = false
         }
     }
 

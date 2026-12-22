@@ -25,9 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.UpdateCheckResult
+import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
@@ -46,6 +48,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pendingAction: (() -> Unit)? = null
+    /** Whether this window holds the NFC HCE preference right now. */
+    private var nfcHeld = false
     /** A needed permission was refused: the screen says so and links to Settings. */
     private val permissionsDenied = mutableStateOf(false)
 
@@ -89,7 +93,10 @@ class MainActivity : ComponentActivity() {
                 var historyOpen by remember { mutableStateOf(false) }
 
                 // The screen stays on only while a transfer needs it.
-                LaunchedEffect(uiState.phase) { keepScreenOn(uiState.phase) }
+                LaunchedEffect(uiState.phase) {
+                    keepScreenOn(uiState.phase)
+                    updateNfcPreference(uiState.phase)
+                }
 
                 // One silent check per launch, at most once a day, only with real internet.
                 LaunchedEffect(Unit) {
@@ -224,14 +231,38 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Keeps the display on through the phases where the other device is working. */
-    private fun keepScreenOn(phase: TransferPhase) {
-        val keep = phase == TransferPhase.WAITING_CONNECTION ||
+    private fun keepScreenOn(phase: TransferPhase) {        val keep = phase == TransferPhase.WAITING_CONNECTION ||
             phase == TransferPhase.WAITING_APPROVAL ||
             phase == TransferPhase.TRANSFERRING
         if (keep) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateNfcPreference(TransferController.uiState.value.phase)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (nfcHeld) {
+            NfcSupport.release(this)
+            nfcHeld = false
+        }
+    }
+
+    /** Holds NFC only while the session waits for a tap, and only while visible. */
+    private fun updateNfcPreference(phase: TransferPhase) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (phase == TransferPhase.WAITING_CONNECTION) {
+            NfcSupport.hold(this)
+            nfcHeld = true
+        } else if (nfcHeld) {
+            NfcSupport.release(this)
+            nfcHeld = false
         }
     }
 
