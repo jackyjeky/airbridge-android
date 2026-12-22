@@ -99,4 +99,34 @@ class Type4TagSessionTest {
         ActiveNfcSession.clear()
         assertEquals(null, ActiveNfcSession.current())
     }
+
+    @Test
+    fun the_reader_is_told_once_when_the_whole_ndef_file_was_read() {
+        var calls = 0
+        val session = Type4TagSession(onNdefReadComplete = { calls++ })
+        // Nothing on SELECT AID or on the capability container.
+        session.process(apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01, 0x00), url)
+        session.process(apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x03), url)
+        session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x0F), url)
+        assertEquals(0, calls)
+
+        session.process(apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x04), url)
+        val file = NdefUrlEncoder.buildNdefFile(url)
+        var offset = 0
+        while (offset + 10 < file.size) {
+            session.process(apdu(0x00, 0xB0, (offset shr 8) and 0xFF, offset and 0xFF, 10), url)
+            offset += 10
+            assertEquals("half read is not complete", 0, calls)
+        }
+        session.process(apdu(0x00, 0xB0, (offset shr 8) and 0xFF, offset and 0xFF, 0), url)
+        assertEquals(1, calls)
+        // Reading again in the same tap does not fire a second time.
+        session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x00), url)
+        assertEquals(1, calls)
+        // A new tap starts over.
+        session.reset()
+        session.process(apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x04), url)
+        session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x00), url)
+        assertEquals(2, calls)
+    }
 }

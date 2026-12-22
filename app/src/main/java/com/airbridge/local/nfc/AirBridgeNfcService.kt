@@ -10,7 +10,7 @@ import android.os.Bundle
  */
 class AirBridgeNfcService : HostApduService() {
 
-    private val session = Type4TagSession()
+    private val session = Type4TagSession(onNdefReadComplete = { ActiveNfcSession.notifyTagRead() })
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
         if (commandApdu == null) return Type4TagSession.SW_UNKNOWN

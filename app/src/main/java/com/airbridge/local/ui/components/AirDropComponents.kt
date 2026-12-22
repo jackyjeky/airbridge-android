@@ -1,6 +1,9 @@
 package com.airbridge.local.ui.components
 
+import android.os.Build
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import android.view.View
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -61,6 +64,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +84,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +98,7 @@ import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
@@ -104,6 +110,7 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun AirDropRadarRing(
@@ -539,13 +546,65 @@ fun ActiveSessionPanel(
     // A new step restarts the idle countdown.
     LaunchedEffect(qrStep) { TransferController.onQrStepChanged() }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .offset(x = shake.value.dp)
-            .animateContentSize(AirBridgeMotion.snappy()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    // --- NameDrop-style NFC feedback ---
+    val context = LocalContext.current
+    val nfcAdapter = remember(context) { NfcSupport.adapter(context) }
+    val nfcReady = nfcAdapter?.isEnabled == true
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    var tapTrigger by remember { mutableLongStateOf(0L) }
+    var nfcMessage by remember { mutableStateOf<String?>(null) }
+    val bumpScale = remember { Animatable(1f) }
+    val bumpLift = remember { Animatable(0f) }
+
+    LaunchedEffect(nfcReady, state.phase, state.peerConnected) {
+        if (!nfcReady || state.phase != TransferPhase.WAITING_CONNECTION || state.peerConnected) {
+            return@LaunchedEffect
+        }
+        ActiveNfcSession.tapEvents.collect {
+            tapTrigger = SystemClock.elapsedRealtime()
+            nfcMessage = "Tautan dikirim via NFC — ketuk banner di perangkat tujuan"
+            tapHaptics(view)
+            scope.launch {
+                bumpScale.snapTo(1f)
+                bumpLift.snapTo(0f)
+                bumpScale.animateTo(0.982f, tween(130))
+                bumpLift.animateTo(6f, tween(130))
+                bumpScale.animateTo(1f, AirBridgeMotion.bouncy())
+                bumpLift.animateTo(0f, AirBridgeMotion.bouncy())
+            }
+            scope.launch {
+                delay(8000)
+                if (nfcMessage?.startsWith("Tautan") == true) {
+                    nfcMessage = "Belum terbuka? Dekatkan lagi atau scan QR"
+                }
+            }
+        }
+    }
+    LaunchedEffect(state.peerConnected) {
+        if (state.peerConnected) nfcMessage = null
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        NfcTapGlowOverlay(
+            tapTrigger = tapTrigger,
+            nfcReady = nfcReady &&
+                state.phase == TransferPhase.WAITING_CONNECTION &&
+                !state.peerConnected,
+            modifier = Modifier.matchParentSize()
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(x = shake.value.dp)
+                .graphicsLayer {
+                    scaleX = bumpScale.value
+                    scaleY = bumpScale.value
+                    translationY = bumpLift.value * density
+                }
+                .animateContentSize(AirBridgeMotion.snappy()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         AirDropRadarRing(
             phase = state.phase,
             progress = state.progressFraction,
@@ -750,6 +809,15 @@ fun ActiveSessionPanel(
                     }
                 }
             }
+            nfcMessage?.let { message ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state.peerConnected) AppleGreen else MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         if (state.errorMessage != null) {
@@ -808,6 +876,7 @@ fun ActiveSessionPanel(
                 fontSize = 15.sp
             )
         }
+    }
     }
 }
 
@@ -956,6 +1025,17 @@ private fun NfcHint() {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center
     )
+}
+
+/** Two or three short ticks: no VIBRATE permission, just the view's feedback. */
+private fun tapHaptics(view: View) {
+    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    } else {
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    }
 }
 
 @Composable

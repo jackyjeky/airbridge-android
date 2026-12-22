@@ -5,15 +5,22 @@ package com.airbridge.local.nfc
  * Container / the NDEF file, then READ BINARY. Pure Kotlin, so a full reader
  * sequence is a unit test.
  */
-class Type4TagSession {
+class Type4TagSession(
+    /** Called once when a reader has read the whole NDEF file. */
+    private val onNdefReadComplete: () -> Unit = {}
+) {
 
     enum class Selected { NONE, CC, NDEF }
 
     var selected: Selected = Selected.NONE
         private set
 
+    /** The whole NDEF file was read since the last reset. */
+    private var ndefReadCompleted = false
+
     fun reset() {
         selected = Selected.NONE
+        ndefReadCompleted = false
     }
 
     /**
@@ -75,7 +82,13 @@ class Type4TagSession {
         // Le = 0 means 256 bytes in short APDUs, cut to what is left.
         val wanted = if (le == 0) 256 else le
         val end = minOf(offset + wanted, file.size)
-        return file.copyOfRange(offset, end) + SW_OK
+        val slice = file.copyOfRange(offset, end)
+        if (selected == Selected.NDEF && end >= file.size && !ndefReadCompleted) {
+            // The reader has NLEN + the whole message now.
+            ndefReadCompleted = true
+            onNdefReadComplete()
+        }
+        return slice + SW_OK
     }
 
     companion object {
