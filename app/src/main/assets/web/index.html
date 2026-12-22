@@ -625,7 +625,7 @@
     <div id="viewReceiveOffer" class="hidden">
       <div class="card-body">
         <div class="airdrop-kicker">AirBridge</div>
-        <h1 class="card-title" id="offerTitle">Xiaomi 17T ingin berbagi</h1>
+        <h1 class="card-title" id="offerTitle">Perangkat Android ingin berbagi</h1>
         <p class="card-subtitle" id="offerSubtitle">1 file • Resolusi Asli</p>
 
         <div class="preview-box" id="previewBox">
@@ -669,7 +669,7 @@
     <div id="viewSendPicker" class="hidden">
       <div class="card-body">
         <div class="airdrop-kicker">Kirim ke Android</div>
-        <h1 class="card-title" id="sendTargetTitle">Kirim ke Xiaomi 17T</h1>
+        <h1 class="card-title" id="sendTargetTitle">Kirim ke Android</h1>
         <p class="card-subtitle">Pilih foto, video, atau dokumen dari perangkat ini. Langsung masuk penyimpanan Android tanpa kompresi.</p>
 
         <div class="tip-note" style="margin: 0 0 14px; display: flex; align-items: center; gap: 10px;">
@@ -699,7 +699,7 @@
           <strong>Tips Resolusi Penuh iOS:</strong> Di pemilih foto iPhone, tap <em>Options</em> (pojok bawah) lalu pilih <em>Current</em> jika ingin mengirim format HEIC/ProRAW mentah tanpa konversi Safari.
         </div>
         <div class="tip-note hidden" id="generalTip">
-          <strong>Penyimpanan:</strong> file yang diterima akan tersimpan di folder <em>Downloads</em> perangkat ini.
+          <strong>Penyimpanan:</strong> file yang kamu kirim masuk ke penyimpanan Android. Di komputer, kamu juga bisa tarik-lepas file ke halaman ini.
         </div>
       </div>
     </div>
@@ -708,7 +708,7 @@
     <div id="viewWaitingApproval" class="hidden card-body">
       <div class="airdrop-kicker">Menunggu Persetujuan</div>
       <div class="pulse-radar">📡</div>
-      <h1 class="card-title" id="waitingTitle">Menunggu Xiaomi 17T…</h1>
+      <h1 class="card-title" id="waitingTitle">Menunggu perangkat…</h1>
       <p class="card-subtitle" id="waitingSubtitle">Ketuk "Terima" di layar Android untuk mulai mengirim.</p>
     </div>
 
@@ -1345,12 +1345,13 @@
 
     // A big file goes in 8 MB chunks; the server keeps the bytes already there,
     // so a dropped connection continues from its end.
-    async function chunkedUpload(file, onProgress) {
+    async function chunkedUpload(file, transferId, onProgress) {
       const fingerprint = fingerprintOf(file);
       const initRes = await fetch(API + '/api/upload/chunk/init', {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
+          transferId,
           uploadId: savedUploadId(fingerprint),
           fingerprint,
           fileName: file.name,
@@ -1368,7 +1369,7 @@
       while (offset < file.size) {
         const chunk = file.slice(offset, Math.min(offset + CHUNK, file.size));
         const res = await fetch(
-          API + `/api/upload/chunk/${encodeURIComponent(uploadId)}?index=${index}&offset=${offset}`,
+          API + `/api/upload/chunk/${encodeURIComponent(uploadId)}?index=${index}&offset=${offset}&transferId=${encodeURIComponent(transferId)}`,
           {
             method: 'PUT',
             headers: authHeaders({ 'Content-Type': 'application/octet-stream' }),
@@ -1381,7 +1382,7 @@
         index += 1;
         onProgress(offset);
       }
-      const done = await fetch(API + `/api/upload/chunk/${encodeURIComponent(uploadId)}/complete`, {
+      const done = await fetch(API + `/api/upload/chunk/${encodeURIComponent(uploadId)}/complete?transferId=${encodeURIComponent(transferId)}`, {
         method: 'POST',
         headers: authHeaders()
       });
@@ -1444,7 +1445,7 @@
               `${file.name} • ${formatBytes(totalLoaded)} / ${formatBytes(totalSize)}`;
           };
           if (file.size >= RESUMABLE_MIN) {
-            await chunkedUpload(file, report);
+            await chunkedUpload(file, transferId, report);
           } else {
             await uploadSingleFile(transferId, i, file, report);
           }

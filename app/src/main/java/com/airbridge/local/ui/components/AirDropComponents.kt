@@ -112,6 +112,7 @@ import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.AppleAmber
 import com.airbridge.local.ui.theme.AppleRed
 import com.airbridge.local.ui.theme.AppleBlue
+import com.airbridge.local.ui.theme.successTextColor
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -749,13 +750,17 @@ fun ActiveSessionPanel(
                         text = "${state.peerDeviceName} terhubung",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = AppleGreen
+                        color = successTextColor()
                     )
                 }
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Lanjut di browser perangkat: pilih file untuk dikirim, atau unduh file dari Android.",
+                text = if (state.mode == TransferMode.RECEIVE) {
+                    "Pilih file di browser untuk mulai mengirim."
+                } else {
+                    "Lanjut di browser untuk mengunduh file."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

@@ -25,7 +25,6 @@ import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
-import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.DownloadLedger
 import com.airbridge.local.server.PartialUploads
@@ -38,11 +37,9 @@ import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +70,9 @@ object TransferController : ServerCallbacks {
     private var idleTimeoutJob: Job? = null
 
     private val approvalMap = ConcurrentHashMap<String, String>()
+    /** Files the browser promised for a transfer id, and how many are saved. */
+    private val expectedUploadFiles = ConcurrentHashMap<String, Int>()
+    private val completedUploadFiles = ConcurrentHashMap<String, Int>()
     private val bytesCounter = AtomicLong(0L)
     private var transferStartMs = 0L
     /** At most one UI update per 500 ms or 2 MB, never per read. */
@@ -86,7 +86,6 @@ object TransferController : ServerCallbacks {
     // One batch of per-file downloads: the ring spans the whole set, not one file.
     private var batchMode = false
     private var batchTotalBytes = 0L
-    private var completedBatchBytes = 0L
     /** Which files of this run already reached the browser, shared by request threads. */
     private val downloads = DownloadLedger()
     private val activeIds = mutableSetOf<String>()
@@ -675,6 +674,7 @@ object TransferController : ServerCallbacks {
         probeJob = null
         stopWatchingNetwork()
         resetBatch()
+        lastSavedUri = null
         server?.stop()
         server = null
         hotspotManager?.stopHotspot()
@@ -695,10 +695,11 @@ object TransferController : ServerCallbacks {
     private fun resetBatch() {
         batchMode = false
         batchTotalBytes = 0L
-        completedBatchBytes = 0L
         batchRecorded = false
         emaSpeed = 0.0
         downloads.reset()
+        expectedUploadFiles.clear()
+        completedUploadFiles.clear()
         activeIds.clear()
         activeDownloads = 0
         fileProgress.clear()
@@ -770,7 +771,6 @@ object TransferController : ServerCallbacks {
             // file of the same run must not wipe what already finished.
             batchMode = batch
             batchTotalBytes = if (batch) _uiState.value.filesToSend.sumOf { it.size } else size
-            completedBatchBytes = 0L
             downloads.reset()
             TransferMetrics.reset()
             fileProgress.clear()
@@ -807,11 +807,15 @@ object TransferController : ServerCallbacks {
             val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
             val speed = (sent / elapsedSec).toLong()
             TransferMetrics.sample(speed, now - transferStartMs, sent)
+            emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
+            val total = if (batchMode) batchTotalBytes else _uiState.value.totalBytes
+            val eta = Eta.formatEta((total - sent).coerceAtLeast(0L), emaSpeed)
             _uiState.update {
                 it.copy(
                     bytesTransferred = if (it.totalBytes > 0L) sent.coerceAtMost(it.totalBytes) else sent,
                     totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
-                    speedBytesPerSec = speed
+                    speedBytesPerSec = speed,
+                    etaText = eta
                 )
             }
         }
@@ -969,7 +973,7 @@ object TransferController : ServerCallbacks {
         val all = _uiState.value.filesToSend.map { it.id }.toSet()
         val everyFile = all.isNotEmpty() && downloads.containsAll(all)
         if (!everyFile && !downloads.isBatchComplete()) return
-        val sent = maxOf(bytesCounter.get(), completedBatchBytes)
+        val sent = bytesCounter.get()
         val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
         _uiState.update {
             it.copy(
@@ -1078,6 +1082,8 @@ object TransferController : ServerCallbacks {
         cancelIdleTimeout()
         syncTile()
         approvalMap[request.transferId] = "PENDING"
+        expectedUploadFiles[request.transferId] = request.files.size.coerceAtLeast(1)
+        completedUploadFiles[request.transferId] = 0
         _uiState.update {
             it.copy(
                 phase = TransferPhase.WAITING_APPROVAL,
@@ -1109,6 +1115,21 @@ object TransferController : ServerCallbacks {
     override fun onIncomingFileSaved(uri: Uri?) {
         lastSavedUri = uri ?: lastSavedUri
         _uiState.update { it.copy(receivedCount = it.receivedCount + 1) }
+    }
+
+    /** One chunked file is saved: the batch ends only after the last one. */
+    override fun onIncomingBatchFileCompleted(transferId: String) {
+        val expected = expectedUploadFiles[transferId] ?: 1
+        val done = completedUploadFiles.merge(transferId, 1) { a, b -> a + b } ?: 1
+        if (done >= expected) {
+            expectedUploadFiles.remove(transferId)
+            completedUploadFiles.remove(transferId)
+            onIncomingUploadCompleted()
+        } else {
+            _uiState.update {
+                it.copy(statusMessage = "$done/$expected file tersimpan di Galeri / AirBridge")
+            }
+        }
     }
 
     override fun onIncomingUploadCompleted() {

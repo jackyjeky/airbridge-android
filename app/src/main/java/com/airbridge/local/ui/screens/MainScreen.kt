@@ -57,7 +57,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,7 +67,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -121,6 +119,7 @@ import com.airbridge.local.ui.components.NfcTapGlowOverlay
 import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AppleGreen
+import com.airbridge.local.ui.theme.successTextColor
 
 @Composable
 fun MainScreen(
@@ -264,7 +263,7 @@ fun MainScreen(
                             text = "Lokal • Tanpa Kuota",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = AppleGreen,
+                            color = successTextColor(),
                             maxLines = 1,
                             softWrap = false
                         )
@@ -283,6 +282,22 @@ fun MainScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+
+        // Shown in both branches: the trigger is the active session's switch pill.
+        if (wifiWarning) {
+            WifiOffCard(
+                onOpenSettings = {
+                    wifiWarning = false
+                    onOpenWifiSettings()
+                },
+                onContinue = {
+                    wifiWarning = false
+                    onSwitchToHotspot()
+                },
+                onDismiss = { wifiWarning = false }
+            )
+            Spacer(Modifier.height(12.dp))
+        }
 
         if (isSessionActive) {
             Surface(
@@ -349,21 +364,6 @@ fun MainScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-
-            if (wifiWarning) {
-                WifiOffCard(
-                    onOpenSettings = {
-                        wifiWarning = false
-                        onOpenWifiSettings()
-                    },
-                    onContinue = {
-                        wifiWarning = false
-                        onSwitchToHotspot()
-                    },
-                    onDismiss = { wifiWarning = false }
-                )
-                Spacer(Modifier.height(12.dp))
-            }
 
             // Battery tip: it hides itself once HyperOS leaves AirBridge alone.
             AnimatedVisibility(visible = showStabilityTip) {
@@ -709,7 +709,7 @@ private fun ReceiveIdleCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Penerima cukup scan QR atau tempel NFC.",
+            text = "Perangkat pengirim cukup scan QR atau tempel NFC.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

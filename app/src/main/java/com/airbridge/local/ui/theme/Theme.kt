@@ -81,3 +81,7 @@ fun AirBridgeTheme(
         )
     }
 }
+
+/** Readable green text: the bright iOS green only passes contrast on dark backgrounds. */
+@Composable
+fun successTextColor(): Color = if (isSystemInDarkTheme()) AppleGreen else Color(0xFF1B7F37)
