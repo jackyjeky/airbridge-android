@@ -1026,10 +1026,12 @@ private fun DiagnosticsSheet(
             cardEmulation?.categoryAllowsForegroundPreference(CardEmulation.CATEGORY_OTHER)
         }.getOrDefault(false)
     }
-    val selectionMode = remember(cardEmulation) {
-        runCatching {
-            cardEmulation?.getSelectionModeForCategory(CardEmulation.CATEGORY_OTHER)
-        }.getOrNull() ?: "-"
+    val selectionMode: String = remember(cardEmulation) {
+        try {
+            cardEmulation?.getSelectionModeForCategory(CardEmulation.CATEGORY_OTHER) ?: "-"
+        } catch (_: Exception) {
+            "-"
+        }
     }
     val hceHardware = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
