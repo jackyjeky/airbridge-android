@@ -88,12 +88,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.airbridge.local.R
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.QrStage
 import com.airbridge.local.model.QrStageMachine
@@ -280,7 +282,7 @@ fun AirDropRadarRing(
                 TransferPhase.DECLINED, TransferPhase.ERROR -> {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Gagal",
+                        contentDescription = stringResource(R.string.radar_failed),
                         tint = AppleRed,
                         modifier = Modifier.size(40.dp)
                     )
@@ -289,7 +291,7 @@ fun AirDropRadarRing(
                     // Not a failure: the session simply rested too long.
                     Icon(
                         imageVector = Icons.Rounded.AccessTime,
-                        contentDescription = "Waktu habis",
+                        contentDescription = stringResource(R.string.radar_timeout),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(40.dp)
                     )
@@ -297,7 +299,7 @@ fun AirDropRadarRing(
                 else -> {
                     Icon(
                         imageVector = Icons.Rounded.WifiTethering,
-                        contentDescription = "Radar",
+                        contentDescription = stringResource(R.string.radar_idle),
                         tint = primary,
                         modifier = Modifier.size(40.dp)
                     )
@@ -337,7 +339,7 @@ private fun IosSuccessMark() {
     ) {
         Icon(
             imageVector = Icons.Rounded.Check,
-            contentDescription = "Selesai",
+            contentDescription = stringResource(R.string.done),
             tint = AppleGreen,
             modifier = Modifier.size(38.dp)
         )
@@ -408,6 +410,7 @@ private fun FileStack(files: List<SharedFileItem>) {
 private fun QrWithCopy(content: String, size: Dp) {
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
+    val copiedText = stringResource(R.string.link_copied)
     var message by remember(content) { mutableStateOf<String?>(null) }
     LaunchedEffect(message) {
         if (message != null) {
@@ -425,7 +428,7 @@ private fun QrWithCopy(content: String, size: Dp) {
                     onLongPress = {
                         clipboard.setText(AnnotatedString(content))
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        message = "Tautan disalin"
+                        message = copiedText
                     }
                 )
             }
@@ -598,6 +601,9 @@ fun ActiveSessionPanel(
     val view = LocalView.current
     var tapTrigger by remember { mutableLongStateOf(0L) }
     var nfcMessage by remember { mutableStateOf<String?>(null) }
+    var nfcLinkSent by remember { mutableStateOf(false) }
+    val nfcSentText = stringResource(R.string.nfc_link_sent)
+    val nfcNotOpenedText = stringResource(R.string.nfc_link_not_opened)
     val bumpScale = remember { Animatable(1f) }
     val bumpLift = remember { Animatable(0f) }
 
@@ -607,7 +613,8 @@ fun ActiveSessionPanel(
         }
         ActiveNfcSession.tapEvents.collect {
             tapTrigger = SystemClock.elapsedRealtime()
-            nfcMessage = "Tautan dikirim via NFC — ketuk banner di perangkat tujuan"
+            nfcMessage = nfcSentText
+            nfcLinkSent = true
             tapHaptics(view)
             scope.launch {
                 bumpScale.snapTo(1f)
@@ -619,14 +626,18 @@ fun ActiveSessionPanel(
             }
             scope.launch {
                 delay(8000)
-                if (nfcMessage?.startsWith("Tautan") == true) {
-                    nfcMessage = "Belum terbuka? Dekatkan lagi atau scan QR"
+                if (nfcLinkSent) {
+                    nfcMessage = nfcNotOpenedText
+                    nfcLinkSent = false
                 }
             }
         }
     }
     LaunchedEffect(state.peerConnected) {
-        if (state.peerConnected) nfcMessage = null
+        if (state.peerConnected) {
+            nfcMessage = null
+            nfcLinkSent = false
+        }
     }
 
     Box(modifier = modifier.fillMaxWidth()) {
@@ -659,7 +670,7 @@ fun ActiveSessionPanel(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = state.statusMessage.ifBlank { "Menunggu perangkat..." },
+            text = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
@@ -691,7 +702,7 @@ fun ActiveSessionPanel(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Wi-Fi bersama • Gunakan Hotspot atau aktifkan PIN untuk keamanan",
+                    text = stringResource(R.string.shared_wifi_warning),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -709,21 +720,21 @@ fun ActiveSessionPanel(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "${state.peerDeviceName} meminta akses kiriman",
+                        text = stringResource(R.string.sender_approval_title, state.peerDeviceName),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Setujui hanya jika kamu memang mengirim ke perangkat ini.",
+                        text = stringResource(R.string.sender_approval_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onDenySenderApproval) { Text("Tolak") }
-                        Button(onClick = onGrantSenderApproval) { Text("Izinkan") }
+                        OutlinedButton(onClick = onDenySenderApproval) { Text(stringResource(R.string.decline)) }
+                        Button(onClick = onGrantSenderApproval) { Text(stringResource(R.string.allow)) }
                     }
                 }
             }
@@ -747,7 +758,7 @@ fun ActiveSessionPanel(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "${state.peerDeviceName} terhubung",
+                        text = stringResource(R.string.peer_connected, state.peerDeviceName),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = successTextColor()
@@ -757,9 +768,9 @@ fun ActiveSessionPanel(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = if (state.mode == TransferMode.RECEIVE) {
-                    "Pilih file di browser untuk mulai mengirim."
+                    stringResource(R.string.peer_receive_hint)
                 } else {
-                    "Lanjut di browser untuk mengunduh file."
+                    stringResource(R.string.peer_send_hint)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -802,7 +813,7 @@ fun ActiveSessionPanel(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                 ) {
                     Text(
-                        text = "PIN: ${state.sessionPin}",
+                        text = stringResource(R.string.pin_label, state.sessionPin),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -839,14 +850,14 @@ fun ActiveSessionPanel(
                             )
                         } else {
                             StepCapsule(
-                                if (state.mode == TransferMode.RECEIVE) "1 QR • SIAP MENERIMA"
-                                else "1 QR • SIAP MENGIRIM"
+                                if (state.mode == TransferMode.RECEIVE) stringResource(R.string.one_qr_receive_ready)
+                                else stringResource(R.string.one_qr_send_ready)
                             )
                             Spacer(Modifier.height(10.dp))
                             QrWithCopy(content = pageUrl, size = 200.dp)
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                text = "Scan QR dengan kamera atau buka URL di browser",
+                                text = stringResource(R.string.scan_qr_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -854,17 +865,17 @@ fun ActiveSessionPanel(
                             Spacer(Modifier.height(6.dp))
                             UrlPill(pageUrl)
                             NfcHint()
-                            SwitchPill("Beralih ke Hotspot Offline", onSwitchToHotspot)
+                            SwitchPill(stringResource(R.string.switch_hotspot), onSwitchToHotspot)
                         }
                         if (state.peerConnected) {
                             TextButton(onClick = { showQr = false }) {
-                                Text("Sembunyikan QR", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.hide_qr), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
                 } else {
                     TextButton(onClick = { showQr = true }) {
-                        Text("Tampilkan QR lagi", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.show_qr), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -896,14 +907,14 @@ fun ActiveSessionPanel(
                         onClick = onOpenAppSettings,
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) {
-                        Text("Buka Izin", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.open_permissions), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 TextButton(
                     onClick = onRestartSession,
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
-                    Text("Mulai Ulang Sesi", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.restart_session), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -926,8 +937,8 @@ fun ActiveSessionPanel(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = countdown?.let { "Otomatis ditutup dalam $it" }
-                    ?: "Otomatis ditutup bila tidak digunakan",
+                text = countdown?.let { stringResource(R.string.auto_close_in, it) }
+                    ?: stringResource(R.string.auto_close_idle),
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -951,7 +962,7 @@ fun ActiveSessionPanel(
                     contentColor = Color.White
                 )
             ) {
-                Text("Selesai", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         } else {
             OutlinedButton(
@@ -961,7 +972,7 @@ fun ActiveSessionPanel(
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Batalkan Sesi", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(stringResource(R.string.cancel_session), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         }
     }
@@ -980,8 +991,8 @@ private fun HotspotStepSwitcher(
 ) {
     var wifiDetailsOpen by remember { mutableStateOf(false) }
     StepCapsule(
-        if (stage == QrStage.WIFI) "1 · 2 — Sambungkan Wi-Fi"
-        else "2 · 2 — Scan atau tempel NFC"
+        if (stage == QrStage.WIFI) stringResource(R.string.step_wifi)
+        else stringResource(R.string.step_link)
     )
     Spacer(Modifier.height(6.dp))
     StepProgress(stage)
@@ -1010,25 +1021,25 @@ private fun HotspotStepSwitcher(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Scan pakai Kamera / Google Lens",
+                    text = stringResource(R.string.scan_wifi_qr),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Pastikan toggle Wi-Fi menyala (kuota boleh mati).",
+                    text = stringResource(R.string.wifi_toggle_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "SSID: ${hotspotInfo.ssid} • Pass: ${hotspotInfo.password}",
+                    text = stringResource(R.string.hotspot_credentials, hotspotInfo.ssid, hotspotInfo.password),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Setelah tersambung, cukup tempel NFC — atau tunggu QR Link muncul",
+                    text = stringResource(R.string.after_connect_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center
@@ -1038,7 +1049,7 @@ private fun HotspotStepSwitcher(
                     onClick = onShowLink,
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
-                    Text("Sudah tersambung? Lanjut ke QR Link", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.already_connected), style = MaterialTheme.typography.labelSmall)
                 }
             }
             if (wifiDetailsOpen) {
@@ -1063,14 +1074,14 @@ private fun HotspotStepSwitcher(
                         onClick = onSwitchToWifi,
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) {
-                        Text("Kembali ke Wi-Fi (1 QR)", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.back_to_wifi_qr), style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 TextButton(
                     onClick = onShowWifi,
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
-                    Text("Kembali ke QR Wi-Fi", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.back_to_wifi_qr_short), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -1088,26 +1099,26 @@ private fun WifiDetailsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Wi-Fi Hotspot AirBridge", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.hotspot_dialog_title), fontWeight = FontWeight.Bold)
         },
         text = {
             Column {
-                CopyDetailRow(label = "Nama Wi-Fi (SSID)", value = ssid)
+                CopyDetailRow(label = stringResource(R.string.wifi_ssid_label), value = ssid)
                 Spacer(Modifier.height(10.dp))
-                CopyDetailRow(label = "Sandi", value = password)
+                CopyDetailRow(label = stringResource(R.string.wifi_password_label), value = password)
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "Kalau kamera tidak bisa scan QR 1, sambungkan manual dengan data di atas lalu lanjut ke QR Link.",
+                    text = stringResource(R.string.wifi_manual_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
         confirmButton = {
-            Button(onClick = onContinue) { Text("Lanjut ke QR Link") }
+            Button(onClick = onContinue) { Text(stringResource(R.string.continue_to_link_qr)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tutup") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         },
         shape = RoundedCornerShape(24.dp)
     )
@@ -1148,7 +1159,7 @@ private fun CopyDetailRow(label: String, value: String) {
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = "Salin $label",
+                    contentDescription = stringResource(R.string.copy_label, label),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp)
                 )
@@ -1184,9 +1195,9 @@ private fun NfcHint() {
         Spacer(Modifier.width(6.dp))
         Text(
             text = if (adapter.isEnabled) {
-                "Tempel bagian atas HP untuk membuka link"
+                stringResource(R.string.nfc_tap_hint)
             } else {
-                "NFC mati • nyalakan untuk membuka link"
+                stringResource(R.string.nfc_off_hint)
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1284,7 +1295,7 @@ private fun UrlPill(url: String) {
             ) { done ->
                 Icon(
                     imageVector = if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                    contentDescription = if (done) "Tersalin" else "Salin tautan",
+                    contentDescription = if (done) stringResource(R.string.copied) else stringResource(R.string.copy_link),
                     tint = if (done) AppleGreen else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
                 )
@@ -1293,7 +1304,7 @@ private fun UrlPill(url: String) {
         if (copied) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Tautan disalin",
+                text = stringResource(R.string.link_copied),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -1337,7 +1348,7 @@ fun IncomingApprovalDialog(
         },
         title = {
             Text(
-                text = "${request.senderName} ingin berbagi",
+                text = stringResource(R.string.incoming_share_title, request.senderName),
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
@@ -1345,7 +1356,7 @@ fun IncomingApprovalDialog(
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "${request.files.size} file • ${formatFileSize(request.totalSize)}",
+                    text = stringResource(R.string.incoming_share_summary, request.files.size, formatFileSize(request.totalSize)),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
@@ -1353,7 +1364,7 @@ fun IncomingApprovalDialog(
                 Spacer(Modifier.height(8.dp))
                 request.files.take(4).forEach { f ->
                     Text(
-                        text = "• ${f.name} (${formatFileSize(f.size)})",
+                        text = stringResource(R.string.file_line, f.name, formatFileSize(f.size)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1362,7 +1373,7 @@ fun IncomingApprovalDialog(
                 }
                 if (request.files.size > 4) {
                     Text(
-                        text = "... dan ${request.files.size - 4} file lainnya",
+                        text = stringResource(R.string.more_files, request.files.size - 4),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1374,12 +1385,12 @@ fun IncomingApprovalDialog(
                 onClick = onDecline,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = AppleRed)
             ) {
-                Text("Tolak")
+                Text(stringResource(R.string.decline))
             }
         },
         confirmButton = {
             Button(onClick = onAccept) {
-                Text("Terima")
+                Text(stringResource(R.string.accept))
             }
         },
         shape = RoundedCornerShape(26.dp)
