@@ -2,6 +2,19 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.3] - 2026-12-22
+
+### Fixed
+- The sender-approval card no longer reopens after Decline: a closed session ignores late browser polls, and a repeated upload answer is refused.
+- Receive page: the file picker appends to the queue instead of replacing it, skips duplicates by name + size + date, clears the input, and every queued file has a remove button.
+
+### Changed
+- Receive page polish: consistent spacing between the picker and the queue, and a themed device-name field in dark mode.
+- Release workflow: test releases no longer take the "latest" release spot (`make_latest: false`).
+
+### Kept
+- NFC HCE, QR 1, hotspot polling, the download ledger, the upload gate, the 0% ZIP, the feature tour and the web/server security guards are unchanged.
+
 ## [2.0.2] - 2026-12-22
 
 ### Changed
