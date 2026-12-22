@@ -74,7 +74,7 @@ class NdefUrlEncoderTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun a_message_over_the_type4_limit_is_refused() {
-        // 0x80FE (32,766) is the NDEF file limit of a Type 4 Tag 2.0.
-        NdefUrlEncoder.buildNdefFile("http://" + "a".repeat(33_000))
+        // 0x80FE (33,022) is the NDEF file limit of a Type 4 Tag 2.0.
+        NdefUrlEncoder.buildNdefFile("http://" + "a".repeat(34_000))
     }
 }
