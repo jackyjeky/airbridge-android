@@ -3,6 +3,7 @@ package com.airbridge.local.ui.screens
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.nfc.cardemulation.CardEmulation
 import android.os.Build
 import android.os.PowerManager
@@ -149,6 +150,7 @@ fun MainScreen(
     onDenySenderApproval: () -> Unit,
     permissionsDenied: Boolean,
     onOpenAppSettings: () -> Unit,
+    onOpenWifiSettings: () -> Unit,
     history: List<TransferRecord>,
     historyOpen: Boolean,
     onOpenHistory: () -> Unit,
@@ -166,6 +168,8 @@ fun MainScreen(
     var diagnosticsOpen by remember { mutableStateOf(false) }
     var secretTaps by remember { mutableIntStateOf(0) }
     var lastSecretTapAt by remember { mutableLongStateOf(0L) }
+    // A Wi-Fi-off warning before the offline hotspot would start empty.
+    var wifiWarning by remember { mutableStateOf(false) }
 
     // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
@@ -293,7 +297,15 @@ fun MainScreen(
                 ActiveSessionPanel(
                     state = state,
                     onStop = onStopSession,
-                    onSwitchToHotspot = onSwitchToHotspot,
+                    onSwitchToHotspot = {
+                        val wifi = context.applicationContext
+                            .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
+                        if (wifi != null && !wifi.isWifiEnabled) {
+                            wifiWarning = true
+                        } else {
+                            onSwitchToHotspot()
+                        }
+                    },
                     onSwitchToWifi = onSwitchToWifi,
                     onRestartSession = onRestartSession,
                     onGrantSenderApproval = onGrantSenderApproval,
@@ -341,6 +353,21 @@ fun MainScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+
+            if (wifiWarning) {
+                WifiOffCard(
+                    onOpenSettings = {
+                        wifiWarning = false
+                        onOpenWifiSettings()
+                    },
+                    onContinue = {
+                        wifiWarning = false
+                        onSwitchToHotspot()
+                    },
+                    onDismiss = { wifiWarning = false }
+                )
+                Spacer(Modifier.height(12.dp))
+            }
 
             // Battery tip: it hides itself once HyperOS leaves AirBridge alone.
             AnimatedVisibility(visible = showStabilityTip) {
@@ -1324,6 +1351,49 @@ private fun DiagnosticBlock(label: String, value: String) {
 
 private fun clock(atMs: Long): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(atMs))
+
+/** One-tap guidance when Wi-Fi is off before an offline hotspot would start. */
+@Composable
+private fun WifiOffCard(
+    onOpenSettings: () -> Unit,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Wi-Fi sedang mati",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "Nyalakan Wi-Fi dulu agar Hotspot Offline bisa menyala dan QR 1 bisa dipindai.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = onOpenSettings, shape = RoundedCornerShape(12.dp)) {
+                    Text("Buka Setelan Wi-Fi")
+                }
+                TextButton(onClick = onDismiss) { Text("Nanti") }
+            }
+            TextButton(onClick = onContinue) {
+                Text("Tetap coba tanpa Wi-Fi", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
 
 private fun speedLabel(bytesPerSec: Long): String =
     if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "belum ada"

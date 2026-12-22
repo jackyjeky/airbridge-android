@@ -28,7 +28,7 @@ import java.net.URI
 import java.util.Collections
 
 /** Which detector noticed the first hotspot client. */
-enum class HotspotSignal { MDNS, TCP, HTTP }
+enum class HotspotSignal { MDNS, SSDP, TCP, HTTP }
 
 /**
  * Detects the first device that joins our LocalOnlyHotspot while QR 1 is
@@ -80,8 +80,24 @@ class HotspotPeerWatcher(
             InMemoryNfcDiagnostics.record("Hotspot", "IP server tidak valid: deteksi dilewati")
             return
         }
-        scope.launch { watchMulticast(self) }
+        acquireMulticastLock()
+        scope.launch { watchMulticast(self, "224.0.0.251", 5353, "mDNS", HotspotSignal.MDNS) }
+        scope.launch { watchMulticast(self, "239.255.255.250", 1900, "SSDP", HotspotSignal.SSDP) }
         scope.launch { probeTcp(self) }
+    }
+
+    /** One lock for both passive listeners, held only while the watcher runs. */
+    private fun acquireMulticastLock() {
+        try {
+            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            multicastLock = wifi?.createMulticastLock("airbridge-hotspot")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Exception) {
+            multicastLock = null
+        }
+        InMemoryNfcDiagnostics.record("Hotspot", "MulticastLock=${multicastLock?.isHeld == true}")
     }
 
     /** Stops both detectors and gives the multicast lock back at once. */
@@ -104,34 +120,31 @@ class HotspotPeerWatcher(
         }
     }
 
-    /** The passive mDNS listener: any packet from another host of our subnet. */
-    private fun watchMulticast(self: String) {
+    /** One passive multicast listener: any packet from another host of our subnet. */
+    private fun watchMulticast(
+        self: String,
+        groupIp: String,
+        port: Int,
+        label: String,
+        signal: HotspotSignal
+    ) {
         val nif = interfaceFor(self)
         var socket: MulticastSocket? = null
         try {
-            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            multicastLock = wifi?.createMulticastLock("airbridge-hotspot")?.apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-            InMemoryNfcDiagnostics.record(
-                "Hotspot",
-                "MulticastLock=${multicastLock?.isHeld == true}"
-            )
-            val group = InetAddress.getByName("224.0.0.251")
+            val group = InetAddress.getByName(groupIp)
             val sock = MulticastSocket(null).apply {
                 reuseAddress = true
-                bind(InetSocketAddress(5353))
+                bind(InetSocketAddress(port))
                 soTimeout = 1000
                 if (nif != null) networkInterface = nif
             }
             socket = sock
             if (nif != null) {
-                sock.joinGroup(InetSocketAddress(group, 5353), nif)
+                sock.joinGroup(InetSocketAddress(group, port), nif)
             } else {
                 sock.joinGroup(group)
             }
-            InMemoryNfcDiagnostics.record("Hotspot", "mDNS bind OK")
+            InMemoryNfcDiagnostics.record("Hotspot", "$label bind OK (:$port)")
             val buffer = ByteArray(2048)
             while (!stopped && scope.isActive) {
                 val packet = DatagramPacket(buffer, buffer.size)
@@ -142,13 +155,13 @@ class HotspotPeerWatcher(
                 }
                 val from = packet.address?.hostAddress ?: continue
                 if (!HotspotSubnet.sameSubnet(from, self)) continue
-                InMemoryNfcDiagnostics.record("Hotspot", "mDNS dari ...${HotspotSubnet.lastOctet(from)}")
-                onSignal(HotspotSignal.MDNS)
+                InMemoryNfcDiagnostics.record("Hotspot", "$label dari ...${HotspotSubnet.lastOctet(from)}")
+                onSignal(signal)
                 return
             }
         } catch (e: Exception) {
-            // A phone that forbids the bind still has the TCP probe.
-            InMemoryNfcDiagnostics.record("Hotspot", "mDNS gagal: ${e.javaClass.simpleName}")
+            // A phone that forbids the bind still has the other signals.
+            InMemoryNfcDiagnostics.record("Hotspot", "$label gagal: ${e.javaClass.simpleName}")
         } finally {
             runCatching { socket?.close() }
         }

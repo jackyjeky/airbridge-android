@@ -211,6 +211,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     },
+                    onOpenWifiSettings = { openWifiSettings() },
                     history = history,
                     historyOpen = historyOpen,
                     onOpenHistory = {
@@ -315,6 +316,16 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.getMainExecutor(this)
             ) { _ -> }
         }
+    }
+
+    /** The Wi-Fi panel when the platform has it, the Wi-Fi list otherwise. */
+    private fun openWifiSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Intent(Settings.Panel.ACTION_WIFI)
+        } else {
+            Intent(Settings.ACTION_WIFI_SETTINGS)
+        }
+        runCatching { startActivity(intent) }
     }
 
     private fun isBatteryOptimizationIgnored(context: android.content.Context): Boolean = try {

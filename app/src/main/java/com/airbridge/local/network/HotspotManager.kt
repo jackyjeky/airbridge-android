@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.airbridge.local.model.HotspotBandPreference
+import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
+import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -30,6 +32,10 @@ class HotspotManager(private val context: Context) {
         val band = HotspotBandPreference.AUTO
         val wifiManager = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
+        InMemoryNfcDiagnostics.record(
+            "Hotspot",
+            "startLocalOnlyHotspot • wifiEnabled=${wifiManager.isWifiEnabled}"
+        )
 
         return suspendCancellableCoroutine { cont ->
             try {
@@ -44,20 +50,21 @@ class HotspotManager(private val context: Context) {
                                 wifiQrPayload = NetworkUtils.buildWifiQrPayload(ssid, pass),
                                 band = band
                             )
+                            InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot OK • SSID=$ssid")
                             if (cont.isActive) cont.resume(info)
                         }
 
                         override fun onStopped() {
                             reservation = null
+                            InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot onStopped")
                         }
 
                         override fun onFailed(reason: Int) {
-                            val msg = when (reason) {
-                                ERROR_NO_CHANNEL -> "Channel Wi-Fi sibuk. Matikan Hotspot Pribadi terlebih dahulu."
-                                ERROR_TETHERING_DISALLOWED -> "Hotspot lokal tidak diizinkan sistem."
-                                ERROR_INCOMPATIBLE_MODE -> "Hotspot Pribadi HP sedang aktif. AirBridge akan mencoba memakainya."
-                                else -> "Gagal menyalakan Local Hotspot (kode $reason)."
-                            }
+                            val msg = HotspotFailure.message(reason)
+                            InMemoryNfcDiagnostics.record(
+                                "Hotspot",
+                                "startLocalOnlyHotspot gagal: kode=$reason • $msg"
+                            )
                             if (!cont.isActive) return
                             if (reason == ERROR_INCOMPATIBLE_MODE) {
                                 cont.resumeWithException(HotspotIncompatibleModeException(msg))
@@ -69,12 +76,14 @@ class HotspotManager(private val context: Context) {
                     Handler(Looper.getMainLooper())
                 )
             } catch (e: SecurityException) {
+                InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: izin ditolak")
                 if (cont.isActive) {
                     cont.resumeWithException(
                         IllegalStateException("Izin Wi-Fi / Lokasi belum diberikan. Mohon izinkan terlebih dahulu.")
                     )
                 }
             } catch (e: Exception) {
+                InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: ${e.javaClass.simpleName}")
                 if (cont.isActive) cont.resumeWithException(e)
             }
 

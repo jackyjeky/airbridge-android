@@ -10,6 +10,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -439,13 +442,18 @@ private fun QrWithCopy(content: String, size: Dp) {
 }
 
 @Composable
-fun RoundedQrCode(    content: String,
+fun RoundedQrCode(
+    content: String,
     size: Dp = 210.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Sharp square modules with a standard finder, for maximum scanner lock. */
+    square: Boolean = false,
+    /** Quiet zone in modules; the QR spec wants at least 4. */
+    margin: Int = 1
 ) {
-    val matrix = remember(content) {
+    val matrix = remember(content, margin) {
         val hints = mapOf(
-            EncodeHintType.MARGIN to 1,
+            EncodeHintType.MARGIN to margin,
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M
         )
         QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, hints)
@@ -467,17 +475,25 @@ fun RoundedQrCode(    content: String,
             val cellW = this.size.width / cols
             val cellH = this.size.height / rows
             val radius = CornerRadius(cellW * 0.36f, cellH * 0.36f)
-            val dotColor = Color(0xFF0F172A)
+            val dotColor = if (square) Color.Black else Color(0xFF0F172A)
 
             for (y in 0 until rows) {
                 for (x in 0 until cols) {
                     if (matrix.get(x, y)) {
-                        drawRoundRect(
-                            color = dotColor,
-                            topLeft = Offset(x * cellW, y * cellH),
-                            size = Size(cellW * 0.92f, cellH * 0.92f),
-                            cornerRadius = radius
-                        )
+                        if (square) {
+                            drawRect(
+                                color = dotColor,
+                                topLeft = Offset(x * cellW, y * cellH),
+                                size = Size(cellW + 0.4f, cellH + 0.4f)
+                            )
+                        } else {
+                            drawRoundRect(
+                                color = dotColor,
+                                topLeft = Offset(x * cellW, y * cellH),
+                                size = Size(cellW * 0.92f, cellH * 0.92f),
+                                cornerRadius = radius
+                            )
+                        }
                     }
                 }
             }
@@ -962,11 +978,17 @@ private fun HotspotStepSwitcher(
         if (stage == QrStage.WIFI) "1 · 2 — Sambungkan Wi-Fi"
         else "2 · 2 — Scan atau tempel NFC"
     )
+    Spacer(Modifier.height(6.dp))
+    StepProgress(stage)
     Spacer(Modifier.height(10.dp))
     AnimatedContent(
         targetState = stage,
         transitionSpec = {
-            (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(140))
+            val forward = targetState == QrStage.LINK
+            val direction = if (forward) 1 else -1
+            (fadeIn(tween(240)) + slideInHorizontally(tween(320)) { it * direction } +
+                scaleIn(initialScale = 0.97f)) togetherWith
+                (fadeOut(tween(150)) + slideOutHorizontally(tween(260)) { -it * direction })
         },
         label = "qr-stage"
     ) { current ->
@@ -975,13 +997,23 @@ private fun HotspotStepSwitcher(
                 RoundedQrCode(
                     content = hotspotInfo.wifiQrPayload,
                     size = 195.dp,
-                    modifier = Modifier.clickable { wifiDetailsOpen = true }
+                    modifier = Modifier.clickable { wifiDetailsOpen = true },
+                    // A plain black-on-white QR, quiet zone of 4 modules:
+                    // every Android and iOS scanner locks on it directly.
+                    square = true,
+                    margin = 4
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Scan QR Wi-Fi di perangkat tujuan",
+                    text = "Scan pakai Kamera / Google Lens",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Pastikan toggle Wi-Fi menyala (kuota boleh mati).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 Text(
@@ -991,7 +1023,7 @@ private fun HotspotStepSwitcher(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Ketuk QR untuk lihat nama & sandi",
+                    text = "Setelah tersambung, cukup tempel NFC — atau tunggu QR Link muncul",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center
@@ -1159,9 +1191,33 @@ private fun NfcHint() {
     }
 }
 
+/** The 1·2 / 2·2 progress bar under the step capsule, filled smoothly. */
 @Composable
-private fun StepCapsule(text: String) {
-    Surface(
+private fun StepProgress(stage: QrStage) {
+    val filled by animateFloatAsState(
+        targetValue = if (stage == QrStage.WIFI) 0.5f else 1f,
+        animationSpec = AirBridgeMotion.snappy(),
+        label = "step-progress"
+    )
+    Box(
+        modifier = Modifier
+            .width(96.dp)
+            .height(4.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(filled)
+                .clip(RoundedCornerShape(999.dp))
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+@Composable
+private fun StepCapsule(text: String) {    Surface(
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     ) {
@@ -1213,12 +1269,20 @@ private fun UrlPill(url: String) {
                 modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.Rounded.ContentCopy,
-                contentDescription = "Salin tautan",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(14.dp)
-            )
+            AnimatedContent(
+                targetState = copied,
+                transitionSpec = {
+                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.7f)) togetherWith fadeOut(tween(120))
+                },
+                label = "copy-morph"
+            ) { done ->
+                Icon(
+                    imageVector = if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = if (done) "Tersalin" else "Salin tautan",
+                    tint = if (done) AppleGreen else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
         if (copied) {
             Spacer(Modifier.height(4.dp))
