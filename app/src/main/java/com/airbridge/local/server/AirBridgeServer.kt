@@ -66,7 +66,7 @@ interface ServerCallbacks {
     fun onPeerConnected(peerName: String)
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
     fun onFileDownloadProgress(id: String, deltaBytes: Long)
-    fun onFileDownloadFinished(id: String, size: Long)
+    fun onFileDownloadFinished(id: String, size: Long, reachedEnd: Boolean)
     fun onBatchCompleteRequested()
     fun onTextReceived(text: String)
     fun onTextAcknowledged()
