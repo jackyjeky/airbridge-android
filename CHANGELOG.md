@@ -2,6 +2,19 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.5] - 2026-12-23
+
+### Added
+- Offline hotspot band preference (Auto, 5 GHz, 2.4 GHz), saved between sessions. On Android 10+ with 5 GHz support AirBridge tries a Wi-Fi Direct group owner on 5 GHz and falls back once to the stable LocalOnlyHotspot; the 2.4 GHz choice goes straight there.
+- Diagnostics keeps the last hotspot band and engine after autoClose and shows whether 5 GHz is supported.
+
+### Fixed
+- Cancelling a session reaches the other side in both directions: Android marks the session `CANCELLED` for a short grace window, the browser aborts its active download or upload and shows a clear cancelled card with the files finished so far, and the browser can cancel through `/api/cancel` or a page-close beacon.
+- The device name is editable from the header and no longer shows the raw hardware model.
+
+### Kept
+- NFC HCE, QR 1, the download ledger, the upload gate, the 0% ZIP, the emerald icon and the web/server security guards are unchanged.
+
 ## [2.0.4] - 2026-12-23
 
 ### Fixed
