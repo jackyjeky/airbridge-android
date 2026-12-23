@@ -1162,6 +1162,48 @@
       fetch(url, { method: 'POST', headers: authHeaders(), keepalive: true }).catch(() => {});
     }
 
+    // Every screen keeps an eye on the session, including Receive before a
+    // file is picked: a host that closes it must not leave a spinning page.
+    let sessionWatchTimer = null;
+    let sessionWatchFailures = 0;
+    let sessionEndedShown = false;
+
+    function stopSessionWatch() {
+      if (sessionWatchTimer) { clearInterval(sessionWatchTimer); sessionWatchTimer = null; }
+    }
+
+    function startSessionWatch() {
+      if (sessionWatchTimer) return;
+      sessionWatchFailures = 0;
+      sessionEndedShown = false;
+      sessionWatchTimer = setInterval(async () => {
+        try {
+          const r = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
+          if (!r.ok) {
+            if ([404, 410].includes(r.status)) { sessionEnded(); return; }
+            sessionWatchFailures += 1;
+            if (sessionWatchFailures >= 3) sessionEnded();
+            return;
+          }
+          sessionWatchFailures = 0;
+          const st = await r.json();
+          if (['CANCELLED', 'TIMEOUT', 'ERROR'].includes(st.phase)) sessionEnded();
+        } catch (_) {
+          // The hotspot or server is gone: three misses in a row mean closed.
+          sessionWatchFailures += 1;
+          if (sessionWatchFailures >= 3) sessionEnded();
+        }
+      }, 1200);
+    }
+
+    function sessionEnded(message) {
+      if (sessionEndedShown || offerComplete) return;
+      sessionEndedShown = true;
+      stopSessionWatch();
+      if (transferActive) { cancelTransfer(message || t('sessionCancelledByPeer')); return; }
+      showDone('⚠️', t('sessionClosedTitle'), message || t('sessionClosedSub'), true);
+    }
+
     function cancelTransfer(message) {
       if (!transferActive && pollTimer === null) return;
       transferActive = false;
@@ -1342,6 +1384,7 @@
           .forEach(el => el.classList.add('hidden'));
       }
 
+      startSessionWatch();
       showView('viewReceiveOffer');
     }
 
@@ -1453,6 +1496,7 @@
       document.getElementById('sendTargetTitle').textContent = t('sendTo', { device: dev });
       selectedFiles = [];
       renderSelectedList();
+      startSessionWatch();
       showView('viewSendPicker');
     }
 
@@ -1493,6 +1537,7 @@
     }
 
     function showDone(icon, title, subtitle, isError) {
+      stopSessionWatch();
       releaseWakeLock();
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       const iconEl = document.getElementById('doneIcon');
@@ -1514,6 +1559,7 @@
 
     // --- RECEIVE MODE ACTIONS (Android -> this device) ---
     function startProgressPolling(doneMessage) {
+      stopSessionWatch();
       if (pollTimer) clearInterval(pollTimer);
       let smoothSpeed = 0;
       let lastPct = 0;

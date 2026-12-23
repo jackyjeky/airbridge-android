@@ -1185,6 +1185,13 @@ private fun DiagnosticsSheet(
     var previewVisible by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
 
+    // One source for the screen and the copied report: they can never drift.
+    val hotspotRows = listOf(
+        "Hotspot band" to bandLabel(hotspotBand),
+        "Hotspot mode" to hotspotMode,
+        "5 GHz supported" to if (fiveGhzSupported) "yes" else "no"
+    )
+
     ModalBottomSheet(
         onDismissRequest = onClose,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -1239,9 +1246,7 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Wi-Fi band (STA)", WifiBandReader.currentLabel(context))
-            DiagnosticRow("Hotspot band", bandLabel(hotspotBand))
-            DiagnosticRow("Hotspot mode", hotspotMode)
-            DiagnosticRow("5 GHz supported", if (fiveGhzSupported) "yes" else "no")
+            hotspotRows.forEach { (label, value) -> DiagnosticRow(label, value) }
             DiagnosticRow("Last average", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Peak", speedLabel(TransferMetrics.peakBytesPerSec))
             DiagnosticRow("Live speed", speedLabel(TransferMetrics.lastSampleBytesPerSec))
@@ -1377,7 +1382,7 @@ private fun DiagnosticsSheet(
                             appendLine("Registered HCE AIDs: $aidsLabel")
                             appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Wi-Fi band (STA): ${WifiBandReader.currentLabel(context)}")
-                            appendLine("Hotspot band: unknown via public API • preference ${hotspotBand.name}")
+                            hotspotRows.forEach { (label, value) -> appendLine("$label: $value") }
                             appendLine(
                                 "Throughput: live=${speedLabel(TransferMetrics.lastSampleBytesPerSec)}" +
                                     " average=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +

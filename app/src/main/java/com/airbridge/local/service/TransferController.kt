@@ -1306,7 +1306,7 @@ object TransferController : ServerCallbacks {
 enum class SessionCloseReason { COMPLETED, DECLINED, CANCELLED, ERROR, TIMEOUT }
 
 /** The browser gets this long to notice a cancellation before the server stops. */
-internal const val CANCEL_GRACE_MS = 3_000L
+internal const val CANCEL_GRACE_MS = 600L
 
 /** The browser gets this long to send a new request before the session closes. */
 internal const val COMPLETION_GRACE_MS = 15_000L

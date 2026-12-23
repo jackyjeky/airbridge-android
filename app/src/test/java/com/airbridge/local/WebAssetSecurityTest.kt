@@ -115,6 +115,30 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun receive_keeps_watching_the_session_and_survives_a_dead_host() {
+        // One watcher runs in both modes, before any file is picked.
+        assertTrue(html.contains("function startSessionWatch()"))
+        assertTrue(html.contains("startSessionWatch();"))
+        assertTrue(html.contains("['CANCELLED', 'TIMEOUT', 'ERROR'].includes(st.phase)"))
+        assertTrue(html.contains("if ([404, 410].includes(r.status)) { sessionEnded(); return; }"))
+        // Three network misses in a row mean the host is gone, not an endless spinner.
+        assertTrue(html.contains("sessionWatchFailures += 1;"))
+        assertTrue(html.contains("if (sessionWatchFailures >= 3) sessionEnded();"))
+        assertTrue(html.contains("function sessionEnded(message)"))
+        // The progress view and the done card take over the polling.
+        assertTrue(
+            Regex("startProgressPolling\\(doneMessage\\) \\{\\s*stopSessionWatch\\(\\);")
+                .containsMatchIn(html)
+        )
+        assertTrue(
+            Regex("function showDone\\(icon, title, subtitle, isError\\) \\{\\s*stopSessionWatch\\(\\);")
+                .containsMatchIn(html)
+        )
+        // A cached page or a backgrounded tab is still not a cancel.
+        assertTrue(html.contains("if (!event.persisted && transferActive) postCancel();"))
+    }
+
+    @Test
     fun a_cancelled_session_stops_the_page_cleanly() {
         // Both directions: the server says CANCELLED, or the browser says it.
         assertTrue(html.contains("if (phase === 'CANCELLED') return 'cancelled';"))
