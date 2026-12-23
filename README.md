@@ -4,91 +4,106 @@
 
 # AirBridge
 
-**Offline, lossless file transfer between Android and any browser.**
-iPhone, iPad, Mac, Windows, Linux or ChromeOS: no internet, no app on the other side, and no re-compression. The files arrive exactly as they left.
+**Fast, offline, original-quality file sharing for Android devices that don't have AirDrop in Quick Share yet** — zero app needed on iPhone, PC, Mac, or another Android device.
 
-**⬇️ [Download the latest APK](https://github.com/jackyjeky/airbridge-android/releases)** · the release carries a `SHA256SUMS.txt` you can verify.
+The Android phone becomes a tiny local web server and hotspot. The other side only needs a browser: no internet, no account, no re-compression.
+
+**⬇️ [Download the latest APK](https://github.com/jackyjeky/airbridge-android/releases/latest)** · each release carries a `SHA256SUMS.txt` you can verify.
 
 [![Build AirBridge APK](https://github.com/jackyjeky/airbridge-android/actions/workflows/build-apk.yml/badge.svg)](https://github.com/jackyjeky/airbridge-android/actions/workflows/build-apk.yml)
 [![Latest release](https://img.shields.io/github/v/release/jackyjeky/airbridge-android?label=release)](https://github.com/jackyjeky/airbridge-android/releases)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
-![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84?logo=android&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![minSdk](https://img.shields.io/badge/Android-API%2026%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 
 <p align="center">
   <img src="docs/assets/demo.gif" width="760" alt="Animated AirBridge UI walkthrough: send files from Android, scan the QR, download in the browser and finish the transfer">
 </p>
 <p align="center"><em>Animated UI walkthrough (actual layout and flows — real hardware recordings coming soon).</em></p>
 
-## Download & compatibility
+## Why AirBridge?
 
-| Path | What you get | Use it when |
-|---|---|---|
-| **Standard (Latest)** | The latest stable APK from [Releases](https://github.com/jackyjeky/airbridge-android/releases/latest) | You want the tested build with the default hotspot behaviour |
-| **Experimental (Pre-release)** | The newest Pre-release, clearly marked experimental | You want the newest band/transfer experiments and will report back |
+AirDrop in Quick Share is rolling out to Android devices gradually, so many phones still cannot share directly with an iPhone. AirBridge fills that gap today: QR or NFC, a browser on the other side, and the original file arrives without a cable or a cloud round-trip.
 
-The Android side needs Android 8.0 (API 26) or newer. The other side only needs a browser: Safari on iPhone, iPad or Mac, Chrome or Edge on Windows, Linux or ChromeOS, or any modern browser on the same Wi-Fi. There is no separate "safe" or "public API" variant: one app, two release channels.
+If your phone already has AirDrop in Quick Share, the built-in feature is still the first choice. AirBridge stays useful for PC, Mac and any browser, and for its own offline hotspot when there is no router.
 
-### Real-world benchmark
+## Core principles
 
-Xiaomi 17T (HyperOS) sending to a Poco F3 over the offline hotspot, measured on real hardware:
+- **Fully offline.** The transfer runs on the local network: no cloud, no internet quota, no account.
+- **Original bytes.** Files arrive byte-for-byte, with no compression or re-encoding.
+- **Fast on local Wi-Fi.** The shortest path between two devices on the same network.
+- **0 MB on the receiver.** A browser is enough on iPhone, another Android, Windows or Mac.
 
-| Run | Average speed |
-|---|---|
-| 1 | 7.5 MB/s |
-| 2 | 13.3 MB/s |
-| 3 | 72.1 MB/s |
-| 4 | 65.7 MB/s |
-| 5 | 85.5 MB/s |
-
-Peak: **129.0 MB/s**. These are real device numbers, not a promise: distance, interference and the file mix change them. The app shows no invented speed figures.
-
-## Why another transfer app?
-
-Sending a video from Android to iPhone usually means a cloud drive (uploaded twice, costs data), a chat app (compresses it), or a cable (drivers, iTunes). On a plane, in a car, or on a dead network, none of them work.
-
-AirBridge turns the Android phone into a tiny local web server and hotspot. The iPhone only needs Safari.
-
-![AirBridge feature showcase: Send and multi-file, offline hotspot QR with NFC, receive append and approval, security and one-time link](docs/assets/feature-showcase.png)
-
-| | AirBridge | Quick Share | Cloud drive | Chat app | Cable |
-|---|---|---|---|---|---|
-| No internet | ✅ | ✅ (Android only) | ❌ | ❌ | ✅ |
-| No app on iPhone | ✅ | ❌ | ❌ (drive app) | ❌ | ❌ |
-| 0% compression | ✅ | ✅ | ✅ | ❌ often | ✅ |
-| Cross-OS | ✅ any browser | Android / some Windows | ✅ | ✅ | drivers |
-| No account | ✅ | ✅ | ❌ | ❌ | ✅ |
-
-## How to use it (3 steps)
+## How it works (3 steps)
 
 1. **Pick a side.** In AirBridge tap *Send*, choose photos, videos or any file; or tap *Receive* and start a session.
 2. **Connect.** Scan the QR (or tap the phone with NFC). On the same Wi-Fi there is one QR; without a router AirBridge starts its own offline hotspot and shows a Wi-Fi QR first.
 3. **Transfer.** The browser opens the AirBridge page by itself. Download the originals, or choose files to send back to Android. The session is one-shot and closes when it is done.
 
-## Features
+## Features (v2.0.9)
 
-- **One smart flow.** An already-running Personal Hotspot, else your current Wi-Fi, else AirBridge's own offline hotspot. No mode switch to understand.
-- **One shot per transfer, like AirDrop.** A finished or refused session closes its network and keeps the final card; the next transfer gets a new random token.
+- **Same Network (Wi-Fi LAN) is the default.** Both devices on one router or Personal Hotspot: one QR, no setup.
+- **Offline mode, automatic band.** `LocalOnlyHotspot` asks for `5 GHz` first (`setBand(BAND_5GHZ)` through a guarded `SoftApConfiguration` reflection), falls back once to the standard hotspot if the device or OS refuses, and keeps a small **2.4 GHz escape link** under QR 1 (highlighted after 15 s without a connected device) for 2.4 GHz-only receivers.
+- **Optional NFC HCE.** Tap the top of the Android phone to open the same session link on an iPhone or another Android; the QR stays as backup. Type 4 Tag v1.0 and v2.0.
 - **Two directions.** Android to any browser (share sheet or the app) and any browser to Android.
 - **Files land in the right place.** Received media goes to `Pictures/AirBridge`, `Movies/AirBridge` or `Downloads/AirBridge` through MediaStore.
-- **Live progress.** Ring, speed, smoothed time estimate; the URL QR can be tapped (show) or long-pressed (copy).
-- **Optional NFC tap.** Opens the session URL on the other device while the session waits; the QR stays as backup. Works with Type 4 Tag v1.0 and v2.0.
 - **Every file arrives on its own.** Several files download one by one (no ZIP); a 0% STORED ZIP stays available for big iOS batches.
 - **Resumable.** Downloads answer HTTP `Range`; large uploads go in 8 MB chunks kept until the file is complete.
-- **Session token and optional PIN.** `/s/<token>` in every URL, plus an optional 4-digit PIN.
+- **English / Indonesian UI**, following the app and browser language.
+- **Hidden Self Diagnostics.** Tap the device-name line five times; the panel shows the hotspot band and mode, HCE state and the last upload summary.
+- **Update check with SemVer**, pre-releases included (`2.0.8-exp.1` < `2.0.8`).
 - **Quick Settings tile, launcher shortcuts, desktop drag-and-drop, local history.**
+- **Session token and optional PIN.** `/s/<token>` in every URL, plus an optional 4-digit PIN.
 - **No paired accounts, no cloud, no telemetry.**
 
-Between two Android phones, Quick Share is still quicker. AirBridge is for the cross-OS cases where the other side only has a browser.
+Between two Android phones, Quick Share is still quicker. AirBridge is for the cross-OS case where the other side only has a browser.
 
-## FAQ & troubleshooting
+![AirBridge feature showcase: Send and multi-file, offline hotspot QR with NFC, receive append and approval, security and one-time link](docs/assets/feature-showcase.png)
 
-<details>
-<summary>The offline hotspot keeps dropping back to Wi-Fi?</summary>
+## Download, install & compatibility
 
-Keep Wi-Fi switched on while the offline hotspot runs: Android's LocalOnlyHotspot needs the radio. Your mobile data can stay off. If your router is nearby, AirBridge may prefer shared Wi-Fi first - that is intentional and usually faster.
-</details>
+| Channel | What you get | Use it when |
+|---|---|---|
+| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.0.9`) | Daily use |
+| **Experimental (`Pre-release`)** | The newest Pre-release, clearly marked experimental | You want to try an experiment and will report back |
+
+**Requirements:** the sending/hosting side runs Android 8.0+ (`minSdk = 26`). The receiving side needs any modern browser: Safari on iPhone/iPad/Mac, Chrome/Edge on Windows/Linux/ChromeOS, or another Android browser. iOS is supported as a receiver; an iOS sender is a roadmap exploration, not a shipped feature.
+
+If the 5 GHz reflection is blocked by the OS, AirBridge does not crash: it falls back to the standard hotspot and, when needed, the 2.4 GHz link.
+
+**Verify a download:**
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+
+### Real-world benchmark
+
+Real hardware, same local network, original files. Speeds vary with distance, interference, file mix and OS power management; these are measurements, not promises.
+
+| Test | Device / version | Average | Peak |
+|---|---|---|---|
+| Send, Offline 5 GHz | Xiaomi 17T, `v2.0.7-exp.1` (startup ~111 ms) | 85.5 MB/s | 129.0 MB/s |
+| Send, Offline 5 GHz | Xiaomi 17T, `v2.0.8-exp.1` | 82.3 MB/s | 123.4 MB/s |
+| Receive, Offline 5 GHz (327.5 MB, Wi-Fi STA on) | Xiaomi 17T ← Poco F3, `v2.0.9` | 26.1 MB/s | 26.3 MB/s |
+| Receive, Offline 5 GHz (Wi-Fi STA off, ~10.6–12.5 s) | Xiaomi 17T ← Poco F3, `v2.0.9` | 30.9 MB/s | 31.3 MB/s |
+| Receive, Offline 5 GHz (Wi-Fi STA on) | Xiaomi 17T ← Poco F3, `v2.0.8` | 28.9 MB/s | 29.1 MB/s |
+
+The earlier five-run send series (7.5, 13.3, 72.1, 65.7 and 85.5 MB/s) was recorded before each run had a mode label, so the lowest numbers are not attributed to a specific band here. Same-network and 2.4 GHz fallback runs will be added once they are measured separately.
+
+## Design decisions & archived experiments
+
+These branches stay archived as Pre-releases; they are not merged into `main`.
+
+- **Dual-band bridged LOHS (`v2.0.8-exp.1`, `exp/lohs-dualband-probe`).** Wi-Fi Analyzer on the Xiaomi 17T showed `setBands([1, 2])` still transmitting only on 5 GHz (Channel 149) with no 2.4 GHz signal. Startup was also slower (~213 ms vs ~111 ms) and the reported band could hide the 2.4 GHz escape link. Closed.
+- **Parallel chunked upload (`v2.1.0-exp.1`, `exp/parallel-upload`).** On a 327.5 MB file (4 workers × 8 MB), the `finalize` step (`cacheDir` → `MediaStore`) took 5.4–5.6 s and needed about 2× the file size in temporary space, so the total dropped to 17.2–18.7 MB/s (`net` 26.6–32.9 MB/s) — slower end-to-end than the single-stream `v2.0.9`. Closed.
+
+## Known limitations & troubleshooting
+
+- **Speeds differ by phone, OS and band.** 5 GHz is faster but needs OS support; 2.4 GHz is the compatible fallback. There is no absolute guarantee on any device.
+- **Internet-sharing mode needs Wi-Fi on.** The offline hotspot needs the Wi-Fi radio; mobile data can stay off.
+- **mDNS/SSDP `SocketException` messages** can appear when Wi-Fi STA is off; they do not affect the QR or NFC flow.
+- **Android below 8.0** is not supported.
 
 <details>
 <summary>The iPhone downloaded a ZIP but Files cannot open it?</summary>
@@ -108,12 +123,6 @@ Set Battery saver for AirBridge to **No restrictions** (the in-app stability tip
 The server is a phone on a local network with no certificate it could honestly present. The random session token keeps other pages out, but it is not encryption: use it on networks you trust. See [SECURITY.md](SECURITY.md).
 </details>
 
-<details>
-<summary>How do I get 5 GHz speed for multi-GB files?</summary>
-
-Turn on the phone's Personal Hotspot with the band set to 5 GHz and AirBridge picks it up automatically. Its own LocalOnlyHotspot uses the system band: `compileSdk 34` has no public API to request 5 GHz.
-</details>
-
 ## Build from source
 
 ```bash
@@ -122,11 +131,6 @@ Turn on the phone's Personal Hotspot with the band set to 5 GHz and AirBridge pi
 ```
 
 The APK is in `app/build/outputs/apk/debug/`. No Android SDK? Push a branch: GitHub Actions runs the same commands.
-
-**Verify a release APK:**
-```bash
-sha256sum -c SHA256SUMS.txt
-```
 
 ## Architecture
 
@@ -140,11 +144,11 @@ Kotlin 2.0 · Jetpack Compose (Material 3) · Ktor 2.3 CIO server · ZXing QR ·
 
 ## Security & privacy
 
-Every session URL carries a random 16-character token; other paths get a 403 page, and the `Host` header must be the server's own address (no DNS rebinding). An optional PIN locks the session after five wrong tries. Responses carry strict security headers and a per-page CSP nonce, and the page has no inline event handlers. Backups are off (`allowBackup="false"`). Full model: [SECURITY.md](SECURITY.md).
+Every session URL carries a random 16-character token; other paths get a 403 page, and the `Host` header must be the server's own address (no DNS rebinding). An optional PIN locks the session after five wrong tries. Responses carry strict security headers and a per-page CSP nonce, and the page has no inline event handlers. Backups are off (`allowBackup="false"`). Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Bug reports, ideas and PRs are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Bug reports, ideas and PRs are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

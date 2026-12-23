@@ -21,7 +21,19 @@ body:
     id: rom
     attributes:
       label: Android phone and ROM
-      placeholder: "Xiaomi 17T, HyperOS 3.x"
+      placeholder: "Pixel 8, Android 14 / Samsung Galaxy A54, One UI 6"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Same Network (Wi-Fi LAN)
+        - Offline hotspot
+        - NFC only
+        - Not sure
     validations:
       required: true
 
@@ -67,5 +79,5 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics export
-      description: Tap the device line 5 times, then "Copy report".
+      description: Tap the device line 5 times, then "Copy report". Remove anything you consider sensitive (the token and PIN are already masked).
       render: text

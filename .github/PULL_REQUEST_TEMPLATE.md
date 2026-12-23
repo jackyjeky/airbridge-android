@@ -13,3 +13,4 @@
 - [ ] No hidden API, `@SystemApi`, `NsdManager`, or heavy new dependency.
 - [ ] No token, PIN, keystore or personal IP is printed in logs or committed.
 - [ ] New logic has a JVM unit test.
+- [ ] New user-facing strings are in `values/strings.xml` AND `values-in/strings.xml` (`StringsParityTest` green).
