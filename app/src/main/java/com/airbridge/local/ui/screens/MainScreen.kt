@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.InsertDriveFile
@@ -70,6 +71,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -106,6 +108,7 @@ import com.airbridge.local.R
 import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.BackAction
 import com.airbridge.local.model.BackNavigator
+import com.airbridge.local.model.DeviceName
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
@@ -148,6 +151,7 @@ fun MainScreen(
     onToggleRequirePin: (Boolean) -> Unit,
     onAddTile: () -> Unit,
     onOpenTour: () -> Unit,
+    onRenameDevice: (String) -> Unit,
     showStabilityTip: Boolean,
     onDismissStabilityTip: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -180,6 +184,9 @@ fun MainScreen(
     // Back asks before it stops a transfer or closes a waiting session.
     var stopTransferConfirm by remember { mutableStateOf(false) }
     var closeSessionConfirm by remember { mutableStateOf(false) }
+    // Renaming the Android device from the header.
+    var renameOpen by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf("") }
 
     // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
@@ -226,25 +233,43 @@ fun MainScreen(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Text(
-                    text = state.deviceName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = state.deviceName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                val now = SystemClock.elapsedRealtime()
+                                secretTaps = if (now - lastSecretTapAt > 1500L) 1 else secretTaps + 1
+                                lastSecretTapAt = now
+                                if (secretTaps >= 5) {
+                                    secretTaps = 0
+                                    diagnosticsOpen = true
+                                }
+                            }
+                    )
+                    IconButton(
+                        onClick = {
+                            renameText = state.deviceName
+                            renameOpen = true
+                        },
+                        modifier = Modifier.size(32.dp)
                     ) {
-                        val now = SystemClock.elapsedRealtime()
-                        secretTaps = if (now - lastSecretTapAt > 1500L) 1 else secretTaps + 1
-                        lastSecretTapAt = now
-                        if (secretTaps >= 5) {
-                            secretTaps = 0
-                            diagnosticsOpen = true
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.edit_device_name_desc),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
-                )
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -471,6 +496,47 @@ fun MainScreen(
             dismissButton = {
                 TextButton(onClick = { closeSessionConfirm = false }) {
                     Text(stringResource(R.string.back_keep_open))
+                }
+            }
+        )
+    }
+
+    if (renameOpen) {
+        AlertDialog(
+            onDismissRequest = { renameOpen = false },
+            title = { Text(stringResource(R.string.rename_device_title)) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { if (it.length <= DeviceName.MAX_LENGTH) renameText = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.rename_device_label)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                R.string.rename_device_hint,
+                                renameText.length,
+                                DeviceName.MAX_LENGTH
+                            )
+                        )
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRenameDevice(renameText)
+                    renameOpen = false
+                }) { Text(stringResource(R.string.rename_save)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        onRenameDevice("")
+                        renameOpen = false
+                    }) { Text(stringResource(R.string.rename_reset)) }
+                    TextButton(onClick = { renameOpen = false }) {
+                        Text(stringResource(R.string.rename_cancel))
+                    }
                 }
             }
         )

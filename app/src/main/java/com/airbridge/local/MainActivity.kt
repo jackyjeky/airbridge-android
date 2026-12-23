@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        TransferController.refreshDeviceName(this)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         // The tour only on a normal cold start: never over a share or a shortcut.
         val externalStart = intent.getBooleanExtra(EXTRA_AUTO_START_RECEIVE, false) ||
@@ -315,7 +316,8 @@ class MainActivity : ComponentActivity() {
                         tipDismissed = false
                         prefs.edit().putBoolean("stability_tip_dismissed", false).apply()
                     },
-                    onOpenTour = { tourOpen = true }
+                    onOpenTour = { tourOpen = true },
+                    onRenameDevice = { TransferController.renameDevice(this, it) }
                 )
                 FeatureTour(visible = tourOpen) {
                     tourOpen = false

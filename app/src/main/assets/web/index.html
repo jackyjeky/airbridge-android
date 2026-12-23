@@ -422,7 +422,7 @@
       padding: 24px 16px;
       background: rgba(0, 122, 255, 0.05);
       cursor: pointer;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       transition: background 0.18s ease, border-color 0.18s ease;
     }
 
@@ -475,7 +475,12 @@
     #deviceNameInput:focus { border-color: var(--accent); }
 
     /* Space between the picker button and the queue it fills. */
-    #selectedFileList { margin-top: 12px; }
+    #selectedFileList { margin: 0 0 16px; }
+
+    /* One vertical rhythm for the whole Receive form: 16 px between blocks. */
+    #deviceNameRow { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
+    #btnPickFiles { margin: 0 0 16px; }
+    #iosTip, #generalTip { margin-top: 16px; }
 
     .file-remove {
       flex-shrink: 0;
@@ -710,7 +715,7 @@
         <h1 class="card-title" id="sendTargetTitle" data-i18n="sendTitle">Send to Android</h1>
         <p class="card-subtitle" data-i18n="sendSub">Pick photos, videos, or documents from this device. They land in Android storage without compression.</p>
 
-        <div class="tip-note" style="margin: 0 0 14px; display: flex; align-items: center; gap: 10px;">
+        <div class="tip-note" id="deviceNameRow">
           <span style="flex-shrink: 0; font-weight: 600;" data-i18n="deviceName">Device name</span>
           <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off" />
         </div>
@@ -724,7 +729,7 @@
           <div style="font-size: 13px; color: var(--text-secondary);" data-i18n="pickMediaSub">You can pick many at once</div>
         </div>
 
-        <button class="btn-secondary" id="btnPickFiles" style="margin-top: 0; margin-bottom: 14px;" data-i18n="pickFiles">
+        <button class="btn-secondary" id="btnPickFiles" data-i18n="pickFiles">
           📁 Pick Other Files (RAW / Documents)
         </button>
 
@@ -864,6 +869,8 @@
       "sendTo": "Send to {device}",
       "sendFilesCount": "Send {n} Files ({size})",
       "filesSkipped": "Duplicate files skipped: {n}",
+      "allFilesDownloaded": "All {n} files downloaded",
+      "sessionClosedPartial": "Session closed • {done} of {n} files downloaded",
       "removeFile": "Remove {name}",
       "finishedCheck": "Done ✓",
       "failedRetry": "Failed • Try Again",
@@ -970,6 +977,8 @@
       "sendTo": "Kirim ke {device}",
       "sendFilesCount": "Kirim {n} File ({size})",
       "filesSkipped": "File duplikat dilewati: {n}",
+      "allFilesDownloaded": "Semua {n} file selesai",
+      "sessionClosedPartial": "Sesi ditutup • {done} dari {n} file selesai",
       "removeFile": "Hapus {name}",
       "finishedCheck": "Selesai ✓",
       "failedRetry": "Gagal • Coba Lagi",
@@ -1203,6 +1212,9 @@
     }
 
     function renderReceiveOffer(dev, info) {
+      // A fresh offer starts clean: a previous finished run must not block polling.
+      offerComplete = false;
+      if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
       const files = info.files || [];
       document.getElementById('offerTitle').textContent = t('shareTitle', { device: dev });
       const countLabel = files.length === 1
@@ -1486,27 +1498,79 @@
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     let offerStatusTimer = null;
+    let offerComplete = false;
+
+    function offerRows() {
+      return Array.from(document.querySelectorAll('#offerFileList .file-row'));
+    }
+
+    function doneOfferRows() {
+      return offerRows().filter(row => row.classList.contains('done')).length;
+    }
+
+    // Pure decision after one status read: 'done' when every row finished,
+    // 'partial'/'closed' when the session ended early, 'waiting' otherwise.
+    function offerOutcome(rowsDone, rowsTotal, statusOk, phase) {
+      if (rowsTotal > 0 && rowsDone >= rowsTotal) return 'done';
+      if (!statusOk || ['COMPLETED', 'TIMEOUT', 'ERROR'].includes(phase)) {
+        return rowsDone > 0 ? 'partial' : 'closed';
+      }
+      return 'waiting';
+    }
+
+    function finishOffer(kind) {
+      if (offerComplete) return;
+      offerComplete = true;
+      if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
+      // No active-looking button may survive the finished session.
+      ['btnDownloadAll', 'btnZipDownload', 'btnDownloadSelected', 'btnIosZipPrimary', 'sequentialBox']
+        .forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.classList.add('hidden');
+          if ('disabled' in el) el.disabled = true;
+        });
+      const n = offerRows().length;
+      if (kind === 'done') {
+        showDone('✓', t('allFilesDownloaded', { n }), t('sessionDoneSub'), false);
+      } else if (kind === 'partial') {
+        showDone('⚠️', t('sessionClosedTitle'), t('sessionClosedPartial', { done: doneOfferRows(), n }), true);
+      } else {
+        showDone('⚠️', t('connectionClosedTitle'), t('connectionClosedSub'), true);
+      }
+    }
+
     // The server knows which files really reached the browser: read its list.
     function startOfferStatusPolling() {
-      if (offerStatusTimer) return;
+      if (offerStatusTimer || offerComplete) return;
       offerStatusTimer = setInterval(async () => {
+        let statusOk = false;
+        let phase = '';
         try {
           const r = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
-          const st = await r.json();
-          const done = new Set(st.finishedIds || []);
-          document.querySelectorAll('#offerFileList .file-row').forEach(row => {
-            if (done.has(row.dataset.fileId)) setRowStatus(row, t('finishedCheck'), 'done');
-          });
-          if (['COMPLETED', 'TIMEOUT', 'ERROR'].includes(st.phase)) {
-            document.querySelectorAll('#offerFileList .file-row').forEach(row => {
-              if (row.dataset.attempted === '1' && !row.classList.contains('done')) {
-                setRowStatus(row, t('failedRetry'), 'failed');
-              }
+          statusOk = r.ok;
+          if (r.ok) {
+            const st = await r.json();
+            phase = st.phase || '';
+            const done = new Set(st.finishedIds || []);
+            offerRows().forEach(row => {
+              if (done.has(row.dataset.fileId)) setRowStatus(row, t('finishedCheck'), 'done');
             });
-            clearInterval(offerStatusTimer);
-            offerStatusTimer = null;
           }
-        } catch (_) {}
+        } catch (_) {
+          statusOk = false;
+        }
+        const outcome = offerOutcome(doneOfferRows(), offerRows().length, statusOk, phase);
+        if (outcome === 'done') {
+          finishOffer('done');
+        } else if (outcome !== 'waiting') {
+          offerRows().forEach(row => {
+            if (row.dataset.attempted === '1' && !row.classList.contains('done')) {
+              setRowStatus(row, t('failedRetry'), 'failed');
+            }
+          });
+          finishOffer(outcome);
+        }
       }, 800);
     }
 
@@ -1521,6 +1585,7 @@
         await sleep(700);
       }
       toast(t('filesDownloaded', { n: rows.length }));
+      if (offerRows().length > 0 && doneOfferRows() >= offerRows().length) finishOffer('done');
     }
 
     // AirDrop-style default: every original file on its own, no ZIP.

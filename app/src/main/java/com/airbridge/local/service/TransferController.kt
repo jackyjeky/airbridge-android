@@ -16,6 +16,7 @@ import com.airbridge.local.model.NetworkChoice
 import com.airbridge.local.model.ProgressThrottle
 import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.model.Eta
+import com.airbridge.local.model.DeviceName
 import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
@@ -277,6 +278,20 @@ object TransferController : ServerCallbacks {
     /** Restarts the running session on the current network, keeping its files. */
     fun restartSession(context: Context) {
         switchSessionNetwork(context, _uiState.value.networkChoice == NetworkChoice.FORCE_HOTSPOT)
+    }
+
+    /** Reads the device name once the app has a context (startup and resume). */
+    fun refreshDeviceName(context: Context) {
+        val appCtx = context.applicationContext
+        _uiState.update { it.copy(deviceName = DeviceName.display(appCtx)) }
+    }
+
+    /** Saves a new name (or clears it back to the system default) and shows it at once. */
+    fun renameDevice(context: Context, raw: String) {
+        val appCtx = context.applicationContext
+        DeviceName.saveCustom(appCtx, raw)
+        _uiState.update { it.copy(deviceName = DeviceName.display(appCtx)) }
+        syncTile()
     }
 
     /**

@@ -72,7 +72,17 @@ class WebAssetSecurityTest {
 
     @Test
     fun the_queue_and_device_name_follow_the_card_style() {
-        assertTrue(html.contains("#selectedFileList { margin-top: 12px; }"))
+        // One 16 px rhythm between the Receive form blocks.
+        assertTrue(html.contains("#selectedFileList { margin: 0 0 16px; }"))
+        assertTrue(html.contains("#deviceNameRow { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }"))
+        assertTrue(html.contains("#btnPickFiles { margin: 0 0 16px; }"))
+        assertTrue(html.contains("#iosTip, #generalTip { margin-top: 16px; }"))
+        assertTrue(
+            Regex("\\.dropzone\\s*\\{[^}]*margin-bottom: 16px;", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(html)
+        )
+        // No inline margin may fight the stylesheet.
+        assertTrue(!html.contains("""id="btnPickFiles" style="""))
         assertTrue(html.contains("#deviceNameInput {"))
         assertTrue(html.contains("#deviceNameInput:focus { border-color: var(--accent); }"))
         assertTrue(
@@ -80,6 +90,28 @@ class WebAssetSecurityTest {
                 """<input id="deviceNameInput" type="text" maxlength="32" autocomplete="off" />"""
             )
         )
+    }
+
+    @Test
+    fun a_finished_multi_file_offer_moves_to_the_done_state() {
+        // One pure decision, with the three outcomes.
+        assertTrue(html.contains("function offerOutcome(rowsDone, rowsTotal, statusOk, phase)"))
+        assertTrue(html.contains("if (rowsTotal > 0 && rowsDone >= rowsTotal) return 'done';"))
+        assertTrue(html.contains("return rowsDone > 0 ? 'partial' : 'closed';"))
+        assertTrue(html.contains("return 'waiting';"))
+        // A 410 / dropped connection is read from r.ok, never parsed as JSON.
+        assertTrue(html.contains("statusOk = r.ok;"))
+        assertTrue(html.contains("if (!statusOk || ['COMPLETED', 'TIMEOUT', 'ERROR'].includes(phase))"))
+        // The finished page hides every download action and shows the done card.
+        assertTrue(html.contains("function finishOffer(kind)"))
+        assertTrue(html.contains("if (offerStatusTimer || offerComplete) return;"))
+        assertTrue(html.contains("finishOffer('done')"))
+        assertTrue(html.contains("el.classList.add('hidden');"))
+        assertTrue(html.contains("if ('disabled' in el) el.disabled = true;"))
+        listOf("allFilesDownloaded", "sessionClosedPartial").forEach { key ->
+            assertTrue(key, dictionary.getJSONObject("en").has(key))
+            assertTrue(key, dictionary.getJSONObject("id").has(key))
+        }
     }
 
     @Test

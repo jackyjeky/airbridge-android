@@ -92,6 +92,7 @@ class ShareActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TransferController.refreshDeviceName(this)
 
         pendingUris = extractSharedUris(intent)
         // Text sharing is gone: a text-only share closes quietly.

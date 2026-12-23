@@ -214,4 +214,13 @@
     <string name="back_close_title">Tutup sesi yang sedang aktif?</string>
     <string name="back_keep_open">Biarkan Aktif</string>
     <string name="back_close_session">Tutup Sesi</string>
+
+    <!-- Nama perangkat yang bisa diubah -->
+    <string name="edit_device_name_desc">Ubah nama perangkat</string>
+    <string name="rename_device_title">Nama perangkat</string>
+    <string name="rename_device_label">Nama</string>
+    <string name="rename_device_hint">%1$d/%2$d karakter • kosongkan untuk nama sistem</string>
+    <string name="rename_save">Simpan</string>
+    <string name="rename_reset">Reset</string>
+    <string name="rename_cancel">Batal</string>
 </resources>

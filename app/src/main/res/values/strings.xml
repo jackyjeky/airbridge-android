@@ -214,4 +214,13 @@
     <string name="back_close_title">Close this active session?</string>
     <string name="back_keep_open">Keep Open</string>
     <string name="back_close_session">Close Session</string>
+
+    <!-- Editable device name -->
+    <string name="edit_device_name_desc">Edit device name</string>
+    <string name="rename_device_title">Device name</string>
+    <string name="rename_device_label">Name</string>
+    <string name="rename_device_hint">%1$d/%2$d characters • leave empty for the system name</string>
+    <string name="rename_save">Save</string>
+    <string name="rename_reset">Reset</string>
+    <string name="rename_cancel">Cancel</string>
 </resources>
