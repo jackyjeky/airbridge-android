@@ -477,6 +477,23 @@
     /* Space between the picker button and the queue it fills. */
     #selectedFileList { margin: 0 0 16px; }
 
+    /* One row layout: the name shrinks, the size and the button never move. */
+    #selectedFileList .file-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #selectedFileList .file-size {
+      flex-shrink: 0;
+      margin-left: auto;
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    #selectedFileList .file-remove { flex-shrink: 0; }
+
     /* One vertical rhythm for the whole Receive form: 16 px between blocks. */
     #deviceNameRow { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
     #btnPickFiles { margin: 0 0 16px; }

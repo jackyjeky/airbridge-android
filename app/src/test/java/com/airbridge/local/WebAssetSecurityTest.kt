@@ -93,6 +93,28 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun the_queue_rows_keep_the_size_and_button_aligned() {
+        assertTrue(
+            Regex(
+                "#selectedFileList \\.file-name \\{[^}]*flex: 1;[^}]*min-width: 0;[^}]*text-overflow: ellipsis;",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(html)
+        )
+        assertTrue(
+            Regex(
+                "#selectedFileList \\.file-size \\{[^}]*margin-left: auto;[^}]*text-align: right;[^}]*font-variant-numeric: tabular-nums;",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(html)
+        )
+        assertTrue(html.contains("#selectedFileList .file-remove { flex-shrink: 0; }"))
+        // The Send/download rows already show tabular size numbers.
+        assertTrue(
+            Regex("\\.file-meta\\s*\\{[^}]*font-variant-numeric: tabular-nums;", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(html)
+        )
+    }
+
+    @Test
     fun a_finished_multi_file_offer_moves_to_the_done_state() {
         // One pure decision, with the three outcomes.
         assertTrue(html.contains("function offerOutcome(rowsDone, rowsTotal, statusOk, phase)"))
