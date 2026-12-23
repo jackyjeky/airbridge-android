@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.9] - 2026-12-23
+
+### Changed
+- Receive uploads send raw bytes (`application/octet-stream`) with `X-File-Name` / `X-File-Size` headers, while the old query metadata stays as a fallback. MediaStore writes use a 512 KB buffer and a buffered stream.
+- One Diagnostics line per upload records `contentType`, `bufferBytes`, `bytes`, `elapsedMs`, `diskWriteMs` and `networkReadMs`.
+
+### Fixed
+- Check Update orders pre-releases correctly (`2.0.8-exp.1` < `2.0.8`, `exp.2` < `exp.10`) and shows a clear error on a GitHub `403` instead of "up to date".
+
 ## [2.0.8] - 2026-12-23
 
 ### Fixed
