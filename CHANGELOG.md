@@ -2,6 +2,17 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.7] - 2026-12-23
+
+### Added
+- Automatic 5 GHz LocalOnlyHotspot on devices that support it: one guarded reflection attempt, then one smooth fallback to the standard hotspot. The band selector and the saved band preference are gone; Offline mode stays one tap.
+- A small 2.4 GHz escape link on QR 1 while the hotspot is really on 5 GHz. It is highlighted after 15 seconds without a connected device, and tapping it restarts the hotspot explicitly on 2.4 GHz.
+- Diagnostics keeps the last hotspot band and mode (`LOHS 5 GHz` / `LOHS 2.4 GHz` / `LOHS Standard`) after autoClose.
+- README: the two download channels and the real-hardware benchmark table.
+
+### Removed
+- The Wi-Fi Direct (WifiP2p) hotspot code and the band selector strings.
+
 ## [2.0.7-exp.1] - 2026-12-23
 
 ### Added (experimental build, not merged to main)
