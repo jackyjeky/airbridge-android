@@ -2,6 +2,16 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.8] - 2026-12-23
+
+### Fixed
+- The web Receive page no longer waits forever when the Android host closes the session: a 1.2 s watcher runs in Send and Receive (before a file is picked, while idle and after upload), reacts to `CANCELLED` / `404` / `410`, and treats three network misses in a row as a closed host. The progress view and the done card take over the polling.
+- The Android host marks the session `CANCELLED` and keeps it for 600 ms before stopping the server and hotspot.
+- The copied Diagnostics report uses the same Hotspot band, mode and 5 GHz rows as the screen.
+
+### Kept
+- NFC HCE, QR 1, the download ledger, the upload gate, the 0% ZIP, the feature tour and the web/server security guards are unchanged.
+
 ## [2.0.7] - 2026-12-23
 
 ### Added
