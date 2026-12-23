@@ -38,6 +38,7 @@ class BackNavigatorTest {
         listOf(
             TransferPhase.COMPLETED,
             TransferPhase.DECLINED,
+            TransferPhase.CANCELLED,
             TransferPhase.ERROR,
             TransferPhase.TIMEOUT
         ).forEach { phase ->

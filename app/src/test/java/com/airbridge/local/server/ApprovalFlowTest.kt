@@ -13,6 +13,7 @@ class ApprovalFlowTest {
         listOf(
             TransferPhase.DECLINED,
             TransferPhase.COMPLETED,
+            TransferPhase.CANCELLED,
             TransferPhase.TIMEOUT,
             TransferPhase.ERROR
         ).forEach { phase ->
@@ -41,7 +42,7 @@ class ApprovalFlowTest {
     @Test
     fun every_phase_has_a_known_closed_answer() {
         assertEquals(
-            setOf(TransferPhase.COMPLETED, TransferPhase.DECLINED, TransferPhase.TIMEOUT, TransferPhase.ERROR),
+            setOf(TransferPhase.COMPLETED, TransferPhase.DECLINED, TransferPhase.CANCELLED, TransferPhase.TIMEOUT, TransferPhase.ERROR),
             TransferPhase.entries.filter { ApprovalFlow.isClosed(it) }.toSet()
         )
     }

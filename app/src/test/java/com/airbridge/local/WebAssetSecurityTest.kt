@@ -115,6 +115,29 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun a_cancelled_session_stops_the_page_cleanly() {
+        // Both directions: the server says CANCELLED, or the browser says it.
+        assertTrue(html.contains("if (phase === 'CANCELLED') return 'cancelled';"))
+        assertTrue(html.contains("if (st.phase === 'CANCELLED')"))
+        assertTrue(html.contains("function cancelTransfer(message)"))
+        assertTrue(html.contains("function abortActiveTransfer()"))
+        assertTrue(html.contains("activeXhr = xhr;"))
+        assertTrue(html.contains("activeFetch = new AbortController();"))
+        assertTrue(html.contains("post(\"/api/cancel\")") || html.contains("'/api/cancel'"))
+        assertTrue(html.contains("navigator.sendBeacon"))
+        assertTrue(html.contains("window.addEventListener('pagehide'"))
+        // A normal stream error stays a network error; only an abort or an
+        // explicit /api/cancel marks the session cancelled.
+        assertTrue(html.contains("xhr.onerror = () => { activeXhr = null; reject(new Error(t('localWifiLost'))); };"))
+        assertTrue(html.contains("xhr.onabort = () => { activeXhr = null; reject(new Error(t('sessionCancelled'))); };"))
+        listOf("sessionCancelled", "sessionCancelledByPeer", "cancelTransfer", "filesFinishedPartial")
+            .forEach { key ->
+                assertTrue(key, dictionary.getJSONObject("en").has(key))
+                assertTrue(key, dictionary.getJSONObject("id").has(key))
+            }
+    }
+
+    @Test
     fun a_finished_multi_file_offer_moves_to_the_done_state() {
         // One pure decision, with the three outcomes.
         assertTrue(html.contains("function offerOutcome(rowsDone, rowsTotal, statusOk, phase)"))

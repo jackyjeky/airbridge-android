@@ -790,6 +790,7 @@
       <p class="card-subtitle" id="progressDetail" data-i18n="progressDetailDefault">Keep the screen on while the transfer runs.</p>
       <div class="stream-shimmer"></div>
       <button class="btn-secondary hidden" id="btnResumeUpload" data-i18n="resumeUpload">Resume Upload</button>
+      <button class="btn-secondary hidden" id="btnCancelTransfer" data-i18n="cancelTransfer">Cancel</button>
     </div>
 
     <!-- COMPLETED / DECLINED / ERROR -->
@@ -888,6 +889,10 @@
       "filesSkipped": "Duplicate files skipped: {n}",
       "allFilesDownloaded": "All {n} files downloaded",
       "sessionClosedPartial": "Session closed • {done} of {n} files downloaded",
+      "sessionCancelled": "Session cancelled",
+      "sessionCancelledByPeer": "The other device ended this session",
+      "cancelTransfer": "Cancel",
+      "filesFinishedPartial": "{done} of {n} files finished",
       "removeFile": "Remove {name}",
       "finishedCheck": "Done ✓",
       "failedRetry": "Failed • Try Again",
@@ -996,6 +1001,10 @@
       "filesSkipped": "File duplikat dilewati: {n}",
       "allFilesDownloaded": "Semua {n} file selesai",
       "sessionClosedPartial": "Sesi ditutup • {done} dari {n} file selesai",
+      "sessionCancelled": "Sesi dibatalkan",
+      "sessionCancelledByPeer": "Perangkat lain mengakhiri sesi ini",
+      "cancelTransfer": "Batal",
+      "filesFinishedPartial": "{done} dari {n} file selesai",
       "removeFile": "Hapus {name}",
       "finishedCheck": "Selesai ✓",
       "failedRetry": "Gagal • Coba Lagi",
@@ -1066,6 +1075,11 @@
     let selectedFiles = [];
     let pollTimer = null;
     let wakeLock = null;
+    // Live transfer handles: a cancel aborts them instead of leaving them hanging.
+    let activeXhr = null;
+    let activeFetch = null;
+    let transferActive = false;
+    let progressFailures = 0;
 
     // The PIN goes in a header for fetches, and in the URL for plain downloads
     // (an <a> cannot send a header).
@@ -1132,6 +1146,40 @@
       pill.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => pill.classList.remove('show'), 1800);
+    }
+
+    // --- Cancellation in both directions ---
+    function abortActiveTransfer() {
+      if (activeXhr) { try { activeXhr.abort(); } catch (_) {} activeXhr = null; }
+      if (activeFetch) { try { activeFetch.abort(); } catch (_) {} activeFetch = null; }
+    }
+
+    // The session token is in the URL; the PIN rides in the query because a
+    // beacon cannot send headers.
+    function postCancel() {
+      const url = withPin(API + '/api/cancel');
+      if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
+      fetch(url, { method: 'POST', headers: authHeaders(), keepalive: true }).catch(() => {});
+    }
+
+    function cancelTransfer(message) {
+      if (!transferActive && pollTimer === null) return;
+      transferActive = false;
+      abortActiveTransfer();
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
+      releaseWakeLock();
+      document.getElementById('btnCancelTransfer')?.classList.add('hidden');
+      document.getElementById('btnResumeUpload')?.classList.add('hidden');
+      const n = document.querySelectorAll('#offerFileList .file-row').length;
+      const done = doneOfferRows();
+      const detail = done > 0 ? t('filesFinishedPartial', { done, n }) : '';
+      showDone(
+        '✕',
+        t('sessionCancelled'),
+        (message || t('sessionCancelledByPeer')) + (detail ? ' • ' + detail : ''),
+        true
+      );
     }
 
     // The standard size, no raw byte count in the main UI.
@@ -1469,7 +1517,12 @@
       if (pollTimer) clearInterval(pollTimer);
       let smoothSpeed = 0;
       let lastPct = 0;
+      transferActive = true;
+      progressFailures = 0;
+      document.getElementById('btnCancelTransfer')?.classList.remove('hidden');
       const finish = () => {
+        transferActive = false;
+        document.getElementById('btnCancelTransfer')?.classList.add('hidden');
         if (pollTimer) clearInterval(pollTimer);
         pollTimer = null;
         setRingProgress(100, 0);
@@ -1482,12 +1535,16 @@
             // The one-shot session closed: at 100% that is success, below it is a cut.
             if (lastPct >= 99.9) {
               finish();
+            } else if ([403, 409, 410].includes(r.status)) {
+              cancelTransfer(t('sessionCancelledByPeer'));
             } else {
+              transferActive = false;
               showDone('⚠️', t('connectionClosedTitle'), t('connectionClosedSub'), true);
             }
             return;
           }
           const st = await r.json();
+          progressFailures = 0;
           const total = st.totalBytes || 1;
           const pct = Math.max(0, Math.min(100, (st.bytesTransferred / total) * 100));
           lastPct = pct;
@@ -1497,8 +1554,13 @@
           const eta = formatEta(Math.max(0, (st.totalBytes || 0) - (st.bytesTransferred || 0)), smoothSpeed);
           document.getElementById('progressDetail').textContent =
             `${formatBytes(st.bytesTransferred)} / ${formatBytes(st.totalBytes)}` + (eta ? ` • ${eta}` : '');
+          if (st.phase === 'CANCELLED') { cancelTransfer(t('sessionCancelledByPeer')); return; }
           if (st.phase === 'COMPLETED') finish();
-        } catch (_) {}
+        } catch (_) {
+          // A dropped connection mid-transfer: after a few tries, stop cleanly.
+          progressFailures += 1;
+          if (progressFailures >= 5 && lastPct < 99.9) cancelTransfer(t('sessionCancelledByPeer'));
+        }
       }, 300);
     }
 
@@ -1529,6 +1591,7 @@
     // 'partial'/'closed' when the session ended early, 'waiting' otherwise.
     function offerOutcome(rowsDone, rowsTotal, statusOk, phase) {
       if (rowsTotal > 0 && rowsDone >= rowsTotal) return 'done';
+      if (phase === 'CANCELLED') return 'cancelled';
       if (!statusOk || ['COMPLETED', 'TIMEOUT', 'ERROR'].includes(phase)) {
         return rowsDone > 0 ? 'partial' : 'closed';
       }
@@ -1550,6 +1613,8 @@
       const n = offerRows().length;
       if (kind === 'done') {
         showDone('✓', t('allFilesDownloaded', { n }), t('sessionDoneSub'), false);
+      } else if (kind === 'cancelled') {
+        showDone('✕', t('sessionCancelled'), t('sessionCancelledByPeer'), true);
       } else if (kind === 'partial') {
         showDone('⚠️', t('sessionClosedTitle'), t('sessionClosedPartial', { done: doneOfferRows(), n }), true);
       } else {
@@ -1756,14 +1821,17 @@
       onProgress(offset);
       while (offset < file.size) {
         const chunk = file.slice(offset, Math.min(offset + CHUNK, file.size));
+        activeFetch = new AbortController();
         const res = await fetch(
           API + `/api/upload/chunk/${encodeURIComponent(uploadId)}?index=${index}&offset=${offset}&transferId=${encodeURIComponent(transferId)}`,
           {
             method: 'PUT',
             headers: authHeaders({ 'Content-Type': 'application/octet-stream' }),
-            body: chunk
+            body: chunk,
+            signal: activeFetch.signal
           }
         );
+        activeFetch = null;
         if (!res.ok) throw new Error(t('chunkFailed', { index, status: res.status }));
         const answer = await res.json();
         offset = answer.uploadedBytes ?? offset + chunk.size;
@@ -1813,6 +1881,8 @@
 
         // Stream each file raw binary directly via XMLHttpRequest (zero FileReader RAM bloat)
         showView('viewProgress');
+        transferActive = true;
+        document.getElementById('btnCancelTransfer')?.classList.remove('hidden');
         document.getElementById('progressKicker').textContent = t('sendingTo', { device: dev });
         setRingProgress(0, 0);
 
@@ -1844,6 +1914,7 @@
         setRingProgress(100, 0);
         showDone('✓', t('sentTo', { device: dev }), t('sentSub', { n: files.length, size: formatBytes(totalSize) }), false);
       } catch (err) {
+        if (!transferActive) return;
         resumeFiles = files;
         document.getElementById('btnResumeUpload').classList.remove('hidden');
         document.getElementById('progressTitle').textContent = t('connectionLost');
@@ -1855,6 +1926,16 @@
     document.getElementById('btnResumeUpload').addEventListener('click', () => {
       document.getElementById('btnResumeUpload').classList.add('hidden');
       if (resumeFiles.length > 0) startUpload(resumeFiles);
+    });
+
+    document.getElementById('btnCancelTransfer').addEventListener('click', () => {
+      cancelTransfer(t('sessionCancelled'));
+      postCancel();
+    });
+
+    // Closing the tab mid-transfer tells Android the session is over.
+    window.addEventListener('pagehide', () => {
+      if (transferActive) postCancel();
     });
 
     function waitForApproval(transferId) {
@@ -1890,10 +1971,13 @@
           if (ev.lengthComputable) onProgress(ev.loaded);
         };
         xhr.onload = () => {
+          activeXhr = null;
           if (xhr.status >= 200 && xhr.status < 300) resolve();
           else reject(new Error(t('serverRejectedFile', { status: xhr.status })));
         };
-        xhr.onerror = () => reject(new Error(t('localWifiLost')));
+        xhr.onerror = () => { activeXhr = null; reject(new Error(t('localWifiLost'))); };
+        xhr.onabort = () => { activeXhr = null; reject(new Error(t('sessionCancelled'))); };
+        activeXhr = xhr;
         xhr.send(file);
       });
     }

@@ -12,6 +12,7 @@ object ApprovalFlow {
     fun isClosed(phase: TransferPhase): Boolean = when (phase) {
         TransferPhase.DECLINED,
         TransferPhase.COMPLETED,
+        TransferPhase.CANCELLED,
         TransferPhase.TIMEOUT,
         TransferPhase.ERROR -> true
         else -> false

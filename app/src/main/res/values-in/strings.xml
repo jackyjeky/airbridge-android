@@ -137,6 +137,8 @@
     <string name="session_closed_done">Selesai • sesi ditutup</string>
     <string name="session_closed_declined">Transfer ditolak • sesi ditutup</string>
     <string name="session_closed_error">Terjadi kesalahan • sesi ditutup</string>
+    <string name="session_closed_cancelled">Sesi dibatalkan</string>
+    <string name="session_cancelled_by_peer">Perangkat lain mengakhiri sesi ini</string>
     <string name="session_closed_timeout">Sesi berakhir otomatis karena tidak ada aktivitas</string>
     <string name="sender_access_granted">Akses diizinkan • Menunggu tindakan di browser</string>
     <string name="request_declined">Permintaan ditolak • sesi ditutup</string>
@@ -223,4 +225,11 @@
     <string name="rename_save">Simpan</string>
     <string name="rename_reset">Reset</string>
     <string name="rename_cancel">Batal</string>
+
+    <!-- Pita hotspot offline -->
+    <string name="band_title">Pita Hotspot</string>
+    <string name="band_note">5 GHz lebih cepat bila Android dan wilayahmu mendukung. Jika tidak, AirBridge kembali ke hotspot 2.4 GHz yang stabil.</string>
+    <string name="band_auto">Otomatis</string>
+    <string name="band_5">5 GHz</string>
+    <string name="band_2_4">2.4 GHz</string>
 </resources>

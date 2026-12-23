@@ -116,6 +116,7 @@ import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.WifiBandReader
+import com.airbridge.local.network.HotspotBandPrefs
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.nfc.IosCoreNfcSimulator
@@ -174,6 +175,10 @@ fun MainScreen(
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
     val isSessionActive = state.phase != TransferPhase.IDLE
+    val fiveGhzSupported = remember {
+        (context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager)
+            ?.is5GHzBandSupported == true
+    }
 
     // Five quick taps on the device line open the hidden self-test panel.
     var diagnosticsOpen by remember { mutableStateOf(false) }
@@ -181,6 +186,7 @@ fun MainScreen(
     var lastSecretTapAt by remember { mutableLongStateOf(0L) }
     // A Wi-Fi-off warning before the offline hotspot would start empty.
     var wifiWarning by remember { mutableStateOf(false) }
+    var bandPreference by remember { mutableStateOf(HotspotBandPrefs.read(context)) }
     // Back asks before it stops a transfer or closes a waiting session.
     var stopTransferConfirm by remember { mutableStateOf(false) }
     var closeSessionConfirm by remember { mutableStateOf(false) }
@@ -401,6 +407,12 @@ fun MainScreen(
 
             PinSettingCard(requirePin, onToggleRequirePin)
 
+            Spacer(Modifier.height(12.dp))
+            BandSettingCard(bandPreference) { chosen ->
+                bandPreference = chosen
+                HotspotBandPrefs.save(context, chosen)
+            }
+
             if (permissionsDenied) {
                 Spacer(Modifier.height(12.dp))
                 PermissionCard(onOpenAppSettings)
@@ -546,6 +558,8 @@ fun MainScreen(
         DiagnosticsSheet(
             installedVersion = installedVersion,
             hotspotBand = state.activeHotspotBand,
+            hotspotMode = state.activeHotspotMode,
+            fiveGhzSupported = fiveGhzSupported,
             onClose = { diagnosticsOpen = false }
         )
     }
@@ -989,6 +1003,56 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
     }
 }
 
+@Composable
+private fun BandSettingCard(
+    preference: HotspotBandPreference,
+    onChange: (HotspotBandPreference) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .airDropCardBorder(RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.band_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = stringResource(R.string.band_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    HotspotBandPreference.AUTO to R.string.band_auto,
+                    HotspotBandPreference.GHZ_5 to R.string.band_5,
+                    HotspotBandPreference.GHZ_2_4 to R.string.band_2_4
+                ).forEach { (option, label) ->
+                    val padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                    if (preference == option) {
+                        Button(
+                            onClick = { onChange(option) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = padding
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onChange(option) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = padding
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistorySheet(
@@ -1110,6 +1174,8 @@ private fun HistoryRow(
 private fun DiagnosticsSheet(
     installedVersion: String,
     hotspotBand: HotspotBandPreference,
+    hotspotMode: String,
+    fiveGhzSupported: Boolean,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1229,7 +1295,9 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Foreground pref", foregroundAllowed.toString())
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Wi-Fi band (STA)", WifiBandReader.currentLabel(context))
-            DiagnosticRow("Hotspot band", "unknown • preference ${hotspotBand.name}")
+            DiagnosticRow("Hotspot band", bandLabel(hotspotBand))
+            DiagnosticRow("Hotspot mode", hotspotMode)
+            DiagnosticRow("5 GHz supported", if (fiveGhzSupported) "yes" else "no")
             DiagnosticRow("Last average", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Peak", speedLabel(TransferMetrics.peakBytesPerSec))
             DiagnosticRow("Live speed", speedLabel(TransferMetrics.lastSampleBytesPerSec))
@@ -1496,6 +1564,13 @@ private fun WifiOffCard(
 
 private fun speedLabel(bytesPerSec: Long): String =
     if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "none yet"
+
+/** The band as Diagnostics reads it; AUTO means the system did not say. */
+private fun bandLabel(band: HotspotBandPreference): String = when (band) {
+    HotspotBandPreference.GHZ_5 -> "5 GHz"
+    HotspotBandPreference.GHZ_2_4 -> "2.4 GHz"
+    HotspotBandPreference.AUTO -> "unknown"
+}
 
 private fun selectionModeLabel(mode: Int): String = when (mode) {
     CardEmulation.SELECTION_MODE_PREFER_DEFAULT -> "prefer default ($mode)"

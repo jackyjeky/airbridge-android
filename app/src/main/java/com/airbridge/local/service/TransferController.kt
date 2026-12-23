@@ -24,6 +24,7 @@ import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
+import com.airbridge.local.network.HotspotBandPrefs
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
@@ -382,7 +383,8 @@ object TransferController : ServerCallbacks {
                     phase = TransferPhase.WAITING_CONNECTION,
                     isUsingHotspot = isUsingHotspot,
                     hotspotInfo = hotspotInfo,
-                    activeHotspotBand = hotspotInfo?.band ?: HotspotBandPreference.AUTO,
+                    activeHotspotBand = hotspotManager?.lastBand ?: hotspotInfo?.band ?: HotspotBandPreference.AUTO,
+                    activeHotspotMode = hotspotManager?.lastMode ?: "-",
                     serverUrl = url,
                     peerConnected = false,
                     isSharedWifiNetwork = sharedWifi,
@@ -431,9 +433,15 @@ object TransferController : ServerCallbacks {
     }
 
     private suspend fun startHotspotAndFindIp(appCtx: Context): StartedHotspot {
-        _uiState.update { it.copy(statusMessage = text(R.string.starting_local_hotspot)) }
+        val preference = HotspotBandPrefs.read(appCtx)
+        _uiState.update {
+            it.copy(
+                statusMessage = text(R.string.starting_local_hotspot),
+                activeHotspotBand = preference
+            )
+        }
         val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
-        val info = hm.startHotspot()
+        val info = hm.startHotspot(preference)
         // startHotspot already polled for the SoftAP address (up to 6 s).
         var ip: String? = hm.softApIp
         val mode = if (ip != null) {
@@ -519,6 +527,7 @@ object TransferController : ServerCallbacks {
         val message = when (reason) {
             SessionCloseReason.COMPLETED -> text(R.string.session_closed_done)
             SessionCloseReason.DECLINED -> text(R.string.session_closed_declined)
+            SessionCloseReason.CANCELLED -> text(R.string.session_closed_cancelled)
             SessionCloseReason.ERROR -> text(R.string.session_closed_error)
             SessionCloseReason.TIMEOUT -> text(R.string.session_closed_timeout)
         }
@@ -531,6 +540,7 @@ object TransferController : ServerCallbacks {
                 phase = when (reason) {
                     SessionCloseReason.COMPLETED -> it.phase
                     SessionCloseReason.DECLINED -> TransferPhase.DECLINED
+                    SessionCloseReason.CANCELLED -> TransferPhase.CANCELLED
                     SessionCloseReason.ERROR -> TransferPhase.ERROR
                     SessionCloseReason.TIMEOUT -> TransferPhase.TIMEOUT
                 },
@@ -704,8 +714,37 @@ object TransferController : ServerCallbacks {
         val appCtx = context.applicationContext
         appContext = appCtx
         scope.launch {
+            val phase = _uiState.value.phase
+            val running = phase == TransferPhase.STARTING ||
+                phase == TransferPhase.WAITING_CONNECTION ||
+                phase == TransferPhase.WAITING_APPROVAL ||
+                phase == TransferPhase.TRANSFERRING
+            if (running && server != null) {
+                // The browser gets a moment to poll the cancellation before the socket goes.
+                _uiState.update {
+                    it.copy(
+                        phase = TransferPhase.CANCELLED,
+                        pendingApproval = null,
+                        statusMessage = text(R.string.session_closed_cancelled)
+                    )
+                }
+                delay(CANCEL_GRACE_MS)
+            }
             stopInternal(appCtx, resetToIdle = true)
         }
+    }
+
+    /** The browser asked to end the session in the middle of a transfer. */
+    override fun onPeerCancelled() {
+        _uiState.update {
+            it.copy(
+                phase = TransferPhase.CANCELLED,
+                pendingApproval = null,
+                errorMessage = null,
+                statusMessage = text(R.string.session_cancelled_by_peer)
+            )
+        }
+        scheduleSessionAutoClose(SessionCloseReason.CANCELLED, delayMs = CANCEL_GRACE_MS)
     }
 
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
@@ -1237,7 +1276,10 @@ object TransferController : ServerCallbacks {
 }
 
 /** Why a one-shot session is being closed automatically. */
-enum class SessionCloseReason { COMPLETED, DECLINED, ERROR, TIMEOUT }
+enum class SessionCloseReason { COMPLETED, DECLINED, CANCELLED, ERROR, TIMEOUT }
+
+/** The browser gets this long to notice a cancellation before the server stops. */
+internal const val CANCEL_GRACE_MS = 3_000L
 
 /** The browser gets this long to send a new request before the session closes. */
 internal const val COMPLETION_GRACE_MS = 15_000L

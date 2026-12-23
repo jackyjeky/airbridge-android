@@ -279,7 +279,7 @@ fun AirDropRadarRing(
                 TransferPhase.COMPLETED -> {
                     IosSuccessMark()
                 }
-                TransferPhase.DECLINED, TransferPhase.ERROR -> {
+                TransferPhase.DECLINED, TransferPhase.CANCELLED, TransferPhase.ERROR -> {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.radar_failed),
@@ -949,6 +949,7 @@ fun ActiveSessionPanel(
 
         val finished = state.phase == TransferPhase.COMPLETED ||
             state.phase == TransferPhase.DECLINED ||
+            state.phase == TransferPhase.CANCELLED ||
             state.phase == TransferPhase.TIMEOUT
         if (finished) {
             Button(

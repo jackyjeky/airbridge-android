@@ -137,6 +137,8 @@
     <string name="session_closed_done">Done • session closed</string>
     <string name="session_closed_declined">Transfer declined • session closed</string>
     <string name="session_closed_error">Something went wrong • session closed</string>
+    <string name="session_closed_cancelled">Session cancelled</string>
+    <string name="session_cancelled_by_peer">The other device ended this session</string>
     <string name="session_closed_timeout">The session ended automatically because there was no activity</string>
     <string name="sender_access_granted">Access granted • Waiting for the browser</string>
     <string name="request_declined">Request declined • session closed</string>
@@ -223,4 +225,11 @@
     <string name="rename_save">Save</string>
     <string name="rename_reset">Reset</string>
     <string name="rename_cancel">Cancel</string>
+
+    <!-- Offline hotspot band -->
+    <string name="band_title">Hotspot band</string>
+    <string name="band_note">5 GHz is faster when Android and your region allow it. Otherwise AirBridge falls back to the stable 2.4 GHz hotspot.</string>
+    <string name="band_auto">Auto</string>
+    <string name="band_5">5 GHz</string>
+    <string name="band_2_4">2.4 GHz</string>
 </resources>

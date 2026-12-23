@@ -8,6 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import com.airbridge.local.R
 import com.airbridge.local.model.HotspotBandPreference
+import com.airbridge.local.model.BandStrategy
+import com.airbridge.local.model.HotspotEngine
 import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotInterface
@@ -30,6 +32,7 @@ class HotspotIncompatibleModeException(message: String) : IllegalStateException(
 class HotspotManager(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+    private var p2p: WifiP2pHotspot? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pollJob: Job? = null
 
@@ -40,18 +43,55 @@ class HotspotManager(private val context: Context) {
         private set
     var detectionMode: String = "-"
         private set
+    /** The engine and the band of the last start: kept after the hotspot stops. */
+    var lastMode: String = "-"
+        private set
+    var lastBand: HotspotBandPreference = HotspotBandPreference.AUTO
+        private set
+    var fiveGhzSupported: Boolean = false
+        private set
 
     @SuppressLint("MissingPermission")
     suspend fun startHotspot(
         preference: HotspotBandPreference = HotspotBandPreference.AUTO
     ): HotspotInfo {
         stopHotspot()
-        // compileSdk 34 has no LocalOnlyHotspot API that selects a band, so the
-        // preference is recorded only and the system default (usually 2.4 GHz)
-        // is used. The field is ready for an Android 16+ build.
-        val band = HotspotBandPreference.AUTO
         val wifiManager = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
+        fiveGhzSupported = wifiManager.is5GHzBandSupported
+        val plan = BandStrategy.plan(
+            preference,
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+            fiveGhzSupported
+        )
+        InMemoryNfcDiagnostics.record(
+            "Hotspot",
+            "start • preference=${preference.name} fiveGhzSupported=$fiveGhzSupported " +
+                "plan=${plan.engine}/${if (plan.fiveGhz) "5GHz" else "2.4GHz"}"
+        )
+        // Wi-Fi Direct can ask for a band on API 29+; a failure falls back once.
+        if (plan.engine == HotspotEngine.WIFI_P2P && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val result = WifiP2pHotspot(context.applicationContext)
+                .also { p2p = it }
+                .start(plan.fiveGhz)
+            if (result != null) {
+                softApIp = result.ip
+                softApInterface = null
+                detectionMode = "wifi_p2p"
+                lastMode = "WifiP2p"
+                lastBand = result.info.band
+                return result.info
+            }
+            val fallback = BandStrategy.afterFailure(plan)
+            InMemoryNfcDiagnostics.record(
+                "Hotspot",
+                "WifiP2p gagal • fallback=${fallback?.engine?.name ?: "none"} (maks 1x)"
+            )
+        }
+        lastMode = "LocalOnlyHotspot"
+        // LocalOnlyHotspot has no public band request: the system picks it.
+        lastBand = HotspotBandPreference.AUTO
+        val band = HotspotBandPreference.AUTO
         InMemoryNfcDiagnostics.record(
             "Hotspot",
             "startLocalOnlyHotspot • wifiEnabled=${wifiManager.isWifiEnabled}"
@@ -167,6 +207,8 @@ class HotspotManager(private val context: Context) {
     fun stopHotspot() {
         pollJob?.cancel()
         pollJob = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) p2p?.stop()
+        p2p = null
         try {
             reservation?.close()
         } catch (_: Exception) {

@@ -61,6 +61,7 @@ interface ServerCallbacks {
     fun onProgressDelta(deltaBytes: Long, fileName: String?)
     fun onDownloadCompleted()
     fun onTransferDeclinedByPeer()
+    fun onPeerCancelled()
     fun onIncomingUploadRequest(request: IncomingTransferRequest)
     fun getApprovalStatus(transferId: String): String
     fun onIncomingUploadStarted(fileName: String)
@@ -709,6 +710,12 @@ class AirBridgeServer(
                         // 5e. The browser is done, even if it took only some files.
                         post("/finish") {
                             callbacks.onPeerFinishedRequested()
+                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
+                        }
+
+                        // 5f. The browser ends the session in the middle of a transfer.
+                        post("/api/cancel") {
+                            callbacks.onPeerCancelled()
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 

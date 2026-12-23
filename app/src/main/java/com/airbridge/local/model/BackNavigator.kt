@@ -44,6 +44,7 @@ object BackNavigator {
         // A finished session keeps its card until Back returns to Idle.
         phase == TransferPhase.COMPLETED ||
             phase == TransferPhase.DECLINED ||
+            phase == TransferPhase.CANCELLED ||
             phase == TransferPhase.ERROR ||
             phase == TransferPhase.TIMEOUT -> BackAction.RETURN_IDLE
         // A running transfer is never stopped silently.
