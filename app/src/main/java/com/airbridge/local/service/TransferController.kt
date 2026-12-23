@@ -763,6 +763,7 @@ object TransferController : ServerCallbacks {
 
     /** The browser asked to end the session in the middle of a transfer. */
     override fun onPeerCancelled() {
+        appContext?.let { PartialUploads.clear(it) }
         _uiState.update {
             it.copy(
                 phase = TransferPhase.CANCELLED,
@@ -1262,6 +1263,10 @@ object TransferController : ServerCallbacks {
                 it.copy(statusMessage = text(R.string.files_saved_progress, done, expected))
             }
         }
+    }
+
+    override fun onUploadFinished(summary: String) {
+        _uiState.update { it.copy(lastUploadSummary = summary) }
     }
 
     override fun onIncomingUploadCompleted() {

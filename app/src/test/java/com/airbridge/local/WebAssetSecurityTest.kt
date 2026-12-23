@@ -115,6 +115,22 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun the_parallel_upload_uses_four_workers_and_the_ranges_endpoint() {
+        assertTrue(html.contains("const PARALLEL_MIN = 8 * 1024 * 1024;"))
+        assertTrue(html.contains("const PARALLEL_WORKERS = 4;"))
+        assertTrue(html.contains("const PARALLEL_RETRIES = 2;"))
+        assertTrue(html.contains("function parallelUpload(file, transferId, onProgress)"))
+        assertTrue(html.contains("function runParallelWorkers("))
+        assertTrue(html.contains("/range` +"))
+        assertTrue(html.contains("await sleep(300 * (attempt + 1));"))
+        // Small files and a refused init stay on the single stream.
+        assertTrue(html.contains("if (file.size >= PARALLEL_MIN) {"))
+        assertTrue(html.contains("await uploadSingleFile(transferId, -1, file, onProgress);"))
+        // A failed or cancelled run drops its temp upload.
+        assertTrue(html.contains("await discardUpload(uploadId, transferId);"))
+    }
+
+    @Test
     fun the_upload_sends_raw_bytes_with_named_headers() {
         assertTrue(html.contains("xhr.setRequestHeader('Content-Type', 'application/octet-stream');"))
         assertTrue(html.contains("xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));"))

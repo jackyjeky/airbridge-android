@@ -1078,6 +1078,7 @@
     // Live transfer handles: a cancel aborts them instead of leaving them hanging.
     let activeXhr = null;
     let activeFetch = null;
+    const activeChunkXhrs = new Set();
     let transferActive = false;
     let progressFailures = 0;
 
@@ -1152,6 +1153,8 @@
     function abortActiveTransfer() {
       if (activeXhr) { try { activeXhr.abort(); } catch (_) {} activeXhr = null; }
       if (activeFetch) { try { activeFetch.abort(); } catch (_) {} activeFetch = null; }
+      activeChunkXhrs.forEach(xhr => { try { xhr.abort(); } catch (_) {} });
+      activeChunkXhrs.clear();
     }
 
     // The session token is in the URL; the PIN rides in the query because a
@@ -1812,6 +1815,11 @@
     // One upload run: browser -> Android, with Android's approval in the middle.
     const CHUNK = 8 * 1024 * 1024;
     const RESUMABLE_MIN = 16 * 1024 * 1024;
+    // Parallel chunk upload: 4 workers of 8 MB, for files of 8 MB and up.
+    const PARALLEL_MIN = 8 * 1024 * 1024;
+    const PARALLEL_CHUNK = 8 * 1024 * 1024;
+    const PARALLEL_WORKERS = 4;
+    const PARALLEL_RETRIES = 2;
     let resumeFiles = [];
 
     function fingerprintOf(file) {
@@ -1892,6 +1900,112 @@
       forgetUploadId(fingerprint);
     }
 
+    // --- Parallel chunk upload: 4 workers, 8 MB chunks, positional writes ---
+    function uploadChunk(file, uploadId, transferId, index, chunkSize, onLoaded) {
+      const start = index * chunkSize;
+      const end = Math.min(start + chunkSize, file.size);
+      const blob = file.slice(start, end);
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const url = API + `/api/upload/chunk/${encodeURIComponent(uploadId)}/range` +
+          `?transferId=${encodeURIComponent(transferId)}&offset=${start}&length=${end - start}`;
+        xhr.open('PUT', url, true);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        if (sessionPin) xhr.setRequestHeader('X-AirBridge-Pin', sessionPin);
+        xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) onLoaded(ev.loaded); };
+        xhr.onload = () => {
+          activeChunkXhrs.delete(xhr);
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(t('chunkFailed', { index, status: xhr.status })));
+        };
+        xhr.onerror = () => {
+          activeChunkXhrs.delete(xhr);
+          reject(new Error(t('localWifiLost')));
+        };
+        xhr.onabort = () => {
+          activeChunkXhrs.delete(xhr);
+          reject(new Error(t('sessionCancelled')));
+        };
+        activeChunkXhrs.add(xhr);
+        xhr.send(blob);
+      });
+    }
+
+    async function runParallelWorkers(file, uploadId, transferId, chunkSize, workers, onProgress) {
+      const count = Math.ceil(file.size / chunkSize);
+      const loaded = new Map();
+      let next = 0;
+      const report = () => onProgress(Array.from(loaded.values()).reduce((a, b) => a + b, 0));
+      const worker = async () => {
+        while (transferActive) {
+          const index = next++;
+          if (index >= count) return;
+          for (let attempt = 0; ; attempt++) {
+            try {
+              await uploadChunk(file, uploadId, transferId, index, chunkSize, (n) => {
+                loaded.set(index, n);
+                report();
+              });
+              loaded.set(index, Math.min(chunkSize, file.size - index * chunkSize));
+              report();
+              break;
+            } catch (err) {
+              if (!transferActive || attempt >= PARALLEL_RETRIES) throw err;
+              await sleep(300 * (attempt + 1));
+            }
+          }
+        }
+      };
+      const lanes = Math.max(1, Math.min(workers, count));
+      await Promise.all(Array.from({ length: lanes }, worker));
+    }
+
+    async function discardUpload(uploadId, transferId) {
+      try {
+        await fetch(
+          API + `/api/upload/chunk/${encodeURIComponent(uploadId)}?transferId=${encodeURIComponent(transferId)}`,
+          { method: 'DELETE', headers: authHeaders(), keepalive: true }
+        );
+      } catch (_) {}
+    }
+
+    async function parallelUpload(file, transferId, onProgress) {
+      const initRes = await fetch(API + '/api/upload/chunk/init', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          transferId,
+          uploadId: '',
+          fingerprint: fingerprintOf(file),
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          totalBytes: file.size,
+          chunkSize: PARALLEL_CHUNK
+        })
+      });
+      if (!initRes.ok) {
+        // No parallel endpoint: keep the proven single stream.
+        await uploadSingleFile(transferId, -1, file, onProgress);
+        return;
+      }
+      const { uploadId, chunkSize, concurrency } = await initRes.json();
+      try {
+        await runParallelWorkers(
+          file, uploadId, transferId, chunkSize || PARALLEL_CHUNK,
+          concurrency || PARALLEL_WORKERS, onProgress
+        );
+        const done = await fetch(
+          API + `/api/upload/chunk/${encodeURIComponent(uploadId)}/complete` +
+            `?transferId=${encodeURIComponent(transferId)}`,
+          { method: 'POST', headers: authHeaders() }
+        );
+        if (!done.ok) throw new Error(t('finalizeFailed', { status: done.status }));
+      } catch (err) {
+        await discardUpload(uploadId, transferId);
+        throw err;
+      }
+    }
+
     async function startUpload(files) {
       if (!files || files.length === 0) return;
       await acquireWakeLock();
@@ -1948,8 +2062,8 @@
             document.getElementById('progressDetail').textContent =
               `${file.name} • ${formatBytes(totalLoaded)} / ${formatBytes(totalSize)}`;
           };
-          if (file.size >= RESUMABLE_MIN) {
-            await chunkedUpload(file, transferId, report);
+          if (file.size >= PARALLEL_MIN) {
+            await parallelUpload(file, transferId, report);
           } else {
             await uploadSingleFile(transferId, i, file, report);
           }

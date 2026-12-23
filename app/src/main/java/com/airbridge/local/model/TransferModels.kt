@@ -99,6 +99,8 @@ data class TransferUiState(
     val activeHotspotBand: HotspotBandPreference = HotspotBandPreference.AUTO,
     /** The engine of the last hotspot start (LOHS 5 GHz or LOHS Standard), kept after autoClose. */
     val activeHotspotMode: String = "-",
+    /** The last finished upload, kept in memory so the NFC log cannot push it away. */
+    val lastUploadSummary: String? = null,
     /** Estimated time left, hidden while it would only jump around. */
     val etaText: String? = null,
     /** The receive mode the tile started, when one did. */

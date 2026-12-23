@@ -554,6 +554,7 @@ fun MainScreen(
             hotspotBand = state.activeHotspotBand,
             hotspotMode = state.activeHotspotMode,
             fiveGhzSupported = fiveGhzSupported,
+            uploadSummary = state.lastUploadSummary ?: "none yet",
             onClose = { diagnosticsOpen = false }
         )
     }
@@ -1120,6 +1121,7 @@ private fun DiagnosticsSheet(
     hotspotBand: HotspotBandPreference,
     hotspotMode: String,
     fiveGhzSupported: Boolean,
+    uploadSummary: String,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1247,6 +1249,7 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Wi-Fi band (STA)", WifiBandReader.currentLabel(context))
             hotspotRows.forEach { (label, value) -> DiagnosticRow(label, value) }
+            DiagnosticRow("Last upload", uploadSummary.removePrefix("Last upload: "))
             DiagnosticRow("Last average", speedLabel(TransferMetrics.lastAverageBytesPerSec))
             DiagnosticRow("Peak", speedLabel(TransferMetrics.peakBytesPerSec))
             DiagnosticRow("Live speed", speedLabel(TransferMetrics.lastSampleBytesPerSec))
@@ -1383,6 +1386,7 @@ private fun DiagnosticsSheet(
                             appendLine("HCE default AID: v2.0=$defaultForAid • v1.0=$defaultForAidV1 • foreground=$foregroundAllowed • selection=${selectionModeLabel(selectionMode)}")
                             appendLine("Wi-Fi band (STA): ${WifiBandReader.currentLabel(context)}")
                             hotspotRows.forEach { (label, value) -> appendLine("$label: $value") }
+                            appendLine(uploadSummary)
                             appendLine(
                                 "Throughput: live=${speedLabel(TransferMetrics.lastSampleBytesPerSec)}" +
                                     " average=${speedLabel(TransferMetrics.lastAverageBytesPerSec)}" +

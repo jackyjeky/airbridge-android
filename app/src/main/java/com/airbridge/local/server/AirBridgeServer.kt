@@ -41,6 +41,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.head
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.ByteWriteChannel
@@ -69,6 +70,7 @@ interface ServerCallbacks {
     fun onIncomingFileSaved(uri: Uri?)
     fun onIncomingBatchFileCompleted(transferId: String)
     fun onIncomingUploadCompleted()
+    fun onUploadFinished(summary: String)
     fun onPeerConnected(peerName: String)
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
     fun onFileDownloadProgress(id: String, deltaBytes: Long)
@@ -913,6 +915,45 @@ class AirBridgeServer(
                             }
                         }
 
+                        // 12b-2. One parallel chunk at its own offset (4 workers)
+                        put("/api/upload/chunk/{uploadId}/range") {
+                            val id = call.parameters["uploadId"]
+                                ?: return@put call.respond(HttpStatusCode.BadRequest)
+                            val transferId = call.request.queryParameters["transferId"].orEmpty()
+                            UploadGate.refusal(
+                                callbacks.getCurrentState().mode,
+                                callbacks.getApprovalStatus(transferId)
+                            )?.let {
+                                return@put call.refuseUpload(it)
+                            }
+                            val offset = call.request.queryParameters["offset"]?.toLongOrNull() ?: -1L
+                            val length = call.request.queryParameters["length"]?.toLongOrNull()
+                                ?: call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: -1L
+                            if (length > MAX_CHUNK_BYTES) {
+                                return@put call.respond(
+                                    HttpStatusCode.PayloadTooLarge,
+                                    msg(call, "Chunk too large", "Chunk terlalu besar")
+                                )
+                            }
+                            when (val outcome = PartialUploads.writeChunkAt(
+                                appContext, id, offset, length, call.receiveChannel(), lang(call)
+                            ) { read ->
+                                callbacks.onProgressDelta(read.toLong(), null)
+                            }) {
+                                is ChunkOutcome.Written -> call.respondText(
+                                    """{"ok":true,"uploadedBytes":${outcome.uploadedBytes}}""",
+                                    ContentType.Application.Json
+                                )
+                                is ChunkOutcome.Conflict ->
+                                    call.respond(HttpStatusCode.Conflict, outcome.message)
+                                ChunkOutcome.NotFound ->
+                                    call.respond(
+                                        HttpStatusCode.NotFound,
+                                        msg(call, "Upload not found", "Upload tidak ditemukan")
+                                    )
+                            }
+                        }
+
                         // 12c. The last chunk is in: save it like any received file
                         post("/api/upload/chunk/{uploadId}/complete") {
                             val id = call.parameters["uploadId"]
@@ -946,11 +987,19 @@ class AirBridgeServer(
                                     )
                                 )
                             } else {
-                                callbacks.onIncomingFileSaved(saved)
+                                callbacks.onIncomingFileSaved(saved.uri)
+                                callbacks.onUploadFinished(saved.summary)
                                 // The batch finishes only after every file, not file #1.
                                 callbacks.onIncomingBatchFileCompleted(transferId)
                                 call.respondText("""{"ok":true}""", ContentType.Application.Json)
                             }
+                        }
+                        // 12d. A failed or cancelled parallel upload drops its temp file.
+                        delete("/api/upload/chunk/{uploadId}") {
+                            val id = call.parameters["uploadId"]
+                                ?: return@delete call.respond(HttpStatusCode.BadRequest)
+                            PartialUploads.discard(appContext, id)
+                            call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
                         }
                     }

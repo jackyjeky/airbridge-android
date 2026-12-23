@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.1.0-exp.1] - 2026-12-23
+
+### Added (experimental branch, not merged to main)
+- Parallel chunked upload for files of 8 MB and up: 4 workers of 8 MB, positional writes in the `cacheDir` temp file, 2 retries per chunk, aggregated progress, and the Last upload summary in Diagnostics.
+- The last upload summary (mode, size, net rate, finalize, total) is kept in memory and copied with the Diagnostics report.
+
+### Kept
+- Files under 8 MB, and a refused parallel init, keep the single-stream upload; the sequential chunk path stays in the code.
+
 ## [2.0.9] - 2026-12-23
 
 ### Changed
