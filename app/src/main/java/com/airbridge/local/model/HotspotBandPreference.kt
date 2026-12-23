@@ -8,7 +8,7 @@ package com.airbridge.local.model
 enum class HotspotBandPreference { AUTO, GHZ_5, GHZ_2_4 }
 
 /** Which hotspot engine a band choice tries first. */
-enum class HotspotEngine { WIFI_P2P, LOCAL_ONLY }
+enum class HotspotEngine { WIFI_P2P, LOCAL_ONLY, LOCAL_ONLY_5GHZ_PROBE }
 
 /** One attempt: the engine, the band it asks for, and whether a fallback is allowed. */
 data class BandPlan(val engine: HotspotEngine, val fiveGhz: Boolean, val mayFallback: Boolean)
@@ -26,14 +26,14 @@ object BandStrategy {
         supports5Ghz: Boolean
     ): BandPlan = when {
         preference == HotspotBandPreference.GHZ_5 && androidQPlus && supports5Ghz ->
-            BandPlan(HotspotEngine.WIFI_P2P, fiveGhz = true, mayFallback = true)
+            BandPlan(HotspotEngine.LOCAL_ONLY_5GHZ_PROBE, fiveGhz = true, mayFallback = true)
         else ->
             BandPlan(HotspotEngine.LOCAL_ONLY, fiveGhz = false, mayFallback = false)
     }
 
     /** After a failed first attempt: one safe fallback, then no more. */
     fun afterFailure(plan: BandPlan): BandPlan? =
-        if (plan.engine == HotspotEngine.WIFI_P2P && plan.mayFallback) {
+        if (plan.mayFallback) {
             BandPlan(HotspotEngine.LOCAL_ONLY, fiveGhz = false, mayFallback = false)
         } else {
             null

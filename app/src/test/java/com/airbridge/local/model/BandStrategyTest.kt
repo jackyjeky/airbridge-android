@@ -23,9 +23,9 @@ class BandStrategyTest {
     }
 
     @Test
-    fun five_ghz_tries_wifi_direct_first_when_supported() {
+    fun five_ghz_tries_the_reflection_probe_first_when_supported() {
         val plan = BandStrategy.plan(HotspotBandPreference.GHZ_5, androidQPlus = true, supports5Ghz = true)
-        assertEquals(HotspotEngine.WIFI_P2P, plan.engine)
+        assertEquals(HotspotEngine.LOCAL_ONLY_5GHZ_PROBE, plan.engine)
         assertTrue(plan.fiveGhz)
         assertTrue(plan.mayFallback)
     }

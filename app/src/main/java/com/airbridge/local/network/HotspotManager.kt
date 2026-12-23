@@ -1,4 +1,4 @@
-package com.airbridge.local.network
+﻿package com.airbridge.local.network
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -7,28 +7,24 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.airbridge.local.R
-import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.BandStrategy
+import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.HotspotCodes
 import com.airbridge.local.model.HotspotEngine
 import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotInterface
+import com.airbridge.local.model.HotspotProbe
 import com.airbridge.local.model.HotspotSubnet
 import com.airbridge.local.model.Ipv4Binding
 import com.airbridge.local.model.SoftApPoller
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Let the P2P stack release the radio before LocalOnlyHotspot starts. */
+/** Let the radio settle before LocalOnlyHotspot starts after the probe. */
 private const val HOTSPOT_SETTLE_MS = 500L
 
 /** The system refused a local-only hotspot because a Personal Hotspot is already on. */
@@ -37,9 +33,6 @@ class HotspotIncompatibleModeException(message: String) : IllegalStateException(
 class HotspotManager(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
-    private var p2p: WifiP2pHotspot? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var pollJob: Job? = null
 
     /** The SoftAP address found right after onStarted, and how it was found. */
     var softApIp: String? = null
@@ -78,123 +71,124 @@ class HotspotManager(private val context: Context) {
             "start • preference=${preference.name} fiveGhzSupported=$fiveGhzSupported " +
                 "plan=${plan.engine}/${if (plan.fiveGhz) "5GHz" else "2.4GHz"}"
         )
-        // Wi-Fi Direct can ask for a band on API 29+; a failure falls back once.
-        if (plan.engine == HotspotEngine.WIFI_P2P && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val result = WifiP2pHotspot(context.applicationContext)
-                .also { p2p = it }
-                .start(plan.fiveGhz)
-            if (result != null) {
-                softApIp = result.ip
-                softApInterface = null
-                detectionMode = "wifi_p2p"
-                lastMode = "WifiP2p"
-                lastBand = result.info.band
-                return result.info
+        // The interface diff is taken before anything is started.
+        val before = NetworkUtils.ipv4Bindings()
+
+        // Experimental 5 GHz LOHS probe: only the explicit 5 GHz choice reaches it.
+        if (plan.engine == HotspotEngine.LOCAL_ONLY_5GHZ_PROBE &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            val probe = Lohs5GhzProbe.start(context.applicationContext, wifiManager)
+            if (probe != null) {
+                lastMode = "LOHS_5GHZ_EXP"
+                lastBand = when {
+                    probe.band.startsWith("5") -> HotspotBandPreference.GHZ_5
+                    probe.band.startsWith("2.4") -> HotspotBandPreference.GHZ_2_4
+                    else -> HotspotBandPreference.AUTO
+                }
+                return finishStarted(probe.reservation, lastBand, before)
             }
-            val fallback = BandStrategy.afterFailure(plan)
-            // Release the radio first: starting LocalOnlyHotspot 1 ms later keeps failing.
-            p2p?.stop()
-            p2p = null
-            lastFallback = "WifiP2p → LocalOnlyHotspot"
+            // Exactly one fallback to the public path, after the radio settles.
+            val decision = HotspotProbe.afterFailure(fallbackUsed = false)
+            lastFallback = "LOHS_5GHz_exp → LocalOnlyHotspot"
             InMemoryNfcDiagnostics.record(
                 "Hotspot",
-                "WifiP2p gagal • fallback=${fallback?.engine?.name ?: "none"} (maks 1x) • " +
-                    "cleanup removeGroup + jeda ${HOTSPOT_SETTLE_MS}ms"
+                "probe gagal • fallback=${decision.name} • cleanup + jeda ${HOTSPOT_SETTLE_MS}ms"
             )
+            stopHotspot()
             delay(HOTSPOT_SETTLE_MS)
         }
+
         lastMode = "LocalOnlyHotspot"
-        // LocalOnlyHotspot has no public band request: the system picks it.
         lastBand = HotspotBandPreference.AUTO
-        val band = HotspotBandPreference.AUTO
         InMemoryNfcDiagnostics.record(
             "Hotspot",
             "startLocalOnlyHotspot • wifiEnabled=${wifiManager.isWifiEnabled}"
         )
-        // What the network looks like before the AP appears: the diff is the AP.
-        val before = NetworkUtils.ipv4Bindings()
+        val started = awaitLocalOnly(wifiManager)
+        return finishStarted(started, HotspotBandPreference.AUTO, before)
+    }
 
-        return suspendCancellableCoroutine { cont ->
-            try {
-                wifiManager.startLocalOnlyHotspot(
-                    object : WifiManager.LocalOnlyHotspotCallback() {
-                        override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
-                            reservation = res
-                            val (ssid, pass) = extractCredentials(res)
-                            val info = HotspotInfo(
-                                ssid = ssid,
-                                password = pass,
-                                wifiQrPayload = NetworkUtils.buildWifiQrPayload(ssid, pass),
-                                band = band
-                            )
-                            InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot OK • SSID=$ssid")
-                            pollJob?.cancel()
-                            pollJob = scope.launch {
-                                // HyperOS raises the AP interface a moment later:
-                                // poll the diff instead of one snapshot at 0 ms.
-                                val result = SoftApPoller.poll(
-                                    before = before,
-                                    snapshot = { NetworkUtils.ipv4Bindings() }
-                                )
-                                softApIp = result.binding?.address
-                                softApInterface = result.binding?.name
-                                detectionMode = HotspotInterface.modeOf(result.binding)
-                                val subnet = result.binding?.let {
-                                    HotspotSubnet.prefix(it.address)
-                                }
-                                InMemoryNfcDiagnostics.record(
-                                    "Hotspot",
-                                    "before=${brief(before)} after=${brief(result.after)} " +
-                                        "polls=${result.polls} elapsed=${result.elapsedMs}ms mode=$detectionMode" +
-                                        (subnet?.let { " • subnet=$it.0/24" } ?: "")
-                                )
-                                InMemoryNfcDiagnostics.record(
-                                    "Hotspot",
-                                    "band SoftAP=tidak tersedia via API publik (compileSdk 34)"
-                                )
-                                if (cont.isActive) cont.resume(info)
-                            }
-                        }
+    /** The public 2-argument start, guarded and resumable. */
+    private suspend fun awaitLocalOnly(
+        wifiManager: WifiManager
+    ): WifiManager.LocalOnlyHotspotReservation = suspendCancellableCoroutine { cont ->
+        try {
+            wifiManager.startLocalOnlyHotspot(
+                object : WifiManager.LocalOnlyHotspotCallback() {
+                    override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
+                        if (cont.isActive) cont.resume(res) else runCatching { res.close() }
+                    }
 
-                        override fun onStopped() {
-                            reservation = null
-                            InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot onStopped")
-                        }
+                    override fun onStopped() {
+                        reservation = null
+                        InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot onStopped")
+                    }
 
-                        override fun onFailed(reason: Int) {
-                            val failure = HotspotFailure.message(reason)
-                            val msg = context.getString(failure.resId, *failure.args.toTypedArray())
-                            InMemoryNfcDiagnostics.record(
-                                "Hotspot",
-                                "startLocalOnlyHotspot gagal: kode=$reason (${HotspotCodes.localOnlyLabel(reason)}) • $msg"
-                            )
-                            if (!cont.isActive) return
-                            if (reason == ERROR_INCOMPATIBLE_MODE) {
-                                cont.resumeWithException(HotspotIncompatibleModeException(msg))
-                            } else {
-                                cont.resumeWithException(IllegalStateException(msg))
-                            }
+                    override fun onFailed(reason: Int) {
+                        val failure = HotspotFailure.message(reason)
+                        val msg = context.getString(failure.resId, *failure.args.toTypedArray())
+                        InMemoryNfcDiagnostics.record(
+                            "Hotspot",
+                            "startLocalOnlyHotspot gagal: kode=$reason (${HotspotCodes.localOnlyLabel(reason)}) • $msg"
+                        )
+                        if (!cont.isActive) return
+                        if (reason == WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE) {
+                            cont.resumeWithException(HotspotIncompatibleModeException(msg))
+                        } else {
+                            cont.resumeWithException(IllegalStateException(msg))
                         }
-                    },
-                    Handler(Looper.getMainLooper())
+                    }
+                },
+                Handler(Looper.getMainLooper())
+            )
+        } catch (e: SecurityException) {
+            InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: izin ditolak")
+            if (cont.isActive) {
+                cont.resumeWithException(
+                    IllegalStateException(context.getString(R.string.hotspot_permission_needed))
                 )
-            } catch (e: SecurityException) {
-                InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: izin ditolak")
-                if (cont.isActive) {
-                    cont.resumeWithException(
-                        IllegalStateException(context.getString(R.string.hotspot_permission_needed))
-                    )
-                }
-            } catch (e: Exception) {
-                InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: ${e.javaClass.simpleName}")
-                if (cont.isActive) cont.resumeWithException(e)
             }
-
-            cont.invokeOnCancellation {
-                pollJob?.cancel()
-                stopHotspot()
-            }
+        } catch (e: Exception) {
+            InMemoryNfcDiagnostics.record("Hotspot", "startLocalOnlyHotspot: ${e.javaClass.simpleName}")
+            if (cont.isActive) cont.resumeWithException(e)
         }
+
+        cont.invokeOnCancellation {
+            stopHotspot()
+        }
+    }
+
+    /** Shared tail: credentials, the SoftAP interface poll and the info object. */
+    private fun finishStarted(
+        res: WifiManager.LocalOnlyHotspotReservation,
+        band: HotspotBandPreference,
+        before: List<Ipv4Binding>
+    ): HotspotInfo {
+        reservation = res
+        val (ssid, pass) = extractCredentials(res)
+        val info = HotspotInfo(
+            ssid = ssid,
+            password = pass,
+            wifiQrPayload = NetworkUtils.buildWifiQrPayload(ssid, pass),
+            band = band
+        )
+        InMemoryNfcDiagnostics.record("Hotspot", "start OK • SSID=$ssid • band=${band.name}")
+        val result = SoftApPoller.poll(
+            before = before,
+            snapshot = { NetworkUtils.ipv4Bindings() }
+        )
+        softApIp = result.binding?.address
+        softApInterface = result.binding?.name
+        detectionMode = HotspotInterface.modeOf(result.binding)
+        val subnet = result.binding?.let { HotspotSubnet.prefix(it.address) }
+        InMemoryNfcDiagnostics.record(
+            "Hotspot",
+            "before=${brief(before)} after=${brief(result.after)} " +
+                "polls=${result.polls} elapsed=${result.elapsedMs}ms mode=$detectionMode" +
+                (subnet?.let { " • subnet=$it.0/24" } ?: "")
+        )
+        return info
     }
 
     @Suppress("DEPRECATION")
@@ -220,10 +214,6 @@ class HotspotManager(private val context: Context) {
     }
 
     fun stopHotspot() {
-        pollJob?.cancel()
-        pollJob = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) p2p?.stop()
-        p2p = null
         try {
             reservation?.close()
         } catch (_: Exception) {
