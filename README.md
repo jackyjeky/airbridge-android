@@ -21,6 +21,29 @@ iPhone, iPad, Mac, Windows, Linux or ChromeOS: no internet, no app on the other 
 </p>
 <p align="center"><em>Animated UI walkthrough (actual layout and flows — real hardware recordings coming soon).</em></p>
 
+## Download & compatibility
+
+| Path | What you get | Use it when |
+|---|---|---|
+| **Standard (Latest)** | The latest stable APK from [Releases](https://github.com/jackyjeky/airbridge-android/releases/latest) | You want the tested build with the default hotspot behaviour |
+| **Experimental (Pre-release)** | The newest Pre-release, clearly marked experimental | You want the newest band/transfer experiments and will report back |
+
+The Android side needs Android 8.0 (API 26) or newer. The other side only needs a browser: Safari on iPhone, iPad or Mac, Chrome or Edge on Windows, Linux or ChromeOS, or any modern browser on the same Wi-Fi. There is no separate "safe" or "public API" variant: one app, two release channels.
+
+### Real-world benchmark
+
+Xiaomi 17T (HyperOS) sending to a Poco F3 over the offline hotspot, measured on real hardware:
+
+| Run | Average speed |
+|---|---|
+| 1 | 7.5 MB/s |
+| 2 | 13.3 MB/s |
+| 3 | 72.1 MB/s |
+| 4 | 65.7 MB/s |
+| 5 | 85.5 MB/s |
+
+Peak: **129.0 MB/s**. These are real device numbers, not a promise: distance, interference and the file mix change them. The app shows no invented speed figures.
+
 ## Why another transfer app?
 
 Sending a video from Android to iPhone usually means a cloud drive (uploaded twice, costs data), a chat app (compresses it), or a cable (drivers, iTunes). On a plane, in a car, or on a dead network, none of them work.

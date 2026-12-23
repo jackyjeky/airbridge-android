@@ -317,7 +317,8 @@ class MainActivity : ComponentActivity() {
                         prefs.edit().putBoolean("stability_tip_dismissed", false).apply()
                     },
                     onOpenTour = { tourOpen = true },
-                    onRenameDevice = { TransferController.renameDevice(this, it) }
+                    onRenameDevice = { TransferController.renameDevice(this, it) },
+                    onUse24Ghz = { TransferController.restartOn24Ghz(this) }
                 )
                 FeatureTour(visible = tourOpen) {
                     tourOpen = false

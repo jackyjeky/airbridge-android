@@ -59,8 +59,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -118,7 +116,6 @@ import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.WifiBandReader
-import com.airbridge.local.network.HotspotBandPrefs
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.nfc.IosCoreNfcSimulator
@@ -155,6 +152,7 @@ fun MainScreen(
     onAddTile: () -> Unit,
     onOpenTour: () -> Unit,
     onRenameDevice: (String) -> Unit,
+    onUse24Ghz: () -> Unit,
     showStabilityTip: Boolean,
     onDismissStabilityTip: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -188,7 +186,6 @@ fun MainScreen(
     var lastSecretTapAt by remember { mutableLongStateOf(0L) }
     // A Wi-Fi-off warning before the offline hotspot would start empty.
     var wifiWarning by remember { mutableStateOf(false) }
-    var bandPreference by remember { mutableStateOf(HotspotBandPrefs.read(context)) }
     // Back asks before it stops a transfer or closes a waiting session.
     var stopTransferConfirm by remember { mutableStateOf(false) }
     var closeSessionConfirm by remember { mutableStateOf(false) }
@@ -373,6 +370,7 @@ fun MainScreen(
                         }
                     },
                     onSwitchToWifi = onSwitchToWifi,
+                    onUse24Ghz = onUse24Ghz,
                     onRestartSession = onRestartSession,
                     onGrantSenderApproval = onGrantSenderApproval,
                     onDenySenderApproval = onDenySenderApproval,
@@ -408,12 +406,6 @@ fun MainScreen(
             Spacer(Modifier.height(16.dp))
 
             PinSettingCard(requirePin, onToggleRequirePin)
-
-            Spacer(Modifier.height(12.dp))
-            BandSettingCard(bandPreference) { chosen ->
-                bandPreference = chosen
-                HotspotBandPrefs.save(context, chosen)
-            }
 
             if (permissionsDenied) {
                 Spacer(Modifier.height(12.dp))
@@ -560,7 +552,6 @@ fun MainScreen(
         DiagnosticsSheet(
             installedVersion = installedVersion,
             hotspotBand = state.activeHotspotBand,
-            hotspotPreference = bandPreference,
             hotspotMode = state.activeHotspotMode,
             fiveGhzSupported = fiveGhzSupported,
             onClose = { diagnosticsOpen = false }
@@ -1006,93 +997,6 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
     }
 }
 
-@Composable
-private fun BandSettingCard(
-    preference: HotspotBandPreference,
-    onChange: (HotspotBandPreference) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val options = listOf(
-        Triple(HotspotBandPreference.AUTO, R.string.band_auto, R.string.band_auto_desc),
-        Triple(HotspotBandPreference.GHZ_5, R.string.band_5, R.string.band_5_desc),
-        Triple(HotspotBandPreference.GHZ_2_4, R.string.band_2_4, R.string.band_2_4_desc)
-    )
-    val current = options.first { it.first == preference }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.band_header, stringResource(current.second)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    if (!expanded) {
-                        Text(
-                            text = stringResource(R.string.band_note_short),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column {
-                    options.forEach { (option, title, description) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onChange(option)
-                                    expanded = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(title),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = stringResource(description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (preference == option) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = AppleGreen
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistorySheet(
@@ -1214,7 +1118,6 @@ private fun HistoryRow(
 private fun DiagnosticsSheet(
     installedVersion: String,
     hotspotBand: HotspotBandPreference,
-    hotspotPreference: HotspotBandPreference,
     hotspotMode: String,
     fiveGhzSupported: Boolean,
     onClose: () -> Unit
@@ -1337,7 +1240,6 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Wi-Fi band (STA)", WifiBandReader.currentLabel(context))
             DiagnosticRow("Hotspot band", bandLabel(hotspotBand))
-            DiagnosticRow("Hotspot preference", hotspotPreference.name)
             DiagnosticRow("Hotspot mode", hotspotMode)
             DiagnosticRow("5 GHz supported", if (fiveGhzSupported) "yes" else "no")
             DiagnosticRow("Last average", speedLabel(TransferMetrics.lastAverageBytesPerSec))

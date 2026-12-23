@@ -1,41 +1,39 @@
 package com.airbridge.local.model
 
 /**
- * Which band the offline hotspot should use. [AUTO] and [GHZ_2_4] use the
- * proven LocalOnlyHotspot; [GHZ_5] tries a Wi-Fi Direct group owner on 5 GHz
- * and falls back safely when Android refuses.
+ * The band a hotspot actually reported. [AUTO] means the system did not say
+ * (the public LocalOnlyHotspot API has no band getter).
  */
 enum class HotspotBandPreference { AUTO, GHZ_5, GHZ_2_4 }
 
-/** Which hotspot engine a band choice tries first. */
-enum class HotspotEngine { WIFI_P2P, LOCAL_ONLY, LOCAL_ONLY_5GHZ_PROBE }
+/** Which hotspot engine starts first. */
+enum class HotspotEngine { LOCAL_ONLY, LOCAL_ONLY_5GHZ_PROBE }
 
 /** One attempt: the engine, the band it asks for, and whether a fallback is allowed. */
 data class BandPlan(val engine: HotspotEngine, val fiveGhz: Boolean, val mayFallback: Boolean)
 
 /**
- * Pure band policy: two engines never run at once, and a failed Wi-Fi Direct
- * attempt falls back to LocalOnlyHotspot exactly once. Auto always uses the
- * proven LocalOnlyHotspot; Wi-Fi Direct 5 GHz is an explicit opt-in.
+ * Pure band policy: the 5 GHz probe is tried when the device supports it, and
+ * a failure falls back to the standard LocalOnlyHotspot exactly once.
  */
 object BandStrategy {
 
-    fun plan(
-        preference: HotspotBandPreference,
-        androidQPlus: Boolean,
-        supports5Ghz: Boolean
-    ): BandPlan = when {
-        preference == HotspotBandPreference.GHZ_5 && androidQPlus && supports5Ghz ->
+    fun plan(androidQPlus: Boolean, supports5Ghz: Boolean): BandPlan =
+        if (androidQPlus && supports5Ghz) {
             BandPlan(HotspotEngine.LOCAL_ONLY_5GHZ_PROBE, fiveGhz = true, mayFallback = true)
-        else ->
+        } else {
             BandPlan(HotspotEngine.LOCAL_ONLY, fiveGhz = false, mayFallback = false)
-    }
+        }
 
-    /** After a failed first attempt: one safe fallback, then no more. */
+    /** After a failed probe: one safe fallback, then no more. */
     fun afterFailure(plan: BandPlan): BandPlan? =
         if (plan.mayFallback) {
             BandPlan(HotspotEngine.LOCAL_ONLY, fiveGhz = false, mayFallback = false)
         } else {
             null
         }
+
+    /** The emergency 2.4 GHz link only makes sense on a real 5 GHz hotspot. */
+    fun shows24GhzLink(band: HotspotBandPreference): Boolean =
+        band == HotspotBandPreference.GHZ_5
 }

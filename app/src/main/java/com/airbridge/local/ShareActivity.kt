@@ -244,6 +244,9 @@ class ShareActivity : ComponentActivity() {
                                 onSwitchToWifi = {
                                     TransferController.switchSessionNetwork(this@ShareActivity, false)
                                 },
+                                onUse24Ghz = {
+                                    TransferController.restartOn24Ghz(this@ShareActivity)
+                                },
                                 onRestartSession = {
                                     TransferController.restartSession(this@ShareActivity)
                                 },

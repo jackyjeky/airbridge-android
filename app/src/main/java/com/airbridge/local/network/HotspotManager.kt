@@ -54,7 +54,7 @@ class HotspotManager(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     suspend fun startHotspot(
-        preference: HotspotBandPreference = HotspotBandPreference.AUTO
+        request: HotspotBandPreference = HotspotBandPreference.AUTO
     ): HotspotInfo {
         stopHotspot()
         lastFallback = null
@@ -62,25 +62,40 @@ class HotspotManager(private val context: Context) {
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
         fiveGhzSupported = wifiManager.is5GHzBandSupported
         val plan = BandStrategy.plan(
-            preference,
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
             fiveGhzSupported
         )
         InMemoryNfcDiagnostics.record(
             "Hotspot",
-            "start • preference=${preference.name} fiveGhzSupported=$fiveGhzSupported " +
+            "start • request=${request.name} fiveGhzSupported=$fiveGhzSupported " +
                 "plan=${plan.engine}/${if (plan.fiveGhz) "5GHz" else "2.4GHz"}"
         )
         // The interface diff is taken before anything is started.
         val before = NetworkUtils.ipv4Bindings()
 
-        // Experimental 5 GHz LOHS probe: only the explicit 5 GHz choice reaches it.
-        if (plan.engine == HotspotEngine.LOCAL_ONLY_5GHZ_PROBE &&
+        // The emergency link on QR 1 asks explicitly for 2.4 GHz.
+        if (request == HotspotBandPreference.GHZ_2_4 &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            val probe = Lohs5GhzProbe.start(context.applicationContext, wifiManager, "BAND_2GHZ")
+            if (probe != null) {
+                lastMode = "LOHS 2.4 GHz"
+                lastBand = HotspotBandPreference.GHZ_2_4
+                return finishStarted(probe.reservation, lastBand, before)
+            }
+            InMemoryNfcDiagnostics.record("Hotspot", "2.4 GHz exp gagal • fallback LocalOnlyHotspot")
+            stopHotspot()
+            delay(HOTSPOT_SETTLE_MS)
+        }
+
+        // Experimental 5 GHz LOHS probe: only the automatic path reaches it.
+        if (request == HotspotBandPreference.AUTO &&
+            plan.engine == HotspotEngine.LOCAL_ONLY_5GHZ_PROBE &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
             val probe = Lohs5GhzProbe.start(context.applicationContext, wifiManager)
             if (probe != null) {
-                lastMode = "LOHS_5GHZ_EXP"
+                lastMode = "LOHS 5 GHz"
                 lastBand = when {
                     probe.band.startsWith("5") -> HotspotBandPreference.GHZ_5
                     probe.band.startsWith("2.4") -> HotspotBandPreference.GHZ_2_4
@@ -99,7 +114,7 @@ class HotspotManager(private val context: Context) {
             delay(HOTSPOT_SETTLE_MS)
         }
 
-        lastMode = "LocalOnlyHotspot"
+        lastMode = "LOHS Standard"
         lastBand = HotspotBandPreference.AUTO
         InMemoryNfcDiagnostics.record(
             "Hotspot",

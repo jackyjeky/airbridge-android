@@ -97,7 +97,7 @@ data class TransferUiState(
     val senderApprovalGranted: Boolean = false,
     /** The band of the running LocalOnlyHotspot (AUTO when the system chose). */
     val activeHotspotBand: HotspotBandPreference = HotspotBandPreference.AUTO,
-    /** The engine of the last hotspot start (WifiP2p or LocalOnlyHotspot), kept after autoClose. */
+    /** The engine of the last hotspot start (LOHS 5 GHz or LOHS Standard), kept after autoClose. */
     val activeHotspotMode: String = "-",
     /** Estimated time left, hidden while it would only jump around. */
     val etaText: String? = null,

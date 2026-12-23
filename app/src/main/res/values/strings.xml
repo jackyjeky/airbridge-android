@@ -226,15 +226,8 @@
     <string name="rename_reset">Reset</string>
     <string name="rename_cancel">Cancel</string>
 
-    <!-- Offline hotspot band -->
-    <string name="band_header">Offline band: %1$s</string>
-    <string name="band_note_short">Tap to choose</string>
-    <string name="band_auto">Auto</string>
-    <string name="band_auto_desc">Most compatible: AirBridge uses the stable hotspot.</string>
-    <string name="band_5">5 GHz</string>
-    <string name="band_5_desc">Experimental: faster when the phone and region allow it.</string>
-    <string name="band_2_4">2.4 GHz</string>
-    <string name="band_2_4_desc">Always uses the stable 2.4 GHz hotspot.</string>
     <string name="hotspot_start_failed">Couldn\'t start Offline Hotspot</string>
     <string name="status_hotspot_fallback">5 GHz unavailable • using the stable hotspot • Scan QR 1 (Wi-Fi) then QR 2 (Browser) on the receiving device</string>
+    <string name="use_24ghz">Can\'t see the Wi-Fi? Use 2.4 GHz</string>
+    <string name="switching_24ghz">Switching to 2.4 GHz...</string>
 </resources>

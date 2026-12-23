@@ -24,7 +24,6 @@ import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.HotspotIncompatibleModeException
 import com.airbridge.local.network.HotspotManager
-import com.airbridge.local.network.HotspotBandPrefs
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
@@ -281,6 +280,25 @@ object TransferController : ServerCallbacks {
         switchSessionNetwork(context, _uiState.value.networkChoice == NetworkChoice.FORCE_HOTSPOT)
     }
 
+    /** The QR 1 emergency link: restart the hotspot explicitly on 2.4 GHz. */
+    fun restartOn24Ghz(context: Context) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        scope.launch {
+            server?.stop()
+            server = null
+            hotspotManager?.stopHotspot()
+            _uiState.update {
+                it.copy(
+                    phase = TransferPhase.STARTING,
+                    serverUrl = null,
+                    statusMessage = text(R.string.switching_24ghz)
+                )
+            }
+            bootNetworkAndServer(appCtx, NetworkChoice.FORCE_HOTSPOT, force24Ghz = true)
+        }
+    }
+
     /** Reads the device name once the app has a context (startup and resume). */
     fun refreshDeviceName(context: Context) {
         val appCtx = context.applicationContext
@@ -330,7 +348,11 @@ object TransferController : ServerCallbacks {
         connectivityManager = null
     }
 
-    private suspend fun bootNetworkAndServer(appCtx: Context, choice: NetworkChoice) {
+    private suspend fun bootNetworkAndServer(
+        appCtx: Context,
+        choice: NetworkChoice,
+        force24Ghz: Boolean = false
+    ) {
         try {
             TransferForegroundService.start(appCtx, _uiState.value.filesToSend.map { it.uri })
             watchNetwork(appCtx)
@@ -339,7 +361,7 @@ object TransferController : ServerCallbacks {
             var ip: String? = null
 
             if (choice == NetworkChoice.FORCE_HOTSPOT) {
-                val started = startHotspotWithFallback(appCtx)
+                val started = startHotspotWithFallback(appCtx, force24Ghz)
                 hotspotInfo = started.info
                 ip = started.ip
             } else {
@@ -351,7 +373,7 @@ object TransferController : ServerCallbacks {
                 }
                 // Layer 3: turn on the LocalOnlyHotspot.
                 if (ip == null) {
-                    val started = startHotspotWithFallback(appCtx)
+                    val started = startHotspotWithFallback(appCtx, force24Ghz)
                     hotspotInfo = started.info
                     ip = started.ip
                 }
@@ -423,9 +445,12 @@ object TransferController : ServerCallbacks {
      * Starts our LocalOnlyHotspot; when the system refuses because a Personal
      * Hotspot is on, waits a moment and uses that hotspot's address instead.
      */
-    private suspend fun startHotspotWithFallback(appCtx: Context): StartedHotspot {
+    private suspend fun startHotspotWithFallback(
+        appCtx: Context,
+        force24Ghz: Boolean = false
+    ): StartedHotspot {
         try {
-            return startHotspotAndFindIp(appCtx)
+            return startHotspotAndFindIp(appCtx, force24Ghz)
         } catch (_: HotspotIncompatibleModeException) {
             delay(200)
             val ip = NetworkUtils.findActivePersonalHotspotIp()
@@ -437,16 +462,13 @@ object TransferController : ServerCallbacks {
         }
     }
 
-    private suspend fun startHotspotAndFindIp(appCtx: Context): StartedHotspot {
-        val preference = HotspotBandPrefs.read(appCtx)
-        _uiState.update {
-            it.copy(
-                statusMessage = text(R.string.starting_local_hotspot),
-                activeHotspotBand = preference
-            )
-        }
+    private suspend fun startHotspotAndFindIp(
+        appCtx: Context,
+        force24Ghz: Boolean = false
+    ): StartedHotspot {
+        _uiState.update { it.copy(statusMessage = text(R.string.starting_local_hotspot)) }
         val hm = hotspotManager ?: HotspotManager(appCtx).also { hotspotManager = it }
-        val info = hm.startHotspot(preference)
+        val info = hm.startHotspot(if (force24Ghz) HotspotBandPreference.GHZ_2_4 else HotspotBandPreference.AUTO)
         // startHotspot already polled for the SoftAP address (up to 6 s).
         var ip: String? = hm.softApIp
         val mode = if (ip != null) {

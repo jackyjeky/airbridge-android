@@ -32,37 +32,44 @@ object Lohs5GhzProbe {
 
     private const val TIMEOUT_MS = 10_000L
     private const val TAG = "Hotspot"
-    private const val ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
     private fun log(line: String) = InMemoryNfcDiagnostics.record(TAG, "5GHz exp: $line")
 
-    suspend fun start(context: Context, wifiManager: WifiManager): LohsProbeResult? {
+    suspend fun start(
+        context: Context,
+        wifiManager: WifiManager,
+        bandField: String = "BAND_5GHZ"
+    ): LohsProbeResult? {
         log(
             "sdk=${Build.VERSION.SDK_INT} ${Build.MANUFACTURER}/${Build.MODEL} " +
                 "fiveGhzSupported=${wifiManager.is5GHzBandSupported} " +
-                "targetSdk=${context.applicationInfo.targetSdkVersion}"
+                "targetSdk=${context.applicationInfo.targetSdkVersion} bandField=$bandField"
         )
         scanOverloads(wifiManager)
         return try {
-            attempt(context, wifiManager)
+            attempt(context, wifiManager, bandField)
         } catch (e: Throwable) {
             log("gagal total: ${HotspotProbe.describe(e)}")
             null
         }
     }
 
-    /** Logs every runtime `startLocalOnlyHotspot` signature, hidden ones included. */
+    /** Counts the runtime `startLocalOnlyHotspot` signatures, hidden ones included. */
     private fun scanOverloads(wifiManager: WifiManager) {
         val seen = LinkedHashSet<String>()
         listOf(wifiManager.javaClass.methods, wifiManager.javaClass.declaredMethods).forEach { all ->
             all.filter { it.name == "startLocalOnlyHotspot" }
                 .map { it.toGenericString() }
-                .forEach { if (seen.add(it)) log("overload: $it") }
+                .forEach { seen.add(it) }
         }
-        log("overload count=${seen.size}")
+        log("startLocalOnlyHotspot overloads=${seen.size}")
     }
 
-    private suspend fun attempt(context: Context, wifiManager: WifiManager): LohsProbeResult? {
+    private suspend fun attempt(
+        context: Context,
+        wifiManager: WifiManager,
+        bandField: String
+    ): LohsProbeResult? {
         val softApClass = runCatching { Class.forName("android.net.wifi.SoftApConfiguration") }
             .getOrElse { log("SoftApConfiguration: ${HotspotProbe.describe(it)}"); return null }
         val builderClass = runCatching { Class.forName("android.net.wifi.SoftApConfiguration\$Builder") }
@@ -70,13 +77,13 @@ object Lohs5GhzProbe {
         log("Builder methods: " + (builderClass.methods + builderClass.declaredMethods)
             .map { it.name }.distinct().joinToString(",").take(400))
 
-        val band5 = staticInt(softApClass, "BAND_5GHZ") ?: run {
-            log("BAND_5GHZ tidak terbaca")
+        val constant5 = staticInt(softApClass, "BAND_5GHZ")
+        val constant24 = staticInt(softApClass, "BAND_2GHZ")
+        val requested = staticInt(softApClass, bandField) ?: run {
+            log("$bandField tidak terbaca")
             return null
         }
-        val band24 = staticInt(softApClass, "BAND_2GHZ")
-        val security = staticInt(softApClass, "SECURITY_TYPE_WPA2_PSK")
-        log("konstanta: BAND_5GHZ=$band5 BAND_2GHZ=${band24 ?: "-"} WPA2=${security ?: "-"}")
+        log("konstanta: requested($bandField)=$requested BAND_5GHZ=${constant5 ?: "-"} BAND_2GHZ=${constant24 ?: "-"}")
 
         val builder = runCatching {
             builderClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
@@ -84,34 +91,18 @@ object Lohs5GhzProbe {
 
         val setBand = find(builderClass, "setBand", Int::class.javaPrimitiveType)
         if (setBand != null) {
-            invoke(builder, setBand, band5)
-            log("setBand($band5) dipanggil")
+            invoke(builder, setBand, requested)
+            log("setBand($requested) dipanggil")
         } else {
             val setBands = find(builderClass, "setBands", IntArray::class.java)
             if (setBands != null) {
-                invoke(builder, setBands, intArrayOf(band5))
-                log("setBands([$band5]) dipanggil")
+                invoke(builder, setBands, intArrayOf(requested))
+                log("setBands([$requested]) dipanggil")
             } else {
                 log("tidak ada setBand/setBands")
                 return null
             }
         }
-
-        val ssid = "AirBridge_" + (1000..9999).random()
-        val passphrase = (1..12).map { ALPHABET.random() }.joinToString("")
-        find(builderClass, "setSsid", String::class.java)?.let { invoke(builder, it, ssid) }
-            ?: log("setSsid tidak ada")
-        if (security != null) {
-            val setPass = find(builderClass, "setPassphrase", String::class.java, Int::class.javaPrimitiveType)
-                ?: find(builderClass, "setWpa2Passphrase", String::class.java)
-            if (setPass != null) {
-                if (setPass.parameterCount == 2) invoke(builder, setPass, passphrase, security)
-                else invoke(builder, setPass, passphrase)
-            } else {
-                log("setPassphrase tidak ada")
-            }
-        }
-        log("config: ssid=$ssid passphraseLength=${passphrase.length}")
 
         val build = find(builderClass, "build") ?: run { log("build tidak ada"); return null }
         val config = runCatching { build.invoke(builder) }
@@ -137,7 +128,7 @@ object Lohs5GhzProbe {
                             runCatching { reservation.close() }
                             return
                         }
-                        val (band, channel) = readActual(reservation, band5, band24)
+                        val (band, channel) = readActual(reservation, constant5, constant24)
                         log("onStarted • band=$band • channel=$channel")
                         cont.resume(LohsProbeResult(reservation, band, channel))
                     }
@@ -164,7 +155,7 @@ object Lohs5GhzProbe {
     /** Reads back what the system really started: band label and channel detail. */
     private fun readActual(
         reservation: WifiManager.LocalOnlyHotspotReservation,
-        band5: Int,
+        band5: Int?,
         band24: Int?
     ): Pair<String, String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "unknown" to "unknown"

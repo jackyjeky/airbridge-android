@@ -97,6 +97,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.R
 import com.airbridge.local.model.HotspotInfo
+import com.airbridge.local.model.BandStrategy
+import com.airbridge.local.model.HotspotNudge
 import com.airbridge.local.model.QrStage
 import com.airbridge.local.model.QrStageMachine
 import com.airbridge.local.model.IncomingTransferRequest
@@ -511,6 +513,7 @@ fun ActiveSessionPanel(
     onStop: () -> Unit,
     onSwitchToHotspot: () -> Unit,
     onSwitchToWifi: () -> Unit,
+    onUse24Ghz: () -> Unit,
     onRestartSession: () -> Unit,
     onGrantSenderApproval: () -> Unit,
     onDenySenderApproval: () -> Unit,
@@ -846,7 +849,9 @@ fun ActiveSessionPanel(
                                     stageMachine.showLink()
                                     stage = stageMachine.stage
                                 },
-                                onSwitchToWifi = onSwitchToWifi
+                                onSwitchToWifi = onSwitchToWifi,
+                                onUse24Ghz = onUse24Ghz,
+                                peerConnected = state.peerConnected
                             )
                         } else {
                             StepCapsule(
@@ -988,9 +993,28 @@ private fun HotspotStepSwitcher(
     canReturnToWifi: Boolean,
     onShowWifi: () -> Unit,
     onShowLink: () -> Unit,
-    onSwitchToWifi: () -> Unit
+    onSwitchToWifi: () -> Unit,
+    onUse24Ghz: () -> Unit,
+    peerConnected: Boolean
 ) {
     var wifiDetailsOpen by remember { mutableStateOf(false) }
+    // How long QR 1 has been on screen, to nudge the 2.4 GHz escape link.
+    var wifiShownAt by remember { mutableLongStateOf(0L) }
+    var nowMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(stage) {
+        if (stage == QrStage.WIFI) {
+            wifiShownAt = SystemClock.elapsedRealtime()
+            while (true) {
+                nowMs = SystemClock.elapsedRealtime()
+                delay(1000)
+            }
+        }
+    }
+    val nudge24 = HotspotNudge.shouldHighlight(
+        elapsedMs = if (wifiShownAt == 0L) 0L else nowMs - wifiShownAt,
+        peerConnected = peerConnected,
+        band = hotspotInfo.band
+    )
     StepCapsule(
         if (stage == QrStage.WIFI) stringResource(R.string.step_wifi)
         else stringResource(R.string.step_link)
@@ -1051,6 +1075,23 @@ private fun HotspotStepSwitcher(
                     modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Text(stringResource(R.string.already_connected), style = MaterialTheme.typography.labelSmall)
+                }
+                if (BandStrategy.shows24GhzLink(hotspotInfo.band)) {
+                    TextButton(
+                        onClick = onUse24Ghz,
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.use_24ghz),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (nudge24) FontWeight.Bold else FontWeight.Normal,
+                            color = if (nudge24) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            }
+                        )
+                    }
                 }
             }
             if (wifiDetailsOpen) {
