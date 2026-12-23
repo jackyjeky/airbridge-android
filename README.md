@@ -150,6 +150,12 @@ Every session URL carries a random 16-character token; other paths get a 403 pag
 
 Bug reports, ideas and PRs are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [CHANGELOG.md](CHANGELOG.md).
 
+## Support
+
+AirBridge is free and open source: fully offline, no ads, and no locked features. If it helped you and you want to say thanks, a donation is optional:
+
+- Indonesia (QRIS / e-wallet): [Saweria](https://saweria.co/jackyjeky)
+
 ## License
 
 [MIT](LICENSE) © 2026 jackyjeky
