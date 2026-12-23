@@ -2,6 +2,16 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.6] - 2026-12-23
+
+### Fixed
+- Offline hotspot regression: Auto and 2.4 GHz no longer touch Wi-Fi Direct and use the proven LocalOnlyHotspot path. A failed 5 GHz attempt removes its group, waits 500 ms for the radio, then falls back once. The error card now says the hotspot failed instead of staying on "Starting...".
+- The `pagehide` cancel beacon only fires on a real unload, not on a backgrounded tab, the file picker or a cached page.
+
+### Changed
+- The band setting is a compact expandable selector with an explanation per option; Auto is the compatible default and 5 GHz is marked experimental.
+- Wi-Fi Direct and LocalOnlyHotspot error codes are named in Diagnostics (`BUSY` / `ERROR` / `P2P_UNSUPPORTED`, `ERROR_NO_CHANNEL` / `ERROR_GENERIC` / ...), with the cleanup delay recorded.
+
 ## [2.0.5] - 2026-12-23
 
 ### Added
