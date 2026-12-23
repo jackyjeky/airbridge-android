@@ -12,6 +12,10 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 - Receive page polish: consistent spacing between the picker and the queue, and a themed device-name field in dark mode.
 - Release workflow: test releases no longer take the "latest" release spot (`make_latest: false`).
 
+### Added
+- New emerald glass app mark with the wedge opening up: adaptive background and foreground, monochrome themed icon, legacy and round mipmaps at every density, the Quick Settings tile glyph, the web favicon and the README logo.
+- README visual assets: an animated UI walkthrough, a 2x2 feature showcase and a vector architecture diagram.
+
 ### Kept
 - NFC HCE, QR 1, hotspot polling, the download ledger, the upload gate, the 0% ZIP, the feature tour and the web/server security guards are unchanged.
 
