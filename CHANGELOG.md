@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.4] - 2026-12-23
+
+### Fixed
+- Multi-file browser downloads: when every file has finished (from the server's finished list or the local rows) the page moves to a clear Done card, "All N files downloaded", and the Download All button is hidden and disabled. A closed session, a dropped connection or a `410` no longer leaves the page frozen with active buttons; a partial run says how many files arrived.
+- Receive page spacing: one 16 px rhythm between the device name, the drop zone, the picker button, the queue and the Send button.
+
+### Added
+- The Android device name is editable from the header (pencil button): it is stored in preferences and resolved as custom name, then system name, then hardware model, capped at 32 characters. An empty value returns to the system name. The five-tap Diagnostics gesture stays on the name text, and the name is HTML/JSON safe.
+
 ## [2.0.3] - 2026-12-22
 
 ### Fixed
