@@ -17,6 +17,7 @@ import com.airbridge.local.model.HotspotInterface
 import com.airbridge.local.model.HotspotProbe
 import com.airbridge.local.model.HotspotSubnet
 import com.airbridge.local.model.Ipv4Binding
+import com.airbridge.local.model.ProbeStage
 import com.airbridge.local.model.SoftApPoller
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import kotlinx.coroutines.delay
@@ -88,30 +89,39 @@ class HotspotManager(private val context: Context) {
             delay(HOTSPOT_SETTLE_MS)
         }
 
-        // Experimental 5 GHz LOHS probe: only the automatic path reaches it.
+        // The automatic path walks Dual → 5 GHz → standard, never looping.
         if (request == HotspotBandPreference.AUTO &&
             plan.engine == HotspotEngine.LOCAL_ONLY_5GHZ_PROBE &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
-            val probe = Lohs5GhzProbe.start(context.applicationContext, wifiManager)
-            if (probe != null) {
-                lastMode = "LOHS 5 GHz"
-                lastBand = when {
-                    probe.band.startsWith("5") -> HotspotBandPreference.GHZ_5
-                    probe.band.startsWith("2.4") -> HotspotBandPreference.GHZ_2_4
-                    else -> HotspotBandPreference.AUTO
+            var stage: ProbeStage? = ProbeStage.DUAL
+            while (stage != null && stage != ProbeStage.STANDARD) {
+                val probe = when (stage) {
+                    ProbeStage.DUAL -> Lohs5GhzProbe.startDual(context.applicationContext, wifiManager)
+                    ProbeStage.FIVE -> Lohs5GhzProbe.start(context.applicationContext, wifiManager)
+                    ProbeStage.STANDARD -> null
                 }
-                return finishStarted(probe.reservation, lastBand, before)
+                if (probe != null) {
+                    lastMode = probe.mode
+                    lastBand = when {
+                        probe.band.contains("+") || probe.band.startsWith("5") ->
+                            HotspotBandPreference.GHZ_5
+                        probe.band.startsWith("2.4") -> HotspotBandPreference.GHZ_2_4
+                        else -> HotspotBandPreference.AUTO
+                    }
+                    return finishStarted(probe.reservation, lastBand, before)
+                }
+                val next = HotspotProbe.nextStage(stage)
+                InMemoryNfcDiagnostics.record(
+                    "Hotspot",
+                    "probe ${stage.name} gagal • next=${next ?: ProbeStage.STANDARD} • " +
+                        "cleanup + jeda ${HOTSPOT_SETTLE_MS}ms"
+                )
+                stopHotspot()
+                delay(HOTSPOT_SETTLE_MS)
+                stage = next
             }
-            // Exactly one fallback to the public path, after the radio settles.
-            val decision = HotspotProbe.afterFailure(fallbackUsed = false)
-            lastFallback = "LOHS_5GHz_exp → LocalOnlyHotspot"
-            InMemoryNfcDiagnostics.record(
-                "Hotspot",
-                "probe gagal • fallback=${decision.name} • cleanup + jeda ${HOTSPOT_SETTLE_MS}ms"
-            )
-            stopHotspot()
-            delay(HOTSPOT_SETTLE_MS)
+            lastFallback = "LOHS 5GHz_exp → LocalOnlyHotspot"
         }
 
         lastMode = "LOHS Standard"

@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.8-exp.1] - 2026-12-23
+
+### Added (experimental branch, not merged to main)
+- A dual-band probe: one SSID bridged on 2.4 GHz + 5 GHz through `setBands([BAND_2GHZ, BAND_5GHZ])`, with the bridged-mode opportunistic shutdown tried off and the real `getBands()` / `getChannels()` read back into Diagnostics.
+- The automatic path now walks Dual → 5 GHz → standard, at most one fallback per stage.
+
+### Kept
+- The 2.4 GHz escape link, the Wi-Fi Direct removal and the standard hotspot remain as in 2.0.7.
+
 ## [2.0.7] - 2026-12-23
 
 ### Added

@@ -3,6 +3,7 @@ package com.airbridge.local.network
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.util.SparseIntArray
 import androidx.annotation.RequiresApi
 import com.airbridge.local.model.HotspotCodes
 import com.airbridge.local.model.HotspotProbe
@@ -18,7 +19,8 @@ import kotlin.coroutines.resumeWithException
 data class LohsProbeResult(
     val reservation: WifiManager.LocalOnlyHotspotReservation,
     val band: String,
-    val channel: String
+    val channel: String,
+    val mode: String
 )
 
 /**
@@ -47,9 +49,21 @@ object Lohs5GhzProbe {
         )
         scanOverloads(wifiManager)
         return try {
-            attempt(context, wifiManager, bandField)
+            attempt(context, wifiManager, bandField, dual = false)
         } catch (e: Throwable) {
             log("gagal total: ${HotspotProbe.describe(e)}")
+            null
+        }
+    }
+
+    /** One SSID bridged on 2.4 GHz + 5 GHz, built with setBands([...]). */
+    suspend fun startDual(context: Context, wifiManager: WifiManager): LohsProbeResult? {
+        log("dual-band: setBands([BAND_2GHZ, BAND_5GHZ])")
+        scanOverloads(wifiManager)
+        return try {
+            attempt(context, wifiManager, bandField = "BAND_5GHZ", dual = true)
+        } catch (e: Throwable) {
+            log("dual gagal total: ${HotspotProbe.describe(e)}")
             null
         }
     }
@@ -68,7 +82,8 @@ object Lohs5GhzProbe {
     private suspend fun attempt(
         context: Context,
         wifiManager: WifiManager,
-        bandField: String
+        bandField: String,
+        dual: Boolean
     ): LohsProbeResult? {
         val softApClass = runCatching { Class.forName("android.net.wifi.SoftApConfiguration") }
             .getOrElse { log("SoftApConfiguration: ${HotspotProbe.describe(it)}"); return null }
@@ -89,18 +104,38 @@ object Lohs5GhzProbe {
             builderClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
         }.getOrElse { log("Builder(): ${HotspotProbe.describe(it)}"); return null }
 
-        val setBand = find(builderClass, "setBand", Int::class.javaPrimitiveType)
-        if (setBand != null) {
-            invoke(builder, setBand, requested)
-            log("setBand($requested) dipanggil")
-        } else {
+        if (dual) {
+            val c24 = constant24 ?: run { log("BAND_2GHZ tidak terbaca"); return null }
+            val c5 = constant5 ?: run { log("BAND_5GHZ tidak terbaca"); return null }
             val setBands = find(builderClass, "setBands", IntArray::class.java)
-            if (setBands != null) {
-                invoke(builder, setBands, intArrayOf(requested))
-                log("setBands([$requested]) dipanggil")
+                ?: run { log("setBands tidak ada"); return null }
+            invoke(builder, setBands, intArrayOf(c24, c5))
+            log("setBands([$c24, $c5]) dipanggil")
+            val bridged = find(
+                builderClass,
+                "setBridgedModeOpportunisticShutdownEnabled",
+                Boolean::class.javaPrimitiveType
+            )
+            if (bridged != null) {
+                val ok = invoke(builder, bridged, false) != null
+                log("bridgedModeOpportunisticShutdown=false available=true ok=$ok")
             } else {
-                log("tidak ada setBand/setBands")
-                return null
+                log("bridgedModeOpportunisticShutdown=false available=false")
+            }
+        } else {
+            val setBand = find(builderClass, "setBand", Int::class.javaPrimitiveType)
+            if (setBand != null) {
+                invoke(builder, setBand, requested)
+                log("setBand($requested) dipanggil")
+            } else {
+                val setBands = find(builderClass, "setBands", IntArray::class.java)
+                if (setBands != null) {
+                    invoke(builder, setBands, intArrayOf(requested))
+                    log("setBands([$requested]) dipanggil")
+                } else {
+                    log("tidak ada setBand/setBands")
+                    return null
+                }
             }
         }
 
@@ -129,8 +164,14 @@ object Lohs5GhzProbe {
                             return
                         }
                         val (band, channel) = readActual(reservation, constant5, constant24)
-                        log("onStarted • band=$band • channel=$channel")
-                        cont.resume(LohsProbeResult(reservation, band, channel))
+                        val mode = when {
+                            dual && band.contains("+") -> "LOHS Dual (Exp)"
+                            dual -> "LOHS ${band} (Exp)"
+                            band.startsWith("2.4") -> "LOHS 2.4 GHz"
+                            else -> "LOHS 5 GHz"
+                        }
+                        log("onStarted • band=$band • channel=$channel • mode=$mode")
+                        cont.resume(LohsProbeResult(reservation, band, channel, mode))
                     }
 
                     override fun onFailed(reason: Int) {
@@ -162,19 +203,23 @@ object Lohs5GhzProbe {
         val config = runCatching { reservation.softApConfiguration }
             .getOrElse { log("softApConfiguration: ${HotspotProbe.describe(it)}"); return "unknown" to "unknown" }
         log("actual ssid=${config.ssid} passphraseLength=${config.passphrase?.length ?: 0}")
-        val bandValue = readValue(config, "getBand", "getBands")
-        val bandNumber = when (bandValue) {
-            is Int -> bandValue
-            is IntArray -> bandValue.firstOrNull()
+        val bandValue = readValue(config, "getBands", "getBand")
+        val bands = when (bandValue) {
+            is IntArray -> bandValue
+            is Int -> intArrayOf(bandValue)
             else -> null
         }
-        val band = when {
-            bandNumber == null -> "unknown"
-            bandNumber == band5 -> "5 GHz"
-            bandNumber == band24 -> "2.4 GHz"
-            else -> "unknown($bandNumber)"
+        val band = HotspotProbe.bandListLabel(bands, band24, band5)
+        val channelValue = readValue(config, "getChannels", "getChannel", "getFrequency")
+        val channels = when (channelValue) {
+            is SparseIntArray -> (0 until channelValue.size()).map {
+                channelValue.keyAt(it) to channelValue.valueAt(it)
+            }
+            is Int -> listOf(0 to channelValue)
+            else -> emptyList()
         }
-        val channel = valueText(readValue(config, "getChannel", "getChannels", "getFrequency"))
+        val channel = HotspotProbe.channelListLabel(channels, band24, band5)
+        log("actual bands=$band channels=$channel")
         return band to channel
     }
 
@@ -211,11 +256,5 @@ object Lohs5GhzProbe {
             }
         }
         return null
-    }
-
-    private fun valueText(value: Any?): String = when (value) {
-        null -> "unreadable"
-        is IntArray -> value.joinToString(",")
-        else -> value.toString()
     }
 }
