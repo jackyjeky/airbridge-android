@@ -170,6 +170,7 @@
     <string name="update_no_internet">Tidak ada internet. Update butuh koneksi ke GitHub.</string>
     <string name="update_release_unreadable">Info rilis tidak terbaca dari GitHub.</string>
     <string name="update_check_failed">Gagal memeriksa update.</string>
+    <string name="update_rate_limited">Batas permintaan GitHub tercapai. Coba lagi nanti.</string>
 
     <!-- Tile Pengaturan Cepat, mode terima, ETA, notifikasi, dan share sheet -->
     <string name="eta_seconds">~%1$d dtk lagi</string>

@@ -11,19 +11,31 @@ import com.airbridge.local.model.StreamBuffers
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
+
+/** What one upload cost: bytes, disk time and network time. */
+data class SaveStats(
+    val bytes: Long,
+    val diskWriteMs: Long,
+    val networkReadMs: Long,
+    val bufferBytes: Int
+)
 
 object MediaSaver {
 
-    private const val STREAM_BUFFER_SIZE = StreamBuffers.IO_BYTES
+    /** 512 KB keeps the scoped-storage / FUSE overhead down on uploads. */
+    private const val STREAM_BUFFER_SIZE = StreamBuffers.UPLOAD_BYTES
 
     suspend fun saveIncomingStream(
         context: Context,
         fileName: String,
         mimeType: String,
         channel: ByteReadChannel,
-        onBytesWritten: (Long) -> Unit
+        onBytesWritten: (Long) -> Unit,
+        onStats: (SaveStats) -> Unit = {}
     ): Uri? = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
         val safeMime = mimeType.ifBlank { "application/octet-stream" }
@@ -31,9 +43,9 @@ object MediaSaver {
         StorageSpace.requireSpace(Environment.getExternalStorageDirectory())
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveWithMediaStoreApi29Plus(context, safeName, safeMime, channel, onBytesWritten)
+            saveWithMediaStoreApi29Plus(context, safeName, safeMime, channel, onBytesWritten, onStats)
         } else {
-            saveLegacyFile(context, safeName, safeMime, channel, onBytesWritten)
+            saveLegacyFile(context, safeName, safeMime, channel, onBytesWritten, onStats)
         }
     }
 
@@ -43,7 +55,8 @@ object MediaSaver {
         fileName: String,
         mimeType: String,
         channel: ByteReadChannel,
-        onBytesWritten: (Long) -> Unit
+        onBytesWritten: (Long) -> Unit,
+        onStats: (SaveStats) -> Unit
     ): Uri {
         val resolver = context.contentResolver
         val (collection, relativePath) = when {
@@ -66,17 +79,10 @@ object MediaSaver {
             ?: throw IllegalStateException("Gagal membuat entri MediaStore untuk $fileName")
 
         try {
-            resolver.openOutputStream(uri)?.use { out ->
-                val buffer = ByteArray(STREAM_BUFFER_SIZE)
-                while (true) {
-                    val read = channel.readAvailable(buffer, 0, buffer.size)
-                    if (read == -1) break
-                    if (read > 0) {
-                        out.write(buffer, 0, read)
-                        onBytesWritten(read.toLong())
-                    }
+            resolver.openOutputStream(uri)?.let { raw ->
+                BufferedOutputStream(raw, STREAM_BUFFER_SIZE).use { out ->
+                    copyWithStats(channel, out, onBytesWritten, onStats)
                 }
-                out.flush()
             } ?: throw IllegalStateException("Tidak dapat membuka OutputStream untuk $fileName")
 
             val doneValues = ContentValues().apply {
@@ -98,7 +104,8 @@ object MediaSaver {
         fileName: String,
         mimeType: String,
         channel: ByteReadChannel,
-        onBytesWritten: (Long) -> Unit
+        onBytesWritten: (Long) -> Unit,
+        onStats: (SaveStats) -> Unit
     ): Uri {
         val baseDir = when {
             mimeType.startsWith("image/") -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
@@ -116,17 +123,10 @@ object MediaSaver {
             counter++
         }
 
-        FileOutputStream(targetFile).use { out ->
-            val buffer = ByteArray(STREAM_BUFFER_SIZE)
-            while (true) {
-                val read = channel.readAvailable(buffer, 0, buffer.size)
-                if (read == -1) break
-                if (read > 0) {
-                    out.write(buffer, 0, read)
-                    onBytesWritten(read.toLong())
-                }
+        FileOutputStream(targetFile).use { raw ->
+            BufferedOutputStream(raw, STREAM_BUFFER_SIZE).use { out ->
+                copyWithStats(channel, out, onBytesWritten, onStats)
             }
-            out.flush()
         }
 
         MediaScannerConnection.scanFile(
@@ -136,6 +136,34 @@ object MediaSaver {
             null
         )
         return Uri.fromFile(targetFile)
+    }
+
+    /** Copies the channel while timing the network read and the disk write apart. */
+    private suspend fun copyWithStats(
+        channel: ByteReadChannel,
+        out: OutputStream,
+        onBytesWritten: (Long) -> Unit,
+        onStats: (SaveStats) -> Unit
+    ) {
+        val buffer = ByteArray(STREAM_BUFFER_SIZE)
+        var bytes = 0L
+        var diskWriteMs = 0L
+        var networkReadMs = 0L
+        while (true) {
+            val readStart = System.nanoTime()
+            val read = channel.readAvailable(buffer, 0, buffer.size)
+            networkReadMs += (System.nanoTime() - readStart) / 1_000_000
+            if (read == -1) break
+            if (read > 0) {
+                val writeStart = System.nanoTime()
+                out.write(buffer, 0, read)
+                diskWriteMs += (System.nanoTime() - writeStart) / 1_000_000
+                bytes += read
+                onBytesWritten(read.toLong())
+            }
+        }
+        out.flush()
+        onStats(SaveStats(bytes, diskWriteMs, networkReadMs, buffer.size))
     }
 
     private fun sanitizeFileName(raw: String): String = FileNames.sanitize(raw)

@@ -2012,7 +2012,9 @@
         const xhr = new XMLHttpRequest();
         const url = API + `/api/upload/file?transferId=${encodeURIComponent(transferId)}&index=${index}&name=${encodeURIComponent(file.name)}&mime=${encodeURIComponent(file.type || 'application/octet-stream')}`;
         xhr.open('PUT', url, true);
-        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+        xhr.setRequestHeader('X-File-Size', String(file.size));
         if (sessionPin) xhr.setRequestHeader('X-AirBridge-Pin', sessionPin);
 
         xhr.upload.onprogress = (ev) => {

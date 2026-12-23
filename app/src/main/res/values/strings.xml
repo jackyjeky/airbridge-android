@@ -170,6 +170,7 @@
     <string name="update_no_internet">No internet. Updating needs a connection to GitHub.</string>
     <string name="update_release_unreadable">Release info could not be read from GitHub.</string>
     <string name="update_check_failed">Could not check for updates.</string>
+    <string name="update_rate_limited">GitHub rate limit reached. Try again later.</string>
 
     <!-- Quick Settings tile, receive modes, ETA, notifications and share sheet -->
     <string name="eta_seconds">~%1$ds left</string>

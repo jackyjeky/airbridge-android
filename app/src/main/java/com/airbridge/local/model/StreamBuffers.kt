@@ -9,6 +9,12 @@ object StreamBuffers {
 
     const val IO_BYTES = 256 * 1024
 
+    /**
+     * A larger buffer for writes into MediaStore / scoped storage: 512 KB keeps
+     * the FUSE overhead down on the upload path while downloads stay at 256 KB.
+     */
+    const val UPLOAD_BYTES = 512 * 1024
+
     /** A fresh buffer for one stream, allocated once and reused in its loop. */
     fun newBuffer(): ByteArray = ByteArray(IO_BYTES)
 }

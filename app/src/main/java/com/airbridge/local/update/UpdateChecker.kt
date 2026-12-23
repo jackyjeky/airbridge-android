@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.airbridge.local.R
 import com.airbridge.local.model.AppUpdateInfo
+import com.airbridge.local.model.SemVer
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.network.NetworkUtils
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +73,13 @@ object UpdateChecker {
                 }
             },
             onFailure = { error ->
-                UpdateCheckResult.Error(error.message ?: context.getString(R.string.update_check_failed))
+                UpdateCheckResult.Error(
+                    if (error is UpdateRateLimitedException) {
+                        context.getString(R.string.update_rate_limited)
+                    } else {
+                        error.message ?: context.getString(R.string.update_check_failed)
+                    }
+                )
             }
         )
     }
@@ -85,6 +92,7 @@ object UpdateChecker {
             // GitHub's REST API refuses requests without a User-Agent.
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "AirBridge-Android")
+            if (connection.responseCode == 403) throw UpdateRateLimitedException()
             if (connection.responseCode !in 200..299) return null
             val body = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(body)
@@ -117,25 +125,9 @@ object UpdateChecker {
         }
     }
 
-    /** Numeric SemVer comparison; a leading v and a pre-release suffix are ignored. */
-    fun isNewer(latest: String, installed: String): Boolean {
-        val a = numbers(latest) ?: return false
-        val b = numbers(installed) ?: return false
-        for (index in 0 until maxOf(a.size, b.size)) {
-            val x = a.getOrElse(index) { 0 }
-            val y = b.getOrElse(index) { 0 }
-            if (x != y) return x > y
-        }
-        return false
-    }
-
-    private fun numbers(version: String): List<Int>? {
-        val core = version.trim()
-            .removePrefix("v")
-            .removePrefix("V")
-            .substringBefore('-')
-            .substringBefore('+')
-        val parts = core.split('.').mapNotNull { it.toIntOrNull() }
-        return parts.ifEmpty { null }
-    }
+    /** Numeric SemVer comparison; a leading v and a pre-release suffix are understood. */
+    fun isNewer(latest: String, installed: String): Boolean = SemVer.isNewer(latest, installed)
 }
+
+/** The GitHub API refused the request; a 403 is usually the unauthenticated rate limit. */
+private class UpdateRateLimitedException : Exception()

@@ -115,6 +115,14 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun the_upload_sends_raw_bytes_with_named_headers() {
+        assertTrue(html.contains("xhr.setRequestHeader('Content-Type', 'application/octet-stream');"))
+        assertTrue(html.contains("xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));"))
+        assertTrue(html.contains("xhr.setRequestHeader('X-File-Size', String(file.size));"))
+        assertTrue(html.contains("xhr.send(file);"))
+    }
+
+    @Test
     fun receive_keeps_watching_the_session_and_survives_a_dead_host() {
         // One watcher runs in both modes, before any file is picked.
         assertTrue(html.contains("function startSessionWatch()"))

@@ -11,6 +11,7 @@ import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.network.DeviceDetector
+import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
@@ -791,10 +792,20 @@ class AirBridgeServer(
                             if (callbacks.getApprovalStatus(transferId) != "APPROVED") {
                                 return@put call.respond(HttpStatusCode.Forbidden, msg(call, "Upload not approved yet", "Belum disetujui"))
                             }
-                            val fileName = call.request.queryParameters["name"]
-                                ?: "airbridge_${System.currentTimeMillis()}"
-                            val mime = call.request.queryParameters["mime"]
-                                ?: "application/octet-stream"
+                            val fileName = UploadRequest.fileName(
+                                call.request.headers[UploadRequest.NAME_HEADER],
+                                call.request.queryParameters["name"],
+                                System.currentTimeMillis()
+                            )
+                            val mime = UploadRequest.mimeType(
+                                call.request.headers[HttpHeaders.ContentType],
+                                call.request.queryParameters["mime"]
+                            )
+                            val declared = UploadRequest.declaredSize(
+                                call.request.headers[UploadRequest.SIZE_HEADER]
+                            )
+                            val startedAt = System.currentTimeMillis()
+                            val contentType = call.request.headers[HttpHeaders.ContentType] ?: "-"
 
                             callbacks.onIncomingUploadStarted(fileName)
                             val channel = call.receiveChannel()
@@ -802,10 +813,21 @@ class AirBridgeServer(
                                 context = appContext,
                                 fileName = fileName,
                                 mimeType = mime,
-                                channel = channel
-                            ) { written ->
-                                callbacks.onProgressDelta(written, fileName)
-                            }
+                                channel = channel,
+                                onBytesWritten = { written ->
+                                    callbacks.onProgressDelta(written, fileName)
+                                },
+                                onStats = { stats ->
+                                    InMemoryNfcDiagnostics.record(
+                                        "Upload",
+                                        "contentType=${contentType.substringBefore(';')} " +
+                                            "bufferBytes=${stats.bufferBytes} bytes=${stats.bytes} " +
+                                            "declared=$declared elapsedMs=${System.currentTimeMillis() - startedAt} " +
+                                            "diskWriteMs=${stats.diskWriteMs} networkReadMs=${stats.networkReadMs} " +
+                                            "socketBuffer=CIO default"
+                                    )
+                                }
+                            )
                             callbacks.onIncomingFileSaved(savedUri)
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
@@ -904,9 +926,15 @@ class AirBridgeServer(
                             }
                             val saved = PartialUploads.complete(appContext, id) { file, name, mime ->
                                 val channel = file.inputStream().toByteReadChannel()
-                                MediaSaver.saveIncomingStream(appContext, name, mime, channel) { written ->
-                                    callbacks.onProgressDelta(written, name)
-                                }
+                                MediaSaver.saveIncomingStream(
+                                    context = appContext,
+                                    fileName = name,
+                                    mimeType = mime,
+                                    channel = channel,
+                                    onBytesWritten = { written ->
+                                        callbacks.onProgressDelta(written, name)
+                                    }
+                                )
                             }
                             if (saved == null) {
                                 call.respond(
