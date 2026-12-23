@@ -126,6 +126,8 @@ class WebAssetSecurityTest {
         assertTrue(html.contains("post(\"/api/cancel\")") || html.contains("'/api/cancel'"))
         assertTrue(html.contains("navigator.sendBeacon"))
         assertTrue(html.contains("window.addEventListener('pagehide'"))
+        // A cached page or a backgrounded tab is not a cancel.
+        assertTrue(html.contains("if (!event.persisted && transferActive) postCancel();"))
         // A normal stream error stays a network error; only an abort or an
         // explicit /api/cancel marks the session cancelled.
         assertTrue(html.contains("xhr.onerror = () => { activeXhr = null; reject(new Error(t('localWifiLost'))); };"))

@@ -227,9 +227,14 @@
     <string name="rename_cancel">Batal</string>
 
     <!-- Pita hotspot offline -->
-    <string name="band_title">Pita Hotspot</string>
-    <string name="band_note">5 GHz lebih cepat bila Android dan wilayahmu mendukung. Jika tidak, AirBridge kembali ke hotspot 2.4 GHz yang stabil.</string>
+    <string name="band_header">Pita Offline: %1$s</string>
+    <string name="band_note_short">Ketuk untuk memilih</string>
     <string name="band_auto">Otomatis</string>
+    <string name="band_auto_desc">Paling kompatibel: AirBridge memakai hotspot yang stabil.</string>
     <string name="band_5">5 GHz</string>
+    <string name="band_5_desc">Eksperimental: lebih cepat bila HP dan wilayah mendukung.</string>
     <string name="band_2_4">2.4 GHz</string>
+    <string name="band_2_4_desc">Selalu memakai hotspot 2.4 GHz yang stabil.</string>
+    <string name="hotspot_start_failed">Hotspot Offline gagal dimulai</string>
+    <string name="status_hotspot_fallback">5 GHz tidak tersedia • memakai hotspot stabil • Scan QR 1 (Wi-Fi) lalu QR 2 (Browser) di perangkat tujuan</string>
 </resources>

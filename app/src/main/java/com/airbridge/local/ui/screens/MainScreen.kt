@@ -59,6 +59,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.InsertDriveFile
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -1008,6 +1010,13 @@ private fun BandSettingCard(
     preference: HotspotBandPreference,
     onChange: (HotspotBandPreference) -> Unit
 ) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(
+        Triple(HotspotBandPreference.AUTO, R.string.band_auto, R.string.band_auto_desc),
+        Triple(HotspotBandPreference.GHZ_5, R.string.band_5, R.string.band_5_desc),
+        Triple(HotspotBandPreference.GHZ_2_4, R.string.band_2_4, R.string.band_2_4_desc)
+    )
+    val current = options.first { it.first == preference }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1015,37 +1024,67 @@ private fun BandSettingCard(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.band_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.band_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    HotspotBandPreference.AUTO to R.string.band_auto,
-                    HotspotBandPreference.GHZ_5 to R.string.band_5,
-                    HotspotBandPreference.GHZ_2_4 to R.string.band_2_4
-                ).forEach { (option, label) ->
-                    val padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                    if (preference == option) {
-                        Button(
-                            onClick = { onChange(option) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = padding
-                        ) { Text(stringResource(label), maxLines = 1) }
-                    } else {
-                        OutlinedButton(
-                            onClick = { onChange(option) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = padding
-                        ) { Text(stringResource(label), maxLines = 1) }
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.band_header, stringResource(current.second)),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (!expanded) {
+                        Text(
+                            text = stringResource(R.string.band_note_short),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column {
+                    options.forEach { (option, title, description) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onChange(option)
+                                    expanded = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = stringResource(description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (preference == option) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = AppleGreen
+                                )
+                            }
+                        }
                     }
                 }
             }

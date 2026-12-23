@@ -9,6 +9,7 @@ import android.os.Looper
 import com.airbridge.local.R
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.BandStrategy
+import com.airbridge.local.model.HotspotCodes
 import com.airbridge.local.model.HotspotEngine
 import com.airbridge.local.model.HotspotFailure
 import com.airbridge.local.model.HotspotInfo
@@ -21,10 +22,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/** Let the P2P stack release the radio before LocalOnlyHotspot starts. */
+private const val HOTSPOT_SETTLE_MS = 500L
 
 /** The system refused a local-only hotspot because a Personal Hotspot is already on. */
 class HotspotIncompatibleModeException(message: String) : IllegalStateException(message)
@@ -50,12 +55,16 @@ class HotspotManager(private val context: Context) {
         private set
     var fiveGhzSupported: Boolean = false
         private set
+    /** Why the last start fell back, or null when it used the first plan. */
+    var lastFallback: String? = null
+        private set
 
     @SuppressLint("MissingPermission")
     suspend fun startHotspot(
         preference: HotspotBandPreference = HotspotBandPreference.AUTO
     ): HotspotInfo {
         stopHotspot()
+        lastFallback = null
         val wifiManager = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
         fiveGhzSupported = wifiManager.is5GHzBandSupported
@@ -83,10 +92,16 @@ class HotspotManager(private val context: Context) {
                 return result.info
             }
             val fallback = BandStrategy.afterFailure(plan)
+            // Release the radio first: starting LocalOnlyHotspot 1 ms later keeps failing.
+            p2p?.stop()
+            p2p = null
+            lastFallback = "WifiP2p → LocalOnlyHotspot"
             InMemoryNfcDiagnostics.record(
                 "Hotspot",
-                "WifiP2p gagal • fallback=${fallback?.engine?.name ?: "none"} (maks 1x)"
+                "WifiP2p gagal • fallback=${fallback?.engine?.name ?: "none"} (maks 1x) • " +
+                    "cleanup removeGroup + jeda ${HOTSPOT_SETTLE_MS}ms"
             )
+            delay(HOTSPOT_SETTLE_MS)
         }
         lastMode = "LocalOnlyHotspot"
         // LocalOnlyHotspot has no public band request: the system picks it.
@@ -151,7 +166,7 @@ class HotspotManager(private val context: Context) {
                             val msg = context.getString(failure.resId, *failure.args.toTypedArray())
                             InMemoryNfcDiagnostics.record(
                                 "Hotspot",
-                                "startLocalOnlyHotspot gagal: kode=$reason • $msg"
+                                "startLocalOnlyHotspot gagal: kode=$reason (${HotspotCodes.localOnlyLabel(reason)}) • $msg"
                             )
                             if (!cont.isActive) return
                             if (reason == ERROR_INCOMPATIBLE_MODE) {

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Looper
 import androidx.annotation.RequiresApi
 import com.airbridge.local.model.HotspotBandPreference
+import com.airbridge.local.model.HotspotCodes
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -83,7 +84,10 @@ class WifiP2pHotspot(private val context: Context) {
                         }
 
                         override fun onFailure(reason: Int) {
-                            InMemoryNfcDiagnostics.record("Hotspot", "WifiP2p createGroup gagal: reason=$reason")
+                            InMemoryNfcDiagnostics.record(
+                                "Hotspot",
+                                "WifiP2p createGroup gagal: reason=$reason (${HotspotCodes.p2pLabel(reason)})"
+                            )
                             if (cont.isActive) cont.resume(false)
                         }
                     })
@@ -155,10 +159,16 @@ class WifiP2pHotspot(private val context: Context) {
     fun stop() {
         val mgr = manager
         val ch = channel
-        if (mgr != null && ch != null && active) {
+        if (mgr != null && ch != null) {
             try {
-                mgr.removeGroup(ch, null)
+                mgr.cancelConnect(ch, null)
             } catch (_: Exception) {
+            }
+            if (active) {
+                try {
+                    mgr.removeGroup(ch, null)
+                } catch (_: Exception) {
+                }
             }
         }
         active = false

@@ -1,9 +1,9 @@
 package com.airbridge.local.model
 
 /**
- * Which band the offline hotspot should use. [AUTO] tries 5 GHz first when the
- * device supports it and falls back to the stable 2.4 GHz hotspot; this build
- * has no API to force a band on LocalOnlyHotspot (see HotspotManager).
+ * Which band the offline hotspot should use. [AUTO] and [GHZ_2_4] use the
+ * proven LocalOnlyHotspot; [GHZ_5] tries a Wi-Fi Direct group owner on 5 GHz
+ * and falls back safely when Android refuses.
  */
 enum class HotspotBandPreference { AUTO, GHZ_5, GHZ_2_4 }
 
@@ -15,7 +15,8 @@ data class BandPlan(val engine: HotspotEngine, val fiveGhz: Boolean, val mayFall
 
 /**
  * Pure band policy: two engines never run at once, and a failed Wi-Fi Direct
- * attempt falls back to LocalOnlyHotspot exactly once.
+ * attempt falls back to LocalOnlyHotspot exactly once. Auto always uses the
+ * proven LocalOnlyHotspot; Wi-Fi Direct 5 GHz is an explicit opt-in.
  */
 object BandStrategy {
 
@@ -24,9 +25,7 @@ object BandStrategy {
         androidQPlus: Boolean,
         supports5Ghz: Boolean
     ): BandPlan = when {
-        preference == HotspotBandPreference.GHZ_2_4 ->
-            BandPlan(HotspotEngine.LOCAL_ONLY, fiveGhz = false, mayFallback = false)
-        androidQPlus && supports5Ghz ->
+        preference == HotspotBandPreference.GHZ_5 && androidQPlus && supports5Ghz ->
             BandPlan(HotspotEngine.WIFI_P2P, fiveGhz = true, mayFallback = true)
         else ->
             BandPlan(HotspotEngine.LOCAL_ONLY, fiveGhz = false, mayFallback = false)

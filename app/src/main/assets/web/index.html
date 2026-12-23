@@ -1933,9 +1933,11 @@
       postCancel();
     });
 
-    // Closing the tab mid-transfer tells Android the session is over.
-    window.addEventListener('pagehide', () => {
-      if (transferActive) postCancel();
+    // Closing the tab mid-transfer tells Android the session is over. A
+    // backgrounded tab, the file picker or a screen lock never land here, and
+    // a page going into the back/forward cache (persisted) is not a cancel.
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted && transferActive) postCancel();
     });
 
     function waitForApproval(transferId) {

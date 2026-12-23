@@ -390,7 +390,11 @@ object TransferController : ServerCallbacks {
                     isSharedWifiNetwork = sharedWifi,
                     errorMessage = null,
                     statusMessage = if (isUsingHotspot) {
-                        text(R.string.status_hotspot_qr)
+                        if (hotspotManager?.lastFallback != null) {
+                            text(R.string.status_hotspot_fallback)
+                        } else {
+                            text(R.string.status_hotspot_qr)
+                        }
                     } else {
                         text(R.string.status_shared_wifi)
                     }
@@ -408,6 +412,7 @@ object TransferController : ServerCallbacks {
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.ERROR,
+                    statusMessage = text(R.string.hotspot_start_failed),
                     errorMessage = e.message ?: text(R.string.session_start_failed)
                 )
             }
