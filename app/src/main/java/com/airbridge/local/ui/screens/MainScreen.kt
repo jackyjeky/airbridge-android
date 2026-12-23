@@ -560,6 +560,7 @@ fun MainScreen(
         DiagnosticsSheet(
             installedVersion = installedVersion,
             hotspotBand = state.activeHotspotBand,
+            hotspotPreference = bandPreference,
             hotspotMode = state.activeHotspotMode,
             fiveGhzSupported = fiveGhzSupported,
             onClose = { diagnosticsOpen = false }
@@ -1213,6 +1214,7 @@ private fun HistoryRow(
 private fun DiagnosticsSheet(
     installedVersion: String,
     hotspotBand: HotspotBandPreference,
+    hotspotPreference: HotspotBandPreference,
     hotspotMode: String,
     fiveGhzSupported: Boolean,
     onClose: () -> Unit
@@ -1335,6 +1337,7 @@ private fun DiagnosticsSheet(
             DiagnosticRow("Selection mode", selectionModeLabel(selectionMode))
             DiagnosticRow("Wi-Fi band (STA)", WifiBandReader.currentLabel(context))
             DiagnosticRow("Hotspot band", bandLabel(hotspotBand))
+            DiagnosticRow("Hotspot preference", hotspotPreference.name)
             DiagnosticRow("Hotspot mode", hotspotMode)
             DiagnosticRow("5 GHz supported", if (fiveGhzSupported) "yes" else "no")
             DiagnosticRow("Last average", speedLabel(TransferMetrics.lastAverageBytesPerSec))

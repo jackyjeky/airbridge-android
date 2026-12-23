@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.7-exp.1] - 2026-12-23
+
+### Added (experimental build, not merged to main)
+- A reflection-only probe for a 5 GHz LocalOnlyHotspot, reachable only from the explicit 5 GHz band option in this experimental build. It logs the runtime overloads and the SoftApConfiguration surface, reads the actual band and channel back after start, and always falls back once to the standard hotspot.
+- Diagnostics shows the selected band preference separately from the reported band.
+
+### Kept
+- Auto and 2.4 GHz stay on the public LocalOnlyHotspot path: no Wi-Fi Direct and no reflection is touched there.
+
 ## [2.0.6] - 2026-12-23
 
 ### Fixed
