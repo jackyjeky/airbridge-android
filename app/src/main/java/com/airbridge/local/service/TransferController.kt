@@ -25,6 +25,7 @@ import com.airbridge.local.network.HotspotManager
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
+import com.airbridge.local.server.ActiveDownloadTracker
 import com.airbridge.local.server.AirBridgeServer
 import com.airbridge.local.server.ApprovalFlow
 import com.airbridge.local.server.DownloadLedger
@@ -87,8 +88,7 @@ object TransferController : ServerCallbacks {
     private var batchTotalBytes = 0L
     /** Which files of this run already reached the browser, shared by request threads. */
     private val downloads = DownloadLedger()
-    private val activeIds = mutableSetOf<String>()
-    private var activeDownloads = 0
+    private val activeTracker = ActiveDownloadTracker()
     /** Highest byte mark of each file, across resumed requests. */
     private val fileProgress = mutableMapOf<String, Long>()
 
@@ -96,6 +96,8 @@ object TransferController : ServerCallbacks {
     private var appContext: Context? = null
     private var lastSavedUri: Uri? = null
     private var batchRecorded = false
+    @Volatile
+    private var lastSubsetTag: String? = null
 
     /** Watches the default network drop or change under a session. */
     private var connectivityManager: ConnectivityManager? = null
@@ -584,7 +586,7 @@ object TransferController : ServerCallbacks {
             // The transfer may have started in the very last second: never cut it.
             // A partial multi-file run may still wait for the next download, though.
             val state = _uiState.value
-            val awaitingMore = activeDownloads == 0 && downloads.hasFinished()
+            val awaitingMore = activeTracker.totalActive == 0 && downloads.hasFinished()
             if (!SessionLifecycle.idleTimeoutMayClose(state.phase, awaitingMore)) return@launch
             closeNetworkKeepingCard(SessionCloseReason.TIMEOUT)
         }
@@ -758,11 +760,11 @@ object TransferController : ServerCallbacks {
         batchMode = false
         batchTotalBytes = 0L
         batchRecorded = false
+        lastSubsetTag = null
         emaSpeed = 0.0
         downloads.reset()
         uploadBatch.reset()
-        activeIds.clear()
-        activeDownloads = 0
+        activeTracker.reset()
         fileProgress.clear()
     }
 
@@ -825,8 +827,8 @@ object TransferController : ServerCallbacks {
         cancelIdleTimeout()
         cancelAutoClose("unduhan mulai")
         syncTile()
-        if (!activeIds.add(id)) return
-        if (activeIds.size == 1 && !downloads.hasFinished() && !downloads.knows(id)) {
+        val activeNow = activeTracker.start(id)
+        if (activeNow == 1 && !downloads.hasFinished() && !downloads.knows(id)) {
             // A new run: one batch over all files, or just this one. A later
             // file of the same run must not wipe what already finished.
             batchMode = batch
@@ -837,13 +839,10 @@ object TransferController : ServerCallbacks {
             fileProgress.clear()
             bytesCounter.set(0L)
             transferStartMs = System.currentTimeMillis()
-            TransferMetrics.reset()
-            emaSpeed = 0.0
             uiThrottle.reset()
         }
-        // The browser resumes at the offset it kept: that is the truth of what it has.
-        fileProgress[id] = startOffset
-        activeDownloads += 1
+        // Keep the highest known mark so a parallel Range request never resets progress.
+        fileProgress[id] = maxOf(fileProgress[id] ?: 0L, downloads.coveredBytes(id, size), startOffset)
         _uiState.update {
             it.copy(
                 phase = TransferPhase.TRANSFERRING,
@@ -867,7 +866,9 @@ object TransferController : ServerCallbacks {
 
     @Synchronized
     override fun onFileDownloadProgress(id: String, deltaBytes: Long) {
-        fileProgress[id] = (fileProgress[id] ?: 0L) + deltaBytes
+        val next = (fileProgress[id] ?: 0L) + deltaBytes
+        val fileSize = _uiState.value.filesToSend.firstOrNull { it.id == id }?.size
+        fileProgress[id] = if (fileSize != null && fileSize > 0L) next.coerceAtMost(fileSize) else next
         val sent = fileProgress.values.sum()
         bytesCounter.set(sent)
         val now = System.currentTimeMillis()
@@ -898,7 +899,7 @@ object TransferController : ServerCallbacks {
         totalSize: Long,
         failure: String?
     ) {
-        if (activeIds.remove(id)) activeDownloads = (activeDownloads - 1).coerceAtLeast(0)
+        val activeRemaining = activeTracker.finish(id)
         // Every delivered interval counts, even from a connection that closed:
         // three parallel ranges can cover the file together. Completion is
         // still decided only by the union covering [0, fileSize).
@@ -919,7 +920,7 @@ object TransferController : ServerCallbacks {
         )
         if (!complete) {
             // Keep the server and the hotspot: the browser can resume.
-            if (activeDownloads == 0) {
+            if (activeRemaining == 0) {
                 _uiState.update {
                     it.copy(
                         phase = TransferPhase.TRANSFERRING,
@@ -938,7 +939,7 @@ object TransferController : ServerCallbacks {
             }
             return
         }
-        if (!batchMode && activeDownloads == 0) {
+        if (!batchMode && activeRemaining == 0) {
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.COMPLETED,
@@ -957,7 +958,7 @@ object TransferController : ServerCallbacks {
         }
         finishBatchIfDone()
         // Some files may still follow: keep the session, but not forever.
-        if (_uiState.value.phase == TransferPhase.TRANSFERRING && activeDownloads == 0) {
+        if (_uiState.value.phase == TransferPhase.TRANSFERRING && activeRemaining == 0) {
             val remaining = _uiState.value.filesToSend.size - downloads.finishedCount()
             _uiState.update {
                 it.copy(
@@ -981,7 +982,7 @@ object TransferController : ServerCallbacks {
     @Synchronized
     override fun onPeerFinishedRequested() {
         downloads.markBatchComplete()
-        if (activeDownloads > 0) return
+        if (activeTracker.totalActive > 0) return
         if (batchMode) {
             finishBatchIfDone()
             return
@@ -1042,7 +1043,7 @@ object TransferController : ServerCallbacks {
     @Synchronized
     private fun finishBatchIfDone() {
         if (!batchMode) return
-        if (activeDownloads > 0) return
+        if (activeTracker.totalActive > 0) return
         val all = _uiState.value.filesToSend.map { it.id }.toSet()
         val everyFile = all.isNotEmpty() && downloads.containsAll(all)
         if (!everyFile && !downloads.isBatchComplete()) return
@@ -1114,10 +1115,28 @@ object TransferController : ServerCallbacks {
         }
     }
 
-    override fun onDownloadCompleted() {
+    override fun getLastSubsetTag(): String? = lastSubsetTag
+
+    override fun onDownloadCompleted(subset: Boolean, subsetTag: String?) {
         val sent = bytesCounter.get()
         val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
         val avgSpeed = (sent / elapsedSec).toLong()
+        if (subset) {
+            lastSubsetTag = subsetTag
+            TransferMetrics.complete(avgSpeed)
+            _uiState.update {
+                it.copy(
+                    phase = TransferPhase.WAITING_CONNECTION,
+                    bytesTransferred = 0L,
+                    speedBytesPerSec = 0L,
+                    etaText = null,
+                    currentFileName = "",
+                    statusMessage = text(R.string.peer_connected_waiting, it.peerDeviceName)
+                )
+            }
+            scheduleIdleTimeout(connectedTimeoutMs())
+            return
+        }
         _uiState.update {
             it.copy(
                 phase = TransferPhase.COMPLETED,
@@ -1135,6 +1154,21 @@ object TransferController : ServerCallbacks {
         )
         TransferMetrics.complete(avgSpeed)
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
+    }
+
+    override fun onDownloadAborted(failure: String?) {
+        InMemoryNfcDiagnostics.record("Transfer", "ZIP batal/putus ($failure)")
+        if (_uiState.value.phase == TransferPhase.TRANSFERRING) {
+            _uiState.update {
+                it.copy(
+                    phase = TransferPhase.WAITING_CONNECTION,
+                    speedBytesPerSec = 0L,
+                    etaText = null,
+                    statusMessage = text(R.string.peer_connected_waiting, it.peerDeviceName)
+                )
+            }
+            scheduleIdleTimeout(connectedTimeoutMs())
+        }
     }
 
     override fun onTransferDeclinedByPeer() {
@@ -1193,6 +1227,17 @@ object TransferController : ServerCallbacks {
     override fun onIncomingFileSaved(uri: Uri?) {
         lastSavedUri = uri ?: lastSavedUri
         _uiState.update { it.copy(receivedCount = it.receivedCount + 1) }
+    }
+
+    override fun onIncomingSingleFileCompleted(transferId: String) {
+        when (val progress = uploadBatch.onSingleFileSaved(transferId)) {
+            is UploadBatchTracker.ChunkProgress.InProgress -> {
+                _uiState.update {
+                    it.copy(statusMessage = text(R.string.files_saved_progress, progress.completed, progress.expected))
+                }
+            }
+            else -> Unit
+        }
     }
 
     /** One chunked file is saved: the batch ends only after the last one. */

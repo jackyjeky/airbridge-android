@@ -132,4 +132,62 @@ class HotspotInterfaceTest {
         assertEquals(4, result.polls)
         assertEquals(600L, result.elapsedMs)
     }
+
+    @Test
+    fun non_hotspot_interfaces_like_rmnet_and_tun_are_rejected() {
+        listOf("rmnet0", "r_rmnet_data0", "ccmni0", "tun0", "clat4", "v4-rmnet0", "eth0", "rndis0", "usb0", "bt-pan").forEach { name ->
+            assertTrue(name, HotspotInterface.isNonHotspotName(name))
+            assertFalse(name, HotspotInterface.isUsable(Ipv4Binding(name, "192.168.43.1", 24)))
+        }
+        assertFalse(HotspotInterface.isUsable(Ipv4Binding("ap0", "8.8.8.8", 24)))
+        assertFalse(HotspotInterface.isUsable(Ipv4Binding("ap0", "172.32.0.1", 24)))
+        assertTrue(HotspotInterface.isUsable(Ipv4Binding("ap0", "172.20.10.1", 24)))
+        assertTrue(HotspotInterface.isUsable(Ipv4Binding("wlan0", "10.0.0.1", 24)))
+    }
+
+    @Test
+    fun wlan0_dhcp_renewal_on_same_subnet_is_ignored() {
+        val before = listOf(Ipv4Binding("wlan0", "192.168.1.44", 24))
+        val renewed = listOf(Ipv4Binding("wlan0", "192.168.1.50", 24))
+        assertNull(HotspotInterface.softApFrom(before, renewed, allowAnyFallback = true))
+        val apOnOtherSubnet = listOf(
+            Ipv4Binding("wlan0", "192.168.1.44", 24),
+            Ipv4Binding("wlan0", "192.168.43.1", 24)
+        )
+        assertEquals("192.168.43.1", HotspotInterface.softApFrom(before, apOnOtherSubnet, allowAnyFallback = true)?.address)
+    }
+
+    @Test
+    fun poller_waits_for_named_ap_during_grace_before_falling_back_to_diff_any() {
+        var now = 0L
+        var attempt = 0
+        val before = listOf(sta)
+        val churned = listOf(sta, Ipv4Binding("wlan0", "192.168.50.2", 24))
+        val withAp = churned + Ipv4Binding("ap0", "192.168.43.1", 24)
+        val result = SoftApPoller.poll(
+            before = before,
+            timeoutMs = 6_000L,
+            intervalMs = 200L,
+            namedGraceMs = 2_000L,
+            snapshot = {
+                attempt++
+                if (attempt >= 4) withAp else churned
+            },
+            sleep = { now += it },
+            clock = { now }
+        )
+        assertEquals("ap0", result.binding?.name)
+        assertEquals("diff_named", HotspotInterface.modeOf(result.binding))
+        assertEquals(600L, result.elapsedMs)
+    }
+
+    @Test
+    fun shouldRunPeerWatcher_blocks_wlan0_when_wifi_connected_and_blocks_overlapping_subnets() {
+        val ap = Ipv4Binding("ap0", "192.168.43.1", 24)
+        assertTrue(HotspotInterface.shouldRunPeerWatcher("192.168.43.1", "ap0", wifiStaConnected = true, bindings = listOf(sta, ap)))
+        assertFalse(HotspotInterface.shouldRunPeerWatcher("192.168.1.44", "wlan0", wifiStaConnected = true, bindings = listOf(sta)))
+        assertTrue(HotspotInterface.shouldRunPeerWatcher("192.168.43.1", "wlan0", wifiStaConnected = false, bindings = listOf(Ipv4Binding("wlan0", "192.168.43.1", 24))))
+        assertFalse(HotspotInterface.shouldRunPeerWatcher("192.168.1.50", "ap0", wifiStaConnected = true, bindings = listOf(sta, Ipv4Binding("ap0", "192.168.1.50", 24))))
+        assertFalse(HotspotInterface.shouldRunPeerWatcher("192.168.43.1", null, wifiStaConnected = false, bindings = listOf(ap)))
+    }
 }

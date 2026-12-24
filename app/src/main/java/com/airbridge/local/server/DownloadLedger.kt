@@ -109,4 +109,44 @@ object DownloadSelection {
     /** The file at [index], or null for a negative or past-the-end index. */
     fun <T> fileAt(files: List<T>, index: Int): T? =
         if (index in files.indices) files[index] else null
+
+    /** Filters [files] by a comma-separated `ids` query param, preserving order. */
+    fun <T> selectByIds(files: List<T>, idsParam: String?, idOf: (T) -> String): List<T> {
+        if (idsParam.isNullOrBlank()) return files
+        val wanted = idsParam.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (wanted.isEmpty()) return files
+        return files.filter { idOf(it) in wanted }
+    }
+}
+
+/**
+ * Counts active download streams per file ID so overlapping Range requests
+ * for the same file never drop `totalActive` to zero prematurely.
+ */
+class ActiveDownloadTracker {
+    private val counts = HashMap<String, Int>()
+
+    var totalActive: Int = 0
+        private set
+
+    fun start(id: String): Int {
+        counts[id] = (counts[id] ?: 0) + 1
+        totalActive += 1
+        return totalActive
+    }
+
+    fun finish(id: String): Int {
+        val current = counts[id] ?: 0
+        if (current <= 0) return totalActive
+        if (current == 1) counts.remove(id) else counts[id] = current - 1
+        totalActive = (totalActive - 1).coerceAtLeast(0)
+        return totalActive
+    }
+
+    fun activeCount(id: String): Int = counts[id] ?: 0
+
+    fun reset() {
+        counts.clear()
+        totalActive = 0
+    }
 }

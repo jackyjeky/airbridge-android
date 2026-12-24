@@ -22,6 +22,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -57,8 +58,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -77,6 +81,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -103,6 +108,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.airbridge.local.BuildConfig
 import com.airbridge.local.R
 import com.airbridge.local.model.AppUpdateInfo
@@ -115,6 +123,7 @@ import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
 import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.formatFileSize
+import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.network.WifiBandReader
 import com.airbridge.local.nfc.ActiveNfcSession
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
@@ -127,6 +136,7 @@ import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.components.IncomingApprovalDialog
 import com.airbridge.local.ui.components.NfcTapGlowOverlay
 import com.airbridge.local.ui.components.airDropCardBorder
+import com.airbridge.local.ui.components.appleGlassSurface
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.successTextColor
@@ -182,6 +192,7 @@ fun MainScreen(
 
     // Five quick taps on the device line open the hidden self-test panel.
     var diagnosticsOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     var secretTaps by remember { mutableIntStateOf(0) }
     var lastSecretTapAt by remember { mutableLongStateOf(0L) }
     // A Wi-Fi-off warning before the offline hotspot would start empty.
@@ -192,6 +203,24 @@ fun MainScreen(
     // Renaming the Android device from the header.
     var renameOpen by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
+
+    var isOnLocalWifi by remember(context) {
+        mutableStateOf(
+            NetworkUtils.isConnectedToWifi(context) ||
+                NetworkUtils.findActivePersonalHotspotIp() != null
+        )
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isOnLocalWifi = NetworkUtils.isConnectedToWifi(context) ||
+                    NetworkUtils.findActivePersonalHotspotIp() != null
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
@@ -222,22 +251,31 @@ fun MainScreen(
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-        // Header Device & Badge Offline
+        // Header: emerald brand dot, editable device name, History & Settings icons
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "AirBridge",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF10BE8B))
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "AirBridge",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = state.deviceName,
@@ -278,42 +316,30 @@ fun MainScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenTour, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                        contentDescription = stringResource(R.string.tour_reopen),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onOpenHistory) {
+                IconButton(onClick = onOpenHistory, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.History,
                         contentDescription = stringResource(R.string.history_desc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = AppleGreen.copy(alpha = 0.14f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                Box(contentAlignment = Alignment.Center) {
+                    IconButton(onClick = { settingsOpen = true }, modifier = Modifier.size(44.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.settings_desc),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (updateInfo != null || showStabilityTip) {
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-9).dp, y = 9.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
-                                .background(AppleGreen)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.local_no_data),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = successTextColor(),
-                            maxLines = 1,
-                            softWrap = false
+                                .background(MaterialTheme.colorScheme.primary)
+                                .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape)
                         )
                     }
                 }
@@ -321,7 +347,7 @@ fun MainScreen(
         }
 
         if (updateInfo != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             UpdateBanner(
                 info = updateInfo,
                 onDownload = { onDownloadUpdate(updateInfo) },
@@ -329,7 +355,7 @@ fun MainScreen(
             )
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
 
         // Shown in both branches: the trigger is the active session's switch pill.
         if (wifiWarning) {
@@ -348,14 +374,11 @@ fun MainScreen(
         }
 
         if (isSessionActive) {
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(AirBridgeMotion.snappy())
-                    .airDropCardBorder(RoundedCornerShape(28.dp)),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                    .appleGlassSurface(RoundedCornerShape(28.dp))
             ) {
                 ActiveSessionPanel(
                     state = state,
@@ -375,23 +398,30 @@ fun MainScreen(
                     onGrantSenderApproval = onGrantSenderApproval,
                     onDenySenderApproval = onDenySenderApproval,
                     onOpenAppSettings = onOpenAppSettings,
-                    modifier = Modifier.padding(22.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
                 )
             }
         } else {
+            // Live network readiness + optional PIN chip
+            NetworkStatusRow(
+                isOnLocalWifi = isOnLocalWifi,
+                fiveGhzSupported = fiveGhzSupported,
+                requirePin = requirePin,
+                onPinClick = { settingsOpen = true }
+            )
+
+            Spacer(Modifier.height(12.dp))
+
             // Segmented Control: Kirim vs Terima, with a sliding capsule.
             AppleSegmentedControl(selectedTab) { selectedTab = it }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(AirBridgeMotion.snappy())
-                    .airDropCardBorder(RoundedCornerShape(28.dp)),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                    .appleGlassSurface(RoundedCornerShape(28.dp))
             ) {
                 if (selectedTab == 0) {
                     SendIdleCard(
@@ -403,43 +433,27 @@ fun MainScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-
-            PinSettingCard(requirePin, onToggleRequirePin)
-
             if (permissionsDenied) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 PermissionCard(onOpenAppSettings)
             }
 
-            Spacer(Modifier.height(16.dp))
-
-            // Battery tip: it hides itself once HyperOS leaves AirBridge alone.
             AnimatedVisibility(visible = showStabilityTip) {
-                StabilityTipCard(
-                    onOpen = onOpenBatterySettings,
-                    onDismiss = onDismissStabilityTip
+                Column {
+                    Spacer(Modifier.height(14.dp))
+                    StabilityTipCard(
+                        onOpen = onOpenBatterySettings,
+                        onDismiss = onDismissStabilityTip
+                    )
+                }
+            }
+
+            history.firstOrNull()?.let { latest ->
+                Spacer(Modifier.height(14.dp))
+                RecentTransferStrip(
+                    record = latest,
+                    onClick = onOpenHistory
                 )
-            }
-
-            if (!showStabilityTip) {
-                TextButton(onClick = onShowStabilityTipAgain, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.battery_tips), style = MaterialTheme.typography.labelSmall)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            VersionCard(
-                installedVersion = installedVersion,
-                status = updateStatus,
-                onCheck = onCheckUpdate
-            )
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                TextButton(onClick = onAddTile, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.add_quick_tile))
-                }
             }
         }
     }
@@ -450,6 +464,7 @@ fun MainScreen(
         phase = state.phase,
         historyOpen = historyOpen,
         diagnosticsOpen = diagnosticsOpen,
+        settingsOpen = settingsOpen,
         approvalDialogOpen = state.pendingApproval != null,
         stopDialogOpen = stopTransferConfirm,
         closeDialogOpen = closeSessionConfirm
@@ -460,6 +475,7 @@ fun MainScreen(
                 stopTransferConfirm -> stopTransferConfirm = false
                 closeSessionConfirm -> closeSessionConfirm = false
                 diagnosticsOpen -> diagnosticsOpen = false
+                settingsOpen -> settingsOpen = false
                 historyOpen -> onCloseHistory()
                 else -> state.pendingApproval?.let { onRespondApproval(it.transferId, false) }
             }
@@ -545,6 +561,25 @@ fun MainScreen(
                     }
                 }
             }
+        )
+    }
+
+    if (settingsOpen) {
+        SettingsSheet(
+            requirePin = requirePin,
+            onToggleRequirePin = onToggleRequirePin,
+            installedVersion = installedVersion,
+            updateStatus = updateStatus,
+            onCheckUpdate = onCheckUpdate,
+            showStabilityTip = showStabilityTip,
+            onShowStabilityTipAgain = onShowStabilityTipAgain,
+            onOpenBatterySettings = onOpenBatterySettings,
+            onOpenTour = {
+                settingsOpen = false
+                onOpenTour()
+            },
+            onAddTile = onAddTile,
+            onClose = { settingsOpen = false }
         )
     }
 
@@ -757,30 +792,214 @@ private fun VersionCard(
 }
 
 @Composable
+private fun NetworkStatusRow(
+    isOnLocalWifi: Boolean,
+    fiveGhzSupported: Boolean,
+    requirePin: Boolean,
+    onPinClick: () -> Unit
+) {
+    val label = when {
+        isOnLocalWifi -> stringResource(R.string.net_ready_wifi)
+        fiveGhzSupported -> stringResource(R.string.net_ready_hotspot_5g)
+        else -> stringResource(R.string.net_ready_hotspot)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .appleGlassSurface(RoundedCornerShape(999.dp))
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(AppleGreen)
+            )
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (requirePin) {
+            Row(
+                modifier = Modifier
+                    .appleGlassSurface(RoundedCornerShape(999.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .clickable(onClick = onPinClick)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.pin_on_chip),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturePillsStrip() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+    ) {
+        listOf(
+            R.string.pill_zero_compression,
+            R.string.pill_no_app,
+            R.string.pill_no_data
+        ).forEach { resId ->
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            ) {
+                Text(
+                    text = stringResource(resId),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentTransferStrip(
+    record: TransferRecord,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .appleGlassSurface(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(
+                    if (record.direction == TransferRecord.SENT) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    } else {
+                        AppleGreen.copy(alpha = 0.15f)
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (record.direction == TransferRecord.SENT) {
+                    Icons.Rounded.ArrowUpward
+                } else {
+                    Icons.Rounded.ArrowDownward
+                },
+                contentDescription = null,
+                tint = if (record.direction == TransferRecord.SENT) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    successTextColor()
+                },
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "${stringResource(R.string.recent_transfer_label)} • ${record.title}",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${record.peerDeviceName} • ${formatFileSize(record.totalBytes)} • ${formatFileSize(record.avgSpeedBytesPerSec)}/s",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            text = stringResource(R.string.see_all),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun HaloHeroIcon(icon: ImageVector, tint: Color) {
+    Box(
+        modifier = Modifier
+            .size(76.dp)
+            .clip(CircleShape)
+            .background(tint.copy(alpha = 0.10f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun SendIdleCard(
     onPickMedia: () -> Unit,
     onPickFiles: () -> Unit
 ) {
+    val mediaInteraction = remember { MutableInteractionSource() }
+    val fileInteraction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bolt,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp)
-            )
-        }
+        HaloHeroIcon(Icons.Rounded.Bolt, MaterialTheme.colorScheme.primary)
 
         Spacer(Modifier.height(14.dp))
 
@@ -802,9 +1021,11 @@ private fun SendIdleCard(
 
         Button(
             onClick = onPickMedia,
+            interactionSource = mediaInteraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(54.dp)
+                .pressScale(mediaInteraction),
             shape = RoundedCornerShape(16.dp)
         ) {
             Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -816,15 +1037,20 @@ private fun SendIdleCard(
 
         OutlinedButton(
             onClick = onPickFiles,
+            interactionSource = fileInteraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(50.dp)
+                .pressScale(fileInteraction),
             shape = RoundedCornerShape(16.dp)
         ) {
             Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.pick_all_files), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
+
+        Spacer(Modifier.height(18.dp))
+        FeaturePillsStrip()
     }
 }
 
@@ -832,26 +1058,14 @@ private fun SendIdleCard(
 private fun ReceiveIdleCard(
     onStartReceive: () -> Unit
 ) {
+    val receiveInteraction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(AppleGreen.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.WifiTethering,
-                contentDescription = null,
-                tint = AppleGreen,
-                modifier = Modifier.size(36.dp)
-            )
-        }
+        HaloHeroIcon(Icons.Rounded.WifiTethering, AppleGreen)
 
         Spacer(Modifier.height(14.dp))
 
@@ -873,15 +1087,149 @@ private fun ReceiveIdleCard(
 
         Button(
             onClick = onStartReceive,
+            interactionSource = receiveInteraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(54.dp)
+                .pressScale(receiveInteraction),
             shape = RoundedCornerShape(16.dp)
         ) {
             Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.start_receive), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
+
+        Spacer(Modifier.height(18.dp))
+        FeaturePillsStrip()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSheet(
+    requirePin: Boolean,
+    onToggleRequirePin: (Boolean) -> Unit,
+    installedVersion: String,
+    updateStatus: UpdateCheckResult,
+    onCheckUpdate: () -> Unit,
+    showStabilityTip: Boolean,
+    onShowStabilityTipAgain: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenTour: () -> Unit,
+    onAddTile: () -> Unit,
+    onClose: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            PinSettingCard(requirePin, onToggleRequirePin)
+
+            VersionCard(
+                installedVersion = installedVersion,
+                status = updateStatus,
+                onCheck = onCheckUpdate
+            )
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .airDropCardBorder(RoundedCornerShape(20.dp)),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column {
+                    SettingsRow(
+                        icon = Icons.Rounded.Bolt,
+                        title = stringResource(R.string.battery_tips),
+                        onClick = {
+                            if (showStabilityTip) {
+                                onOpenBatterySettings()
+                            } else {
+                                onShowStabilityTipAgain()
+                                onClose()
+                            }
+                        }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                        title = stringResource(R.string.tour_reopen),
+                        onClick = onOpenTour
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        SettingsRow(
+                            icon = Icons.Rounded.WifiTethering,
+                            title = stringResource(R.string.add_quick_tile),
+                            onClick = {
+                                onAddTile()
+                                onClose()
+                            }
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 

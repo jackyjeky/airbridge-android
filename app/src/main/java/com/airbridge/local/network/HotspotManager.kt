@@ -1,4 +1,4 @@
-﻿package com.airbridge.local.network
+package com.airbridge.local.network
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -56,7 +56,11 @@ class HotspotManager(private val context: Context) {
     suspend fun startHotspot(
         request: HotspotBandPreference = HotspotBandPreference.AUTO
     ): HotspotInfo {
+        val hadActive = reservation != null
         stopHotspot()
+        if (hadActive) {
+            delay(HOTSPOT_SETTLE_MS)
+        }
         lastFallback = null
         val wifiManager = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -120,8 +124,9 @@ class HotspotManager(private val context: Context) {
             "Hotspot",
             "startLocalOnlyHotspot • wifiEnabled=${wifiManager.isWifiEnabled}"
         )
+        val fallbackBefore = NetworkUtils.ipv4Bindings()
         val started = awaitLocalOnly(wifiManager)
-        return finishStarted(started, HotspotBandPreference.AUTO, before)
+        return finishStarted(started, HotspotBandPreference.AUTO, fallbackBefore)
     }
 
     /** The public 2-argument start, guarded and resumable. */

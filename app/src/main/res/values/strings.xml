@@ -231,4 +231,21 @@
     <string name="status_hotspot_fallback">5 GHz unavailable • using the stable hotspot • Scan QR 1 (Wi-Fi) then QR 2 (Browser) on the receiving device</string>
     <string name="use_24ghz">Can\'t see the Wi-Fi? Use 2.4 GHz</string>
     <string name="switching_24ghz">Switching to 2.4 GHz...</string>
+
+    <!-- Settings sheet, status pills, recent strip and band badges -->
+    <string name="settings_desc">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="net_ready_wifi">Local Wi-Fi • Ready for 1 QR</string>
+    <string name="net_ready_hotspot_5g">Offline Mode • Ready for 5 GHz Hotspot</string>
+    <string name="net_ready_hotspot">Offline Mode • Ready for Local Hotspot</string>
+    <string name="pin_on_chip">PIN On</string>
+    <string name="pill_zero_compression" formatted="false">0% Compression</string>
+    <string name="pill_no_app">No App</string>
+    <string name="pill_no_data" formatted="false">0% Data</string>
+    <string name="recent_transfer_label">Recent</string>
+    <string name="see_all">See all</string>
+    <string name="band_badge_5ghz">5 GHz Hotspot</string>
+    <string name="band_badge_24ghz">2.4 GHz Hotspot</string>
+    <string name="band_badge_local">Local Hotspot</string>
+    <string name="band_badge_wifi">Local Wi-Fi</string>
 </resources>

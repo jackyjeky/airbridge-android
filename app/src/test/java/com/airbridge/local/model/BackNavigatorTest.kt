@@ -15,6 +15,7 @@ class BackNavigatorTest {
         listOf(
             BackNavigator.resolve(TransferPhase.TRANSFERRING, historyOpen = true),
             BackNavigator.resolve(TransferPhase.WAITING_CONNECTION, diagnosticsOpen = true),
+            BackNavigator.resolve(TransferPhase.IDLE, settingsOpen = true),
             BackNavigator.resolve(TransferPhase.WAITING_APPROVAL, approvalDialogOpen = true),
             BackNavigator.resolve(TransferPhase.TRANSFERRING, stopDialogOpen = true),
             BackNavigator.resolve(TransferPhase.WAITING_CONNECTION, closeDialogOpen = true)

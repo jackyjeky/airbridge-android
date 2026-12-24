@@ -1,5 +1,6 @@
 package com.airbridge.local.ui.components
 
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -23,6 +24,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -67,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,10 +82,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -96,6 +103,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.R
+import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.BandStrategy
 import com.airbridge.local.model.HotspotNudge
@@ -112,6 +120,7 @@ import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
+import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.AppleAmber
 import com.airbridge.local.ui.theme.AppleRed
@@ -121,8 +130,10 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AirDropRadarRing(
@@ -348,62 +359,182 @@ private fun IosSuccessMark() {
     }
 }
 
-/** Up to three file cards fanned like the iOS share sheet, with a count badge. */
+/** Up to three file cards fanned like the iOS share sheet, showing real thumbnails when available. */
 @Composable
 private fun FileStack(files: List<SharedFileItem>) {
+    val context = LocalContext.current
     val shown = files.take(3)
+    val thumbnails by produceState<List<ImageBitmap?>>(
+        initialValue = List(shown.size) { null },
+        key1 = shown.map { it.id }
+    ) {
+        value = withContext(Dispatchers.IO) {
+            shown.map { item ->
+                if (!item.hasThumb) return@map null
+                runCatching {
+                    val bytes = FileResolver.generatePreviewThumbnail(context, item) ?: return@map null
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
     Box(
         modifier = Modifier
-            .width(120.dp)
-            .height(64.dp),
+            .width(138.dp)
+            .height(68.dp),
         contentAlignment = Alignment.Center
     ) {
         shown.forEachIndexed { index, _ ->
             val angle = when (shown.size) {
                 1 -> 0f
                 2 -> listOf(-8f, 8f)[index]
-                else -> listOf(-8f, 0f, 8f)[index]
+                else -> listOf(-9f, 0f, 9f)[index]
             }
+            val thumb = thumbnails.getOrNull(index)
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(54.dp)
                     .graphicsLayer {
                         rotationZ = angle
-                        translationX = (index - (shown.size - 1) / 2f) * 20f
-                        translationY = index * 2f
+                        translationX = (index - (shown.size - 1) / 2f) * 24f
+                        translationY = index * 1.5f
                     }
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(
-                        0.8.dp,
+                        1.dp,
                         MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(10.dp)
+                        RoundedCornerShape(12.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.InsertDriveFile,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                if (thumb != null) {
+                    Image(
+                        bitmap = thumb,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.InsertDriveFile,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+        if (files.size > 1) {
+            Surface(
+                shape = CircleShape,
+                color = AppleGreen,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-10).dp, y = (-2).dp)
+            ) {
+                Text(
+                    text = "${files.size}",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                 )
             }
         }
-        Surface(
-            shape = CircleShape,
-            color = AppleGreen,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = (-8).dp, y = (-4).dp)
+    }
+}
+
+@Composable
+private fun TransportBadge(isUsingHotspot: Boolean, band: HotspotBandPreference) {
+    val labelRes = when {
+        !isUsingHotspot -> R.string.band_badge_wifi
+        band == HotspotBandPreference.GHZ_5 -> R.string.band_badge_5ghz
+        band == HotspotBandPreference.GHZ_2_4 -> R.string.band_badge_24ghz
+        else -> R.string.band_badge_local
+    }
+    val tint = if (isUsingHotspot && band == HotspotBandPreference.GHZ_5) {
+        AppleGreen
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val textColor = if (isUsingHotspot && band == HotspotBandPreference.GHZ_5) {
+        successTextColor()
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = tint.copy(alpha = 0.13f)
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun CompactLiveHeader(
+    connected: Boolean,
+    isUsingHotspot: Boolean,
+    band: HotspotBandPreference,
+    statusMessage: String
+) {
+    val accent = if (connected) AppleGreen else MaterialTheme.colorScheme.primary
+    val pulse = rememberInfiniteTransition(label = "compact-pulse")
+    val ringScale by pulse.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "ring-scale"
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "${files.size}",
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-            )
+            Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .graphicsLayer {
+                            if (!connected) {
+                                scaleX = ringScale
+                                scaleY = ringScale
+                            }
+                        }
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.16f))
+                )
+                Icon(
+                    imageVector = Icons.Rounded.WifiTethering,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            TransportBadge(isUsingHotspot = isUsingHotspot, band = band)
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = statusMessage,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -663,27 +794,38 @@ fun ActiveSessionPanel(
                 .animateContentSize(AirBridgeMotion.snappy()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-        AirDropRadarRing(
-            phase = state.phase,
-            progress = state.progressFraction,
-            speedBytesPerSec = state.speedBytesPerSec,
-            connected = state.peerConnected
-        )
+        val pageUrl = state.serverUrl
+        val showingQr = state.phase == TransferPhase.WAITING_CONNECTION && pageUrl != null && showQr
+        if (showingQr) {
+            CompactLiveHeader(
+                connected = state.peerConnected,
+                isUsingHotspot = state.isUsingHotspot,
+                band = state.activeHotspotBand,
+                statusMessage = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) }
+            )
+        } else {
+            AirDropRadarRing(
+                phase = state.phase,
+                progress = state.progressFraction,
+                speedBytesPerSec = state.speedBytesPerSec,
+                connected = state.peerConnected
+            )
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+            Text(
+                text = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
 
         if ((state.phase == TransferPhase.WAITING_CONNECTION || state.phase == TransferPhase.WAITING_APPROVAL) &&
-            state.filesToSend.size > 1
+            state.filesToSend.isNotEmpty()
         ) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             FileStack(state.filesToSend)
         }
 
@@ -781,8 +923,15 @@ fun ActiveSessionPanel(
             )
         }
 
+        if (state.phase == TransferPhase.TRANSFERRING) {
+            Spacer(Modifier.height(6.dp))
+            TransportBadge(
+                isUsingHotspot = state.isUsingHotspot,
+                band = state.activeHotspotBand
+            )
+        }
         if (state.phase == TransferPhase.TRANSFERRING && state.totalBytes > 0L) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = "${formatFileSize(state.bytesTransferred)} / ${formatFileSize(state.totalBytes)}",
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -806,9 +955,8 @@ fun ActiveSessionPanel(
             }
         }
 
-        val pageUrl = state.serverUrl
         if (state.phase == TransferPhase.WAITING_CONNECTION && pageUrl != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
             if (state.pinRequired && state.sessionPin.isNotBlank()) {
                 Surface(
@@ -1051,35 +1199,50 @@ private fun HotspotStepSwitcher(
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
-                Text(
-                    text = stringResource(R.string.wifi_toggle_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(R.string.hotspot_credentials, hotspotInfo.ssid, hotspotInfo.password),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    onClick = { wifiDetailsOpen = true },
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.hotspot_credentials, hotspotInfo.ssid, hotspotInfo.password),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.after_connect_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(6.dp))
                 TextButton(
                     onClick = onShowLink,
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 40.dp)
                 ) {
                     Text(stringResource(R.string.already_connected), style = MaterialTheme.typography.labelSmall)
                 }
                 if (BandStrategy.shows24GhzLink(hotspotInfo.band)) {
                     TextButton(
                         onClick = onUse24Ghz,
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 40.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.use_24ghz),

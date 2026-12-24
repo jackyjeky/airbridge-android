@@ -8,12 +8,16 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.airbridge.local.model.StreamBuffers
+import com.airbridge.local.server.UploadRequest
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.OutputStream
 
 /** What one upload cost: bytes, disk time and network time. */
@@ -39,7 +43,7 @@ object MediaSaver {
         expectedBytes: Long = 0L
     ): Uri? = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
-        val safeMime = mimeType.ifBlank { "application/octet-stream" }
+        val safeMime = UploadRequest.resolveMimeType(null, mimeType.ifBlank { null }, safeName)
         // A full disk must fail before a single byte reaches MediaStore.
         StorageSpace.requireSpace(
             Environment.getExternalStorageDirectory(),
@@ -47,9 +51,39 @@ object MediaSaver {
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveWithMediaStoreApi29Plus(context, safeName, safeMime, channel, onBytesWritten, onStats)
+            saveWithMediaStoreApi29Plus(context, safeName, safeMime) { out ->
+                copyWithStats(channel, out, onBytesWritten, onStats)
+            }
         } else {
-            saveLegacyFile(context, safeName, safeMime, channel, onBytesWritten, onStats)
+            saveLegacyFile(context, safeName, safeMime) { out ->
+                copyWithStats(channel, out, onBytesWritten, onStats)
+            }
+        }
+    }
+
+    /** Saves an already-complete partial upload file directly without a coroutine channel bridge. */
+    suspend fun saveIncomingFile(
+        context: Context,
+        sourceFile: File,
+        fileName: String,
+        mimeType: String
+    ): Uri? = withContext(Dispatchers.IO) {
+        val safeName = sanitizeFileName(fileName)
+        val safeMime = UploadRequest.resolveMimeType(null, mimeType.ifBlank { null }, safeName)
+        StorageSpace.requireSpace(
+            Environment.getExternalStorageDirectory(),
+            sourceFile.length().coerceAtLeast(0L)
+        )
+
+        val copyBlock: suspend (OutputStream) -> Unit = { out ->
+            BufferedInputStream(FileInputStream(sourceFile), STREAM_BUFFER_SIZE).use { input ->
+                copyStream(input, out)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveWithMediaStoreApi29Plus(context, safeName, safeMime, copyBlock)
+        } else {
+            saveLegacyFile(context, safeName, safeMime, copyBlock)
         }
     }
 
@@ -58,9 +92,7 @@ object MediaSaver {
         context: Context,
         fileName: String,
         mimeType: String,
-        channel: ByteReadChannel,
-        onBytesWritten: (Long) -> Unit,
-        onStats: (SaveStats) -> Unit
+        writer: suspend (OutputStream) -> Unit
     ): Uri {
         val resolver = context.contentResolver
         val (collection, relativePath) = when {
@@ -79,13 +111,24 @@ object MediaSaver {
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
 
-        val uri = resolver.insert(collection, values)
-            ?: throw IllegalStateException("Gagal membuat entri MediaStore untuk $fileName")
+        val uri = if (collection != MediaStore.Downloads.EXTERNAL_CONTENT_URI) {
+            runCatching { resolver.insert(collection, values) }.getOrNull() ?: run {
+                val fallbackValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AirBridge")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fallbackValues)
+            }
+        } else {
+            resolver.insert(collection, values)
+        } ?: throw IllegalStateException("Gagal membuat entri MediaStore untuk $fileName")
 
         try {
             resolver.openOutputStream(uri)?.let { raw ->
                 BufferedOutputStream(raw, STREAM_BUFFER_SIZE).use { out ->
-                    copyWithStats(channel, out, onBytesWritten, onStats)
+                    writer(out)
                 }
             } ?: throw IllegalStateException("Tidak dapat membuka OutputStream untuk $fileName")
 
@@ -107,9 +150,7 @@ object MediaSaver {
         context: Context,
         fileName: String,
         mimeType: String,
-        channel: ByteReadChannel,
-        onBytesWritten: (Long) -> Unit,
-        onStats: (SaveStats) -> Unit
+        writer: suspend (OutputStream) -> Unit
     ): Uri {
         val baseDir = when {
             mimeType.startsWith("image/") -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
@@ -130,7 +171,7 @@ object MediaSaver {
         try {
             FileOutputStream(targetFile).use { raw ->
                 BufferedOutputStream(raw, STREAM_BUFFER_SIZE).use { out ->
-                    copyWithStats(channel, out, onBytesWritten, onStats)
+                    writer(out)
                 }
             }
         } catch (e: Exception) {
@@ -145,6 +186,16 @@ object MediaSaver {
             null
         )
         return Uri.fromFile(targetFile)
+    }
+
+    private fun copyStream(input: InputStream, out: OutputStream) {
+        val buffer = ByteArray(STREAM_BUFFER_SIZE)
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            if (read > 0) out.write(buffer, 0, read)
+        }
+        out.flush()
     }
 
     /** Copies the channel while timing the network read and the disk write apart. */

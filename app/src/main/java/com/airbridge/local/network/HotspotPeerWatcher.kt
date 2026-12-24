@@ -17,6 +17,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.net.BindException
 import java.net.ConnectException
 import java.net.DatagramPacket
 import java.net.InetAddress
@@ -81,10 +82,22 @@ class HotspotPeerWatcher(
             InMemoryNfcDiagnostics.record("Hotspot", "IP server tidak valid: deteksi dilewati")
             return
         }
+        val nif = interfaceFor(self)
+        val bindings = NetworkUtils.ipv4Bindings()
+        val wifiStaConnected = NetworkUtils.isConnectedToWifi(context)
+        if (!HotspotInterface.shouldRunPeerWatcher(self, nif?.name, wifiStaConnected, bindings)) {
+            InMemoryNfcDiagnostics.record(
+                "Hotspot",
+                "deteksi otomatis dilewati: interface=${nif?.name ?: "?"} wifiSta=$wifiStaConnected"
+            )
+            return
+        }
+        val activeNif = nif ?: return
+        val localIps = bindings.map { it.address }.toSet()
         acquireMulticastLock()
-        scope.launch { watchMulticast(self, "224.0.0.251", 5353, "mDNS", HotspotSignal.MDNS) }
-        scope.launch { watchMulticast(self, "239.255.255.250", 1900, "SSDP", HotspotSignal.SSDP) }
-        scope.launch { probeTcp(self) }
+        scope.launch { watchMulticast(self, activeNif, localIps, "224.0.0.251", 5353, "mDNS", HotspotSignal.MDNS) }
+        scope.launch { watchMulticast(self, activeNif, localIps, "239.255.255.250", 1900, "SSDP", HotspotSignal.SSDP) }
+        scope.launch { probeTcp(self, localIps) }
     }
 
     /** One lock for both passive listeners, held only while the watcher runs. */
@@ -121,15 +134,16 @@ class HotspotPeerWatcher(
         }
     }
 
-    /** One passive multicast listener: any packet from another host of our subnet. */
+    /** One passive multicast listener bound strictly to the SoftAP interface. */
     private fun watchMulticast(
         self: String,
+        nif: NetworkInterface,
+        localIps: Set<String>,
         groupIp: String,
         port: Int,
         label: String,
         signal: HotspotSignal
     ) {
-        val nif = interfaceFor(self)
         var socket: MulticastSocket? = null
         try {
             val group = InetAddress.getByName(groupIp)
@@ -137,15 +151,11 @@ class HotspotPeerWatcher(
                 reuseAddress = true
                 bind(InetSocketAddress(port))
                 soTimeout = 1000
-                if (nif != null) networkInterface = nif
+                networkInterface = nif
             }
             socket = sock
-            if (nif != null) {
-                sock.joinGroup(InetSocketAddress(group, port), nif)
-            } else {
-                sock.joinGroup(group)
-            }
-            InMemoryNfcDiagnostics.record("Hotspot", "$label bind OK (:$port)")
+            sock.joinGroup(InetSocketAddress(group, port), nif)
+            InMemoryNfcDiagnostics.record("Hotspot", "$label bind OK (:${port} @ ${nif.name})")
             val buffer = ByteArray(2048)
             while (!stopped && scope.isActive) {
                 val packet = DatagramPacket(buffer, buffer.size)
@@ -155,7 +165,7 @@ class HotspotPeerWatcher(
                     continue
                 }
                 val from = packet.address?.hostAddress ?: continue
-                if (!HotspotInterface.isPeerSource(from, self)) continue
+                if (from in localIps || !HotspotInterface.isPeerSource(from, self)) continue
                 InMemoryNfcDiagnostics.record("Hotspot", "$label dari ...${HotspotSubnet.lastOctet(from)}")
                 onSignal(signal)
                 return
@@ -168,26 +178,64 @@ class HotspotPeerWatcher(
         }
     }
 
-    /** A light sweep of the real subnet: an open port or an RST both count. */
-    private suspend fun probeTcp(self: String) {
+    /** One TCP connect bound strictly to [localAddr]; RST after bind proves a peer. */
+    private fun probeOnce(localAddr: InetAddress, ip: String): Boolean {
+        return Socket().use { sock ->
+            try {
+                sock.bind(InetSocketAddress(localAddr, 0))
+            } catch (_: BindException) {
+                return false
+            } catch (_: Exception) {
+                return false
+            }
+            try {
+                sock.connect(InetSocketAddress(ip, port), 150)
+                true
+            } catch (_: ConnectException) {
+                true // refused: the host answered with a RST
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    /**
+     * A light sweep of the real subnet: baselines hosts already reachable at
+     * t=0 so existing neighbors never cause a false QR 1 -> QR 2 jump.
+     */
+    private suspend fun probeTcp(self: String, localIps: Set<String>) {
+        val localAddr = runCatching { InetAddress.getByName(self) }.getOrNull() ?: return
         val gate = Semaphore(32)
-        val targets = HotspotSubnet.candidates(self).filter { HotspotInterface.isProbeable(it, self) }
+        val targets = HotspotSubnet.candidates(self)
+            .filter { it !in localIps && HotspotInterface.isProbeable(it, self) }
+        if (targets.isEmpty()) return
+
+        // Baseline sweep at t=0: ignore anything that already responds.
+        val baseline = Collections.synchronizedSet(mutableSetOf<String>())
+        coroutineScope {
+            targets.map { ip ->
+                launch {
+                    gate.withPermit {
+                        if (probeOnce(localAddr, ip)) baseline.add(ip)
+                    }
+                }
+            }.joinAll()
+        }
+        if (baseline.isNotEmpty()) {
+            InMemoryNfcDiagnostics.record("Hotspot", "TCP baseline skip=${baseline.size} host")
+        }
+        val activeTargets = targets.filterNot { it in baseline }
+        if (activeTargets.isEmpty()) return
+
+        delay(1200)
         while (!stopped) {
             val found = coroutineScope {
                 val hit = CompletableDeferred<String?>()
                 val sweepJob = launch {
-                    val jobs = targets.map { ip ->
+                    val jobs = activeTargets.map { ip ->
                         launch {
                             gate.withPermit {
-                                val responded = try {
-                                    Socket().use { it.connect(InetSocketAddress(ip, port), 150) }
-                                    true
-                                } catch (_: ConnectException) {
-                                    true // refused: the host answered with a RST
-                                } catch (_: Exception) {
-                                    false
-                                }
-                                if (responded) hit.complete(ip)
+                                if (probeOnce(localAddr, ip)) hit.complete(ip)
                             }
                         }
                     }

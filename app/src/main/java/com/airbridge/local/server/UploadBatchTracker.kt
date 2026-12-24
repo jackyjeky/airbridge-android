@@ -38,6 +38,15 @@ class UploadBatchTracker {
         }
     }
 
+    /** Counts a non-chunked file saved as part of a batch; explicit complete still closes it. */
+    @Synchronized
+    fun onSingleFileSaved(transferId: String): ChunkProgress {
+        val entry = entries.getOrPut(transferId) { Entry(expected = 1) }
+        if (entry.finished) return ChunkProgress.AlreadyFinished
+        entry.completed += 1
+        return ChunkProgress.InProgress(entry.completed, entry.expected)
+    }
+
     @Synchronized
     fun onExplicitComplete(transferId: String): Boolean {
         if (transferId.isBlank()) {

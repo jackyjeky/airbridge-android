@@ -34,4 +34,16 @@ class UploadRequestTest {
         assertEquals(-1L, UploadRequest.declaredSize("abc"))
         assertEquals(-1L, UploadRequest.declaredSize("-5"))
     }
+
+    @Test
+    fun ios_extensions_infer_media_mime_when_generic_or_missing() {
+        assertEquals("image/heic", UploadRequest.resolveMimeType("application/octet-stream", null, "IMG_1024.HEIC"))
+        assertEquals("image/heif", UploadRequest.resolveMimeType(null, "application/octet-stream", "photo.heif"))
+        assertEquals("video/quicktime", UploadRequest.resolveMimeType("application/octet-stream", null, "IMG_2048.MOV"))
+        assertEquals("image/x-adobe-dng", UploadRequest.resolveMimeType(null, null, "RAW_0001.DNG"))
+        assertEquals("video/mp4", UploadRequest.resolveMimeType("*/*", null, "clip.mp4"))
+        assertEquals("application/octet-stream", UploadRequest.resolveMimeType("application/octet-stream", null, "archive.bin"))
+        assertEquals("application/octet-stream", UploadRequest.resolveMimeType(null, null, "document.pdf"))
+        assertEquals("image/jpeg", UploadRequest.resolveMimeType("image/jpeg", null, "weird.mov"))
+    }
 }

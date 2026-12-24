@@ -159,4 +159,31 @@ class DownloadSelectionTest {
         assertNull(DownloadSelection.fileAt(files, Int.MAX_VALUE))
         assertNull(DownloadSelection.fileAt(emptyList<String>(), 0))
     }
+
+    @Test
+    fun select_by_ids_filters_preserving_order() {
+        val items = listOf("a", "b", "c", "d")
+        assertEquals(items, DownloadSelection.selectByIds(items, null) { it })
+        assertEquals(items, DownloadSelection.selectByIds(items, "  ") { it })
+        assertEquals(listOf("b", "d"), DownloadSelection.selectByIds(items, "d, b") { it })
+        assertEquals(emptyList<String>(), DownloadSelection.selectByIds(items, "x,y") { it })
+    }
+
+    @Test
+    fun active_download_tracker_handles_overlapping_streams_for_same_file() {
+        val tracker = ActiveDownloadTracker()
+        assertEquals(1, tracker.start("video"))
+        assertEquals(2, tracker.start("video"))
+        assertEquals(2, tracker.activeCount("video"))
+
+        assertEquals(1, tracker.finish("video"))
+        assertEquals(1, tracker.activeCount("video"))
+        assertEquals(0, tracker.finish("video"))
+        assertEquals(0, tracker.activeCount("video"))
+        assertEquals(0, tracker.finish("video"))
+
+        tracker.start("a")
+        tracker.reset()
+        assertEquals(0, tracker.totalActive)
+    }
 }

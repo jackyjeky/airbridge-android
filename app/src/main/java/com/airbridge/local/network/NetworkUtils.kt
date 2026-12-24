@@ -41,10 +41,10 @@ object NetworkUtils {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return out
             while (interfaces.hasMoreElements()) {
                 val iface = interfaces.nextElement()
-                if (iface.isLoopback) continue
+                if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
                 for (ia in iface.interfaceAddresses) {
                     val addr = ia.address
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
                         val ip = addr.hostAddress ?: continue
                         out.add(Ipv4Binding(iface.name, ip, ia.networkPrefixLength.toInt()))
                     }

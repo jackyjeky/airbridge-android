@@ -143,7 +143,7 @@ class WebAssetSecurityTest {
                 .containsMatchIn(html)
         )
         // A cached page or a backgrounded tab is still not a cancel.
-        assertTrue(html.contains("if (!event.persisted && transferActive) postCancel();"))
+        assertTrue(html.contains("if (!event.persisted && transferActive && !(IS_IOS && activeDirection === 'download')) postCancel();"))
     }
 
     @Test
@@ -159,7 +159,7 @@ class WebAssetSecurityTest {
         assertTrue(html.contains("navigator.sendBeacon"))
         assertTrue(html.contains("window.addEventListener('pagehide'"))
         // A cached page or a backgrounded tab is not a cancel.
-        assertTrue(html.contains("if (!event.persisted && transferActive) postCancel();"))
+        assertTrue(html.contains("if (!event.persisted && transferActive && !(IS_IOS && activeDirection === 'download')) postCancel();"))
         // A normal stream error stays a network error; only an abort or an
         // explicit /api/cancel marks the session cancelled.
         assertTrue(html.contains("xhr.onerror = () => { activeXhr = null; reject(new Error(t('localWifiLost'))); };"))
@@ -308,5 +308,53 @@ class WebAssetSecurityTest {
         assertTrue(html.contains("if (IS_IOS) {"))
         // The sequential option is hidden again outside iOS.
         assertTrue(html.contains("sequentialBox.classList.add('hidden')"))
+    }
+
+    @Test
+    fun ios_safari_transfer_guards_are_present() {
+        assertTrue(
+            Regex("async function startUpload\\(files\\) \\{[\\s\\S]{0,160}stopSessionWatch\\(\\);")
+                .containsMatchIn(html)
+        )
+        assertTrue(html.contains("function putChunkWithXhr("))
+        assertTrue(html.contains("await putChunkWithXhr("))
+        assertTrue(html.contains("xhr.upload.onprogress"))
+        assertTrue(
+            Regex("function startZipDownload\\(selectedIds\\) \\{[\\s\\S]*?triggerDownload\\(href\\);\\s*acquireWakeLock\\(\\);")
+                .containsMatchIn(html)
+        )
+        assertTrue(
+            Regex("document\\.getElementById\\('btnAccept'\\)\\.addEventListener[\\s\\S]*?triggerDownload\\(href\\);\\s*acquireWakeLock\\(\\);")
+                .containsMatchIn(html)
+        )
+        assertTrue(html.contains("id=\"btnRetryDownload\""))
+        assertTrue(html.contains("id=\"iosDoneTip\""))
+        listOf(
+            "iosTapDownloadHint",
+            "downloadAgain",
+            "iosDoneFileHint",
+            "iosDoneZipHint",
+            "downloadSelectedZipCount",
+            "downloadNextFile",
+            "confirmFinishNone",
+            "savingToAndroid",
+            "uploadRequestFailed",
+            "subsetZipDone"
+        ).forEach { key ->
+            assertTrue("missing key $key in en", dictionary.getJSONObject("en").has(key))
+            assertTrue("missing key $key in id", dictionary.getJSONObject("id").has(key))
+        }
+    }
+
+    @Test
+    fun ui_polish_elements_and_stats_are_present() {
+        assertTrue(html.contains("id=\"offerMediaGrid\""))
+        assertTrue(html.contains("id=\"doneStats\""))
+        assertTrue(html.contains("function revokeQueueThumbs()"))
+        assertTrue(html.contains("statsText: formatStats(totalSize, performance.now() - startTime)"))
+        listOf("doneStatsSummary", "durationSeconds", "durationMinutes").forEach { key ->
+            assertTrue("missing key $key in en", dictionary.getJSONObject("en").has(key))
+            assertTrue("missing key $key in id", dictionary.getJSONObject("id").has(key))
+        }
     }
 }

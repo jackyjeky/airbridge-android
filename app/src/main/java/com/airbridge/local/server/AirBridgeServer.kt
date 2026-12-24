@@ -45,7 +45,6 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.ByteWriteChannel
-import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,13 +60,16 @@ interface ServerCallbacks {
     fun getCurrentState(): TransferUiState
     fun onDownloadStarted(totalBytes: Long, fileName: String)
     fun onProgressDelta(deltaBytes: Long, fileName: String?)
-    fun onDownloadCompleted()
+    fun onDownloadCompleted(subset: Boolean = false, subsetTag: String? = null)
+    fun onDownloadAborted(failure: String?)
+    fun getLastSubsetTag(): String? = null
     fun onTransferDeclinedByPeer()
     fun onPeerCancelled()
     fun onIncomingUploadRequest(request: IncomingTransferRequest)
     fun getApprovalStatus(transferId: String): String
     fun onIncomingUploadStarted(fileName: String)
     fun onIncomingFileSaved(uri: Uri?)
+    fun onIncomingSingleFileCompleted(transferId: String)
     fun onIncomingBatchFileCompleted(transferId: String)
     fun onIncomingUploadCompleted(transferId: String = "")
     fun onPeerConnected(peerName: String)
@@ -552,6 +554,7 @@ class AirBridgeServer(
                                 put("speedBytesPerSec", st.speedBytesPerSec)
                                 put("currentFileName", st.currentFileName)
                                 put("finishedIds", JSONArray(callbacks.getFinishedFileIds()))
+                                put("lastSubsetTag", callbacks.getLastSubsetTag() ?: "")
                             }
                             call.respondText(json.toString(), ContentType.Application.Json)
                         }
@@ -635,37 +638,51 @@ class AirBridgeServer(
                             if (st.mode != TransferMode.SEND || files.isEmpty()) {
                                 return@get call.respond(HttpStatusCode.NotFound, msg(call, "No files to download", "Tidak ada file untuk diunduh"))
                             }
-                            files.firstOrNull { sourceState(it) != SourceState.OK }?.let { gone ->
+                            val selected = DownloadSelection.selectByIds(files, call.request.queryParameters["ids"]) { it.id }
+                            if (selected.isEmpty()) {
+                                return@get call.respond(HttpStatusCode.BadRequest, msg(call, "No matching files selected", "Tidak ada file pilihan yang cocok"))
+                            }
+                            val isSubset = selected.size < files.size
+                            val reqTag = call.request.queryParameters["t"]
+                            selected.firstOrNull { sourceState(it) != SourceState.OK }?.let { gone ->
                                 callbacks.onSourceMissing(gone.name)
                                 return@get call.respond(
                                     HttpStatusCode.Gone,
                                     sourceGone(call)
                                 )
                             }
-                            val totalSize = files.sumOf { it.size }
-                            val zipName = "AirBridge_${files.size}_Files.zip"
+                            val totalSize = selected.sumOf { it.size }
+                            val zipName = "AirBridge_${selected.size}_Files.zip"
                             callbacks.onDownloadStarted(totalSize, zipName)
                             call.response.header(
                                 HttpHeaders.ContentDisposition,
                                 DownloadNames.contentDisposition(zipName)
                             )
                             call.respondOutputStream(ContentType.Application.Zip) {
-                                withContext(Dispatchers.IO) {
-                                    val usedNames = HashSet<String>()
-                                    ZipOutputStream(BufferedOutputStream(this@respondOutputStream, streamBufferSize)).use { zipOut ->
-                                        for (item in files) {
-                                            StoredZip.putEntry(
-                                                zipOut,
-                                                ZipEntryNames.unique(item.name, usedNames),
-                                                { appContext.contentResolver.openInputStream(item.uri) }
-                                            ) { read ->
-                                                callbacks.onProgressDelta(read.toLong(), item.name)
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        val usedNames = HashSet<String>()
+                                        ZipOutputStream(BufferedOutputStream(this@respondOutputStream, streamBufferSize)).use { zipOut ->
+                                            for (item in selected) {
+                                                StoredZip.putEntry(
+                                                    zipOut,
+                                                    ZipEntryNames.unique(item.name, usedNames),
+                                                    { appContext.contentResolver.openInputStream(item.uri) }
+                                                ) { read ->
+                                                    callbacks.onProgressDelta(read.toLong(), item.name)
+                                                }
                                             }
+                                            zipOut.flush()
                                         }
-                                        zipOut.flush()
                                     }
+                                    callbacks.onDownloadCompleted(subset = isSubset, subsetTag = reqTag)
+                                } catch (e: CancellationException) {
+                                    callbacks.onDownloadAborted("CLIENT_CLOSED")
+                                    throw e
+                                } catch (e: Exception) {
+                                    callbacks.onDownloadAborted(e.javaClass.simpleName)
+                                    throw e
                                 }
-                                callbacks.onDownloadCompleted()
                             }
                         }
 
@@ -801,9 +818,10 @@ class AirBridgeServer(
                                 call.request.queryParameters["name"],
                                 System.currentTimeMillis()
                             )
-                            val mime = UploadRequest.mimeType(
+                            val mime = UploadRequest.resolveMimeType(
                                 call.request.headers[HttpHeaders.ContentType],
-                                call.request.queryParameters["mime"]
+                                call.request.queryParameters["mime"],
+                                fileName
                             )
                             val declared = UploadRequest.declaredSize(
                                 call.request.headers[UploadRequest.SIZE_HEADER]
@@ -841,6 +859,7 @@ class AirBridgeServer(
                                 )
                             }
                             callbacks.onIncomingFileSaved(savedUri)
+                            callbacks.onIncomingSingleFileCompleted(transferId)
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 
@@ -875,7 +894,11 @@ class AirBridgeServer(
                             }
                             val fingerprint = json.optString("fingerprint").take(120)
                             val fileName = json.optString("fileName", "airbridge_${System.currentTimeMillis()}")
-                            val mime = json.optString("mimeType", "application/octet-stream")
+                            val mime = UploadRequest.resolveMimeType(
+                                null,
+                                json.optString("mimeType").ifBlank { null },
+                                fileName
+                            )
                             val totalBytes = json.optLong("totalBytes", -1L)
                             val chunkSize = json.optInt("chunkSize", PartialUploads.CHUNK_SIZE)
                             if (fingerprint.isEmpty() || totalBytes <= 0L || chunkSize <= 0) {
@@ -944,14 +967,11 @@ class AirBridgeServer(
                                 return@post call.refuseUpload(it)
                             }
                             val saved = PartialUploads.complete(appContext, id) { file, name, mime ->
-                                val channel = file.inputStream().toByteReadChannel()
-                                MediaSaver.saveIncomingStream(
+                                MediaSaver.saveIncomingFile(
                                     context = appContext,
+                                    sourceFile = file,
                                     fileName = name,
-                                    mimeType = mime,
-                                    channel = channel,
-                                    onBytesWritten = {},
-                                    expectedBytes = file.length()
+                                    mimeType = mime
                                 )
                             }
                             if (saved == null) {

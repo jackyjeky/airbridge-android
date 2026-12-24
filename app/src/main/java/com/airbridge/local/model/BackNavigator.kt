@@ -33,13 +33,14 @@ object BackNavigator {
         tourSlide: Int = 0,
         historyOpen: Boolean = false,
         diagnosticsOpen: Boolean = false,
+        settingsOpen: Boolean = false,
         approvalDialogOpen: Boolean = false,
         stopDialogOpen: Boolean = false,
         closeDialogOpen: Boolean = false
     ): BackAction = when {
         // The tour pages back through its slides before it closes.
         tourOpen && tourSlide > 0 -> BackAction.PREVIOUS_TOUR_SLIDE
-        tourOpen || historyOpen || diagnosticsOpen ||
+        tourOpen || historyOpen || diagnosticsOpen || settingsOpen ||
             approvalDialogOpen || stopDialogOpen || closeDialogOpen -> BackAction.DISMISS_OVERLAY
         // A finished session keeps its card until Back returns to Idle.
         phase == TransferPhase.COMPLETED ||

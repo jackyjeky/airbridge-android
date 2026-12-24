@@ -103,7 +103,7 @@
       border: 1px solid var(--card-border);
       backdrop-filter: blur(32px) saturate(180%);
       -webkit-backdrop-filter: blur(32px) saturate(180%);
-      box-shadow: var(--shadow);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       overflow: hidden;
       animation: popIn 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
     }
@@ -414,6 +414,10 @@
       background: var(--surface-sub);
       color: var(--text-primary);
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
 
     .dropzone {
@@ -646,6 +650,92 @@
     .pay-check path { animation-delay: 0.35s; }
     @keyframes draw { to { stroke-dashoffset: 0; } }
 
+    .icon-svg {
+      width: 26px;
+      height: 26px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .btn-icon-svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .media-collage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .media-tile {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--surface-sub);
+      aspect-ratio: 4 / 3;
+    }
+    .media-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-more {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .queue-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      overflow: hidden;
+      background: var(--surface-sub);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+    .queue-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .done-stats {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-sub);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -664,7 +754,7 @@
   <div class="airdrop-card" id="mainCard">
     <!-- Loading State -->
     <div id="viewLoading" class="card-body">
-      <div class="pulse-radar">◎</div>
+      <div class="pulse-radar"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.5 16.5a6.4 6.4 0 0 1 0-9"/><path d="M16.5 7.5a6.4 6.4 0 0 1 0 9"/><path d="M4.5 19.5a10.6 10.6 0 0 1 0-15"/><path d="M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg></div>
       <h1 class="card-title" data-i18n="connectingTitle">Connecting AirBridge…</h1>
       <p class="card-subtitle" data-i18n="connectingSub">Opening a direct connection to the Android device.</p>
     </div>
@@ -691,7 +781,7 @@
         <div class="preview-box" id="previewBox">
           <img id="previewImg" class="preview-img hidden" alt="Preview" data-i18n-alt="previewAlt" />
           <div id="previewPlaceholder" style="padding: 20px;">
-            <div class="icon-circle">📄</div>
+            <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
             <div id="previewFileName" style="font-weight: 600; font-size: 14px; word-break: break-word;"></div>
           </div>
         </div>
@@ -701,6 +791,7 @@
           <span class="chip green" data-i18n="zeroCompression">0% Compression • Original</span>
         </div>
 
+        <div class="media-collage hidden" id="offerMediaGrid"></div>
         <button class="btn-primary hidden" id="btnIosZipPrimary" data-i18n="downloadAllZip">Download All (ZIP • 0% Compression)</button>
         <div class="tip-note hidden" id="iosZipNote" data-i18n="iosZipNote">One Safari confirmation • original quality. When it's done, tap the .zip file in the Files app to extract it.</div>
         <div class="file-list hidden" id="offerFileList"></div>
@@ -741,13 +832,14 @@
         <input type="file" id="fileInputMedia" accept="image/*,video/*" multiple class="hidden" />
 
         <div class="dropzone" id="dropzoneMedia">
-          <div class="icon-circle">🖼️</div>
+          <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></svg></div>
           <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;" data-i18n="pickMedia">Pick Photos &amp; Videos</div>
           <div style="font-size: 13px; color: var(--text-secondary);" data-i18n="pickMediaSub">You can pick many at once</div>
         </div>
 
-        <button class="btn-secondary" id="btnPickFiles" data-i18n="pickFiles">
-          📁 Pick Other Files (RAW / Documents)
+        <button class="btn-secondary" id="btnPickFiles">
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span data-i18n="pickFiles">Pick Other Files (RAW / Documents)</span>
         </button>
 
         <div class="file-list hidden" id="selectedFileList"></div>
@@ -768,7 +860,7 @@
     <!-- WAITING APPROVAL (iPhone -> Android) -->
     <div id="viewWaitingApproval" class="hidden card-body">
       <div class="airdrop-kicker" data-i18n="waitingKicker">Waiting for Approval</div>
-      <div class="pulse-radar">📡</div>
+      <div class="pulse-radar"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.5 16.5a6.4 6.4 0 0 1 0-9"/><path d="M16.5 7.5a6.4 6.4 0 0 1 0 9"/><path d="M4.5 19.5a10.6 10.6 0 0 1 0-15"/><path d="M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg></div>
       <h1 class="card-title" id="waitingTitle" data-i18n="waitingTitleDefault">Waiting for the device…</h1>
       <p class="card-subtitle" id="waitingSubtitle" data-i18n="waitingSubDefault">Tap "Accept" on the Android screen to start sending.</p>
     </div>
@@ -789,6 +881,7 @@
       <h1 class="card-title" id="progressTitle" data-i18n="progressTitleDefault">Transferring…</h1>
       <p class="card-subtitle" id="progressDetail" data-i18n="progressDetailDefault">Keep the screen on while the transfer runs.</p>
       <div class="stream-shimmer"></div>
+      <button class="btn-secondary hidden" id="btnRetryDownload" data-i18n="downloadAgain">Download Again</button>
       <button class="btn-secondary hidden" id="btnResumeUpload" data-i18n="resumeUpload">Resume Upload</button>
       <button class="btn-secondary hidden" id="btnCancelTransfer" data-i18n="cancelTransfer">Cancel</button>
     </div>
@@ -798,6 +891,8 @@
       <div class="check-done" id="doneIcon">✓</div>
       <h1 class="card-title" id="doneTitle" data-i18n="doneTitleDefault">Transfer Complete</h1>
       <p class="card-subtitle" id="doneSubtitle" data-i18n="doneSubDefault">The file is saved intact, with no quality loss.</p>
+      <div class="done-stats hidden" id="doneStats"></div>
+      <div class="tip-note hidden" id="iosDoneTip" style="margin-bottom: 14px;"></div>
       <button class="btn-primary" id="btnReset" data-i18n="reset">Send / Check Again</button>
     </div>
   </div>
@@ -837,7 +932,7 @@
       "downloadAsZip": "Download as ZIP (0% compression)",
       "downloadSelected": "Download Selected",
       "sequentialSummary": "Download one at a time automatically",
-      "safariDownloadNote": "Safari asks for a Download permission for each file.",
+      "safariDownloadNote": "Tap Download on each file above, or use the button below one tap per file.",
       "downloadSequential": "Download in Sequence",
       "close": "Close",
       "accept": "Accept",
@@ -847,7 +942,7 @@
       "deviceName": "Device name",
       "pickMedia": "Pick Photos & Videos",
       "pickMediaSub": "You can pick many at once",
-      "pickFiles": "📁 Pick Other Files (RAW / Documents)",
+      "pickFiles": "Pick Other Files (RAW / Documents)",
       "sendNow": "Send Now",
       "iosTipTitle": "Full-resolution tip for iOS:",
       "iosTipBody": "In the iPhone photo picker, tap Options (bottom corner) then choose Current to send the raw HEIC/ProRAW format without Safari conversion.",
@@ -928,7 +1023,20 @@
       "pinFourDigits": "A 4-digit PIN.",
       "etaSeconds": "~{s}s left",
       "etaMinutes": "~{m}m {s}s left",
-      "etaHours": "~{h}h {m}m left"
+      "etaHours": "~{h}h {m}m left",
+      "iosTapDownloadHint": "Tap \"Download\" in the Safari popup to begin…",
+      "downloadAgain": "Download Again",
+      "iosDoneFileHint": "Saved to Safari Downloads (↓) / Files app. To add to Photos, open the file → Share → Save Image/Video.",
+      "iosDoneZipHint": "Saved to Files → Downloads. Tap the .zip to extract, then select photos/videos → Share → Save to Photos.",
+      "downloadSelectedZipCount": "Download Selected ({n} • ZIP)",
+      "downloadNextFile": "Download Next ({done}/{n})",
+      "confirmFinishNone": "No files downloaded yet — tap Done again to close the session.",
+      "savingToAndroid": "Saving {name} to Android storage…",
+      "uploadRequestFailed": "Upload request failed ({status})",
+      "subsetZipDone": "{n} selected files downloaded as ZIP.",
+      "doneStatsSummary": "{size} in {time} • {speed}/s",
+      "durationSeconds": "{s}s",
+      "durationMinutes": "{m}m {s}s"
     },
     "id": {
       "pageTitle": "AirBridge • Transfer Lokal",
@@ -949,7 +1057,7 @@
       "downloadAsZip": "Unduh sebagai ZIP (0% kompresi)",
       "downloadSelected": "Unduh Pilihan",
       "sequentialSummary": "Unduh satu per satu otomatis",
-      "safariDownloadNote": "Safari meminta izin Unduh untuk tiap file.",
+      "safariDownloadNote": "Ketuk Unduh di tiap file di atas, atau pakai tombol di bawah sekali ketuk per file.",
       "downloadSequential": "Unduh Berurutan",
       "close": "Tutup",
       "accept": "Terima",
@@ -959,7 +1067,7 @@
       "deviceName": "Nama perangkat",
       "pickMedia": "Pilih Foto & Video",
       "pickMediaSub": "Bisa pilih banyak sekaligus",
-      "pickFiles": "📁 Pilih File Lain (RAW / Dokumen)",
+      "pickFiles": "Pilih File Lain (RAW / Dokumen)",
       "sendNow": "Kirim Sekarang",
       "iosTipTitle": "Tips Resolusi Penuh iOS:",
       "iosTipBody": "Di pemilih foto iPhone, tap Options (pojok bawah) lalu pilih Current jika ingin mengirim format HEIC/ProRAW mentah tanpa konversi Safari.",
@@ -1040,7 +1148,20 @@
       "pinFourDigits": "PIN 4 digit.",
       "etaSeconds": "~{s} dtk lagi",
       "etaMinutes": "~{m} mnt {s} dtk lagi",
-      "etaHours": "~{h} jam {m} mnt lagi"
+      "etaHours": "~{h} jam {m} mnt lagi",
+      "iosTapDownloadHint": "Ketuk \"Unduh\" pada pop-up Safari untuk memulai…",
+      "downloadAgain": "Unduh Lagi",
+      "iosDoneFileHint": "Tersimpan di Unduhan Safari (↓) / aplikasi Files. Untuk masuk ke Foto, buka file → Bagikan → Simpan Gambar/Video.",
+      "iosDoneZipHint": "Tersimpan di Files → Downloads. Ketuk .zip untuk ekstrak, lalu pilih foto/video → Bagikan → Simpan ke Foto.",
+      "downloadSelectedZipCount": "Unduh Pilihan ({n} • ZIP)",
+      "downloadNextFile": "Unduh Berikutnya ({done}/{n})",
+      "confirmFinishNone": "Belum ada file diunduh — ketuk Selesai lagi untuk menutup sesi.",
+      "savingToAndroid": "Menyimpan {name} ke penyimpanan Android…",
+      "uploadRequestFailed": "Permintaan kirim gagal ({status})",
+      "subsetZipDone": "{n} file pilihan diunduh sebagai ZIP.",
+      "doneStatsSummary": "{size} dalam {time} • {speed}/s",
+      "durationSeconds": "{s} dtk",
+      "durationMinutes": "{m} mnt {s} dtk"
     }
   }
   </script>
@@ -1080,6 +1201,39 @@
     let activeFetch = null;
     let transferActive = false;
     let progressFailures = 0;
+    let activeDirection = '';
+    let lastDownloadHref = '';
+    let retryHintTimer = null;
+    let finishConfirmArmed = false;
+    let uploadCancelledByUser = false;
+    let progressOpts = {};
+    let doneOpts = {};
+    let queueThumbUrls = [];
+
+    function revokeQueueThumbs() {
+      queueThumbUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
+      queueThumbUrls = [];
+    }
+
+    function formatDuration(ms) {
+      const sec = Math.max(0.1, ms / 1000);
+      if (sec < 60) {
+        const label = sec < 10 ? sec.toFixed(1).replace('.', DECIMAL_SEP) : String(Math.round(sec));
+        return t('durationSeconds', { s: label });
+      }
+      const totalSec = Math.round(sec);
+      return t('durationMinutes', { m: Math.floor(totalSec / 60), s: totalSec % 60 });
+    }
+
+    function formatStats(bytes, elapsedMs) {
+      if (!bytes || bytes <= 0 || !elapsedMs || elapsedMs <= 0) return '';
+      const sec = Math.max(0.1, elapsedMs / 1000);
+      return t('doneStatsSummary', {
+        size: formatBytes(bytes),
+        time: formatDuration(elapsedMs),
+        speed: formatBytes(bytes / sec)
+      });
+    }
 
     // The PIN goes in a header for fetches, and in the URL for plain downloads
     // (an <a> cannot send a header).
@@ -1177,6 +1331,7 @@
       sessionWatchFailures = 0;
       sessionEndedShown = false;
       sessionWatchTimer = setInterval(async () => {
+        if (document.visibilityState === 'hidden') return;
         try {
           const r = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
           if (!r.ok) {
@@ -1201,21 +1356,27 @@
       sessionEndedShown = true;
       stopSessionWatch();
       if (transferActive) { cancelTransfer(message || t('sessionCancelledByPeer')); return; }
+      doneOpts = { sessionClosed: true };
       showDone('⚠️', t('sessionClosedTitle'), message || t('sessionClosedSub'), true);
     }
 
     function cancelTransfer(message) {
       if (!transferActive && pollTimer === null) return;
+      uploadCancelledByUser = true;
       transferActive = false;
+      activeDirection = '';
+      if (retryHintTimer) { clearTimeout(retryHintTimer); retryHintTimer = null; }
       abortActiveTransfer();
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
       releaseWakeLock();
       document.getElementById('btnCancelTransfer')?.classList.add('hidden');
       document.getElementById('btnResumeUpload')?.classList.add('hidden');
+      document.getElementById('btnRetryDownload')?.classList.add('hidden');
       const n = document.querySelectorAll('#offerFileList .file-row').length;
       const done = doneOfferRows();
       const detail = done > 0 ? t('filesFinishedPartial', { done, n }) : '';
+      doneOpts = { sessionClosed: true };
       showDone(
         '✕',
         t('sessionCancelled'),
@@ -1268,9 +1429,12 @@
       } catch (_) {}
     }
 
-    // Coming back to the tab during a transfer takes the lock again.
+    // Coming back to the tab during a transfer takes the lock again and clears suspended watch failures.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && pollTimer) acquireWakeLock();
+      if (document.visibilityState === 'visible') {
+        sessionWatchFailures = 0;
+        if (pollTimer) acquireWakeLock();
+      }
     });
 
     function releaseWakeLock() {
@@ -1301,6 +1465,7 @@
           return;
         }
         if (sessionInfo.phase === 'declined') {
+          doneOpts = { sessionClosed: true };
           showDone('✕', t('declinedTitle'), t('declinedSub'), true);
           return;
         }
@@ -1321,6 +1486,7 @@
     function renderReceiveOffer(dev, info) {
       // A fresh offer starts clean: a previous finished run must not block polling.
       offerComplete = false;
+      finishConfirmArmed = false;
       if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
       const files = info.files || [];
       document.getElementById('offerTitle').textContent = t('shareTitle', { device: dev });
@@ -1340,16 +1506,19 @@
         // Several files: the compact summary and the list come first, no big preview.
         document.getElementById('previewBox').classList.add('hidden');
       } else if (firstThumb) {
+        document.getElementById('previewBox').classList.remove('hidden');
         previewImg.src = withPin(API + '/api/thumb/' + encodeURIComponent(firstThumb.id) + '?t=' + Date.now());
         previewImg.classList.remove('hidden');
         placeholder.classList.add('hidden');
       } else {
+        document.getElementById('previewBox').classList.remove('hidden');
         previewImg.classList.add('hidden');
         placeholder.classList.remove('hidden');
         document.getElementById('previewFileName').textContent = countLabel;
       }
 
       const listEl = document.getElementById('offerFileList');
+      const mediaGrid = document.getElementById('offerMediaGrid');
       const note = document.getElementById('multiDownloadNote');
       const zipButton = document.getElementById('btnZipDownload');
       const allButton = document.getElementById('btnDownloadAll');
@@ -1358,10 +1527,44 @@
       const iosZipNote = document.getElementById('iosZipNote');
       const sequentialBox = document.getElementById('sequentialBox');
       listEl.replaceChildren();
+      if (mediaGrid) {
+        mediaGrid.replaceChildren();
+        const thumbFiles = files.filter(f => f.hasThumb);
+        if (files.length > 1 && thumbFiles.length >= 2) {
+          const shown = thumbFiles.slice(0, 4);
+          shown.forEach((f, idx) => {
+            const tile = document.createElement('div');
+            tile.className = 'media-tile';
+            const img = document.createElement('img');
+            img.src = withPin(API + '/api/thumb/' + encodeURIComponent(f.id) + '?t=' + Date.now());
+            img.alt = '';
+            img.loading = 'lazy';
+            img.addEventListener('error', () => {
+              img.remove();
+              tile.style.display = 'flex';
+              tile.style.alignItems = 'center';
+              tile.style.justifyContent = 'center';
+              tile.append(fileIcon());
+            });
+            tile.append(img);
+            if (idx === 3 && thumbFiles.length > 4) {
+              const more = document.createElement('div');
+              more.className = 'media-more';
+              more.textContent = '+' + (thumbFiles.length - 4);
+              tile.append(more);
+            }
+            mediaGrid.append(tile);
+          });
+          mediaGrid.classList.remove('hidden');
+        } else {
+          mediaGrid.classList.add('hidden');
+        }
+      }
       if (files.length > 1) {
         files.forEach((f, i) => listEl.append(buildOfferRow(f, i)));
         listEl.classList.remove('hidden');
         updateSelectedButton();
+        updateSequentialButton();
         if (IS_IOS) {
           // One Safari confirmation for everything; the file list stays secondary.
           iosZipPrimary.classList.remove('hidden');
@@ -1468,6 +1671,30 @@
       return svg;
     }
 
+    /** A small inline SVG video icon, built from DOM nodes only. */
+    function videoIcon() {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'file-icon');
+      svg.setAttribute('aria-hidden', 'true');
+      const body = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      body.setAttribute('x', '3');
+      body.setAttribute('y', '6');
+      body.setAttribute('width', '13');
+      body.setAttribute('height', '12');
+      body.setAttribute('rx', '2.5');
+      const lens = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      lens.setAttribute('d', 'M16 10l5-3v10l-5-3z');
+      [body, lens].forEach(p => {
+        p.setAttribute('fill', 'none');
+        p.setAttribute('stroke', 'currentColor');
+        p.setAttribute('stroke-width', '1.6');
+        p.setAttribute('stroke-linejoin', 'round');
+        svg.append(p);
+      });
+      return svg;
+    }
+
     function fileKind(name, mime) {
       const ext = (name.split('.').pop() || '').toUpperCase();
       if (ext && ext !== name.toUpperCase() && ext.length <= 5) return ext;
@@ -1489,11 +1716,26 @@
       const chosen = rows.filter(r => r.querySelector('.file-pick')?.checked).length;
       const btn = document.getElementById('btnDownloadSelected');
       btn.classList.toggle('hidden', chosen === 0 || rows.length < 2);
-      if (chosen > 0) btn.textContent = t('downloadSelectedCount', { n: chosen });
+      if (chosen > 0) {
+        btn.textContent = t(IS_IOS ? 'downloadSelectedZipCount' : 'downloadSelectedCount', { n: chosen });
+      }
+    }
+
+    function updateSequentialButton() {
+      const btn = document.getElementById('btnDownloadSequential');
+      if (!btn) return;
+      if (!IS_IOS) {
+        btn.textContent = t('downloadSequential');
+        return;
+      }
+      const n = offerRows().length;
+      const done = doneOfferRows();
+      btn.textContent = t('downloadNextFile', { done, n });
     }
 
     function renderSendPicker(dev) {
       document.getElementById('sendTargetTitle').textContent = t('sendTo', { device: dev });
+      revokeQueueThumbs();
       selectedFiles = [];
       renderSelectedList();
       startSessionWatch();
@@ -1501,6 +1743,7 @@
     }
 
     function renderSelectedList() {
+      revokeQueueThumbs();
       const listEl = document.getElementById('selectedFileList');
       const btnUpload = document.getElementById('btnStartUpload');
       if (selectedFiles.length === 0) {
@@ -1512,6 +1755,30 @@
       listEl.replaceChildren(...selectedFiles.map(f => {
         const row = document.createElement('div');
         row.className = 'file-row';
+        const thumb = document.createElement('div');
+        thumb.className = 'queue-thumb';
+        const isImg = /^image\//i.test(f.type || '') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name || '');
+        const isVid = /^video\//i.test(f.type || '') || /\.(mp4|mov|m4v|mkv|webm|3gp)$/i.test(f.name || '');
+        if (isImg) {
+          try {
+            const url = URL.createObjectURL(f);
+            queueThumbUrls.push(url);
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = '';
+            img.addEventListener('error', () => {
+              img.remove();
+              thumb.append(fileIcon());
+            });
+            thumb.append(img);
+          } catch (_) {
+            thumb.append(fileIcon());
+          }
+        } else if (isVid) {
+          thumb.append(videoIcon());
+        } else {
+          thumb.append(fileIcon());
+        }
         const name = document.createElement('span');
         name.className = 'file-name';
         name.textContent = f.name;
@@ -1528,7 +1795,7 @@
           selectedFiles = selectedFiles.filter(item => fingerprintOf(item) !== key);
           renderSelectedList();
         });
-        row.append(name, size, remove);
+        row.append(thumb, name, size, remove);
         return row;
       }));
       listEl.classList.remove('hidden');
@@ -1538,8 +1805,13 @@
 
     function showDone(icon, title, subtitle, isError) {
       stopSessionWatch();
+      revokeQueueThumbs();
       releaseWakeLock();
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (retryHintTimer) { clearTimeout(retryHintTimer); retryHintTimer = null; }
+      document.getElementById('btnRetryDownload')?.classList.add('hidden');
+      const opts = doneOpts || {};
+      doneOpts = {};
       const iconEl = document.getElementById('doneIcon');
       if (isError) {
         iconEl.textContent = '✕';
@@ -1553,6 +1825,26 @@
       }
       document.getElementById('doneTitle').textContent = title;
       document.getElementById('doneSubtitle').textContent = subtitle;
+      const statsEl = document.getElementById('doneStats');
+      if (statsEl) {
+        if (!isError && opts.statsText) {
+          statsEl.textContent = opts.statsText;
+          statsEl.classList.remove('hidden');
+        } else {
+          statsEl.classList.add('hidden');
+        }
+      }
+      const iosDoneTip = document.getElementById('iosDoneTip');
+      if (iosDoneTip) {
+        if (!isError && IS_IOS && opts.downloadKind) {
+          iosDoneTip.textContent = opts.downloadKind === 'zip' ? t('iosDoneZipHint') : t('iosDoneFileHint');
+          iosDoneTip.classList.remove('hidden');
+        } else {
+          iosDoneTip.classList.add('hidden');
+        }
+      }
+      const btnReset = document.getElementById('btnReset');
+      if (btnReset) btnReset.classList.toggle('hidden', opts.sessionClosed === true);
       showView('viewDone');
       if (isError) document.body.dataset.state = 'error';
     }
@@ -1561,17 +1853,41 @@
     function startProgressPolling(doneMessage) {
       stopSessionWatch();
       if (pollTimer) clearInterval(pollTimer);
+      if (retryHintTimer) { clearTimeout(retryHintTimer); retryHintTimer = null; }
+      const opts = progressOpts || {};
+      progressOpts = {};
       let smoothSpeed = 0;
       let lastPct = 0;
+      let sawBytes = false;
+      let sawTransferring = false;
+      let startedAt = 0;
+      let lastTotalBytes = 0;
       transferActive = true;
       progressFailures = 0;
+      const retryBtn = document.getElementById('btnRetryDownload');
+      retryBtn?.classList.add('hidden');
       document.getElementById('btnCancelTransfer')?.classList.remove('hidden');
+      retryHintTimer = setTimeout(() => {
+        if (transferActive && !sawBytes && !document.getElementById('viewProgress').classList.contains('hidden')) {
+          retryBtn?.classList.remove('hidden');
+        }
+      }, 4000);
       const finish = () => {
         transferActive = false;
+        activeDirection = '';
+        if (retryHintTimer) { clearTimeout(retryHintTimer); retryHintTimer = null; }
+        retryBtn?.classList.add('hidden');
         document.getElementById('btnCancelTransfer')?.classList.add('hidden');
         if (pollTimer) clearInterval(pollTimer);
         pollTimer = null;
+        if (opts.onSubsetReturn) {
+          releaseWakeLock();
+          opts.onSubsetReturn();
+          return;
+        }
         setRingProgress(100, 0);
+        const statsText = formatStats(lastTotalBytes, startedAt > 0 ? performance.now() - startedAt : 0);
+        doneOpts = { sessionClosed: true, downloadKind: opts.isZip ? 'zip' : 'file', statsText };
         setTimeout(() => showDone('✓', t('done'), doneMessage, false), 350);
       };
       pollTimer = setInterval(async () => {
@@ -1585,23 +1901,44 @@
               cancelTransfer(t('sessionCancelledByPeer'));
             } else {
               transferActive = false;
+              activeDirection = '';
+              doneOpts = { sessionClosed: true };
               showDone('⚠️', t('connectionClosedTitle'), t('connectionClosedSub'), true);
             }
             return;
           }
           const st = await r.json();
           progressFailures = 0;
+          if (st.phase === 'TRANSFERRING') sawTransferring = true;
+          const bytes = st.bytesTransferred || 0;
+          if (st.totalBytes > 0) lastTotalBytes = st.totalBytes;
+          if (bytes > 0) {
+            if (!sawBytes) startedAt = performance.now();
+            sawBytes = true;
+            if (retryHintTimer) { clearTimeout(retryHintTimer); retryHintTimer = null; }
+            retryBtn?.classList.add('hidden');
+          }
           const total = st.totalBytes || 1;
-          const pct = Math.max(0, Math.min(100, (st.bytesTransferred / total) * 100));
+          const pct = Math.max(0, Math.min(100, (bytes / total) * 100));
           lastPct = pct;
           setRingProgress(pct, st.speedBytesPerSec || 0);
           const speed = st.speedBytesPerSec || 0;
           smoothSpeed = smoothSpeed > 0 ? smoothSpeed * 0.8 + speed * 0.2 : speed;
-          const eta = formatEta(Math.max(0, (st.totalBytes || 0) - (st.bytesTransferred || 0)), smoothSpeed);
-          document.getElementById('progressDetail').textContent =
-            `${formatBytes(st.bytesTransferred)} / ${formatBytes(st.totalBytes)}` + (eta ? ` • ${eta}` : '');
+          const eta = formatEta(Math.max(0, (st.totalBytes || 0) - bytes), smoothSpeed);
+          if (bytes > 0) {
+            document.getElementById('progressDetail').textContent =
+              `${formatBytes(bytes)} / ${formatBytes(st.totalBytes)}` + (eta ? ` • ${eta}` : '');
+          }
           if (st.phase === 'CANCELLED') { cancelTransfer(t('sessionCancelledByPeer')); return; }
           if (st.phase === 'COMPLETED') finish();
+          if (opts.onSubsetReturn) {
+            if (opts.subsetTag && st.lastSubsetTag === opts.subsetTag) {
+              finish();
+            } else if (sawTransferring && st.phase === 'WAITING_CONNECTION') {
+              if (retryHintTimer) { clearTimeout(retryHintTimer); retryHintTimer = null; }
+              retryBtn?.classList.remove('hidden');
+            }
+          }
         } catch (_) {
           // A dropped connection mid-transfer: after a few tries, stop cleanly.
           progressFailures += 1;
@@ -1658,12 +1995,16 @@
         });
       const n = offerRows().length;
       if (kind === 'done') {
+        doneOpts = { sessionClosed: true, downloadKind: 'file' };
         showDone('✓', t('allFilesDownloaded', { n }), t('sessionDoneSub'), false);
       } else if (kind === 'cancelled') {
+        doneOpts = { sessionClosed: true };
         showDone('✕', t('sessionCancelled'), t('sessionCancelledByPeer'), true);
       } else if (kind === 'partial') {
+        doneOpts = { sessionClosed: true };
         showDone('⚠️', t('sessionClosedTitle'), t('sessionClosedPartial', { done: doneOfferRows(), n }), true);
       } else {
+        doneOpts = { sessionClosed: true };
         showDone('⚠️', t('connectionClosedTitle'), t('connectionClosedSub'), true);
       }
     }
@@ -1684,6 +2025,7 @@
             offerRows().forEach(row => {
               if (done.has(row.dataset.fileId)) setRowStatus(row, t('finishedCheck'), 'done');
             });
+            updateSequentialButton();
           }
         } catch (_) {
           statusOk = false;
@@ -1705,9 +2047,10 @@
     // Downloads the given rows one after another, ~700 ms apart.
     async function downloadRows(rows) {
       if (!rows.length) return;
-      await acquireWakeLock();
+      acquireWakeLock();
       startOfferStatusPolling();
       for (const row of rows) {
+        row.dataset.attempted = '1';
         setRowStatus(row, t('downloading'), 'downloading');
         triggerDownload(row.querySelector('a.file-get').href);
         await sleep(700);
@@ -1720,20 +2063,32 @@
     document.getElementById('btnAccept').addEventListener('click', async () => {
       const files = sessionInfo?.files || [];
       if (files.length > 1) {
+        if (doneOfferRows() === 0 && !offerStatusTimer && !finishConfirmArmed) {
+          finishConfirmArmed = true;
+          toast(t('confirmFinishNone'));
+          return;
+        }
         // The receiver is done, even if only some files were taken.
         try {
           await fetch(API + '/finish', { method: 'POST', headers: authHeaders() });
         } catch (_) {}
+        doneOpts = { sessionClosed: true };
         showDone('✓', t('done'), t('sessionDoneSub'), false);
         return;
       }
-      await acquireWakeLock();
+      const href = withPin(API + '/api/download/' + encodeURIComponent(files[0].id));
+      activeDirection = 'download';
+      lastDownloadHref = href;
+      // Trigger download synchronously inside the click gesture for iOS Safari.
+      triggerDownload(href);
+      acquireWakeLock();
       showView('viewProgress');
       document.getElementById('progressKicker').textContent = t('receivingFrom', { device: sessionInfo?.deviceName || 'Android' });
       toast(t('downloadingFile'));
       document.getElementById('progressTitle').textContent = t('downloadingOriginal');
-      setRingProgress(2, 0);
-      triggerDownload(withPin(API + '/api/download/' + encodeURIComponent(files[0].id)));
+      document.getElementById('progressDetail').textContent = IS_IOS ? t('iosTapDownloadHint') : t('downloadingOriginal');
+      setRingProgress(0, 0);
+      progressOpts = { isZip: false };
       startProgressPolling(t('sessionDoneSub'));
     });
 
@@ -1742,34 +2097,78 @@
     });
 
     document.getElementById('btnDownloadSelected').addEventListener('click', () => {
-      downloadRows(Array.from(document.querySelectorAll('#offerFileList .file-row'))
-        .filter(r => r.querySelector('.file-pick')?.checked));
+      const selectedRows = Array.from(document.querySelectorAll('#offerFileList .file-row'))
+        .filter(r => r.querySelector('.file-pick')?.checked);
+      if (IS_IOS) {
+        const selectedIds = selectedRows.map(r => r.dataset.fileId).filter(Boolean);
+        if (selectedIds.length > 0) startZipDownload(selectedIds);
+        return;
+      }
+      downloadRows(selectedRows);
     });
 
-    async function startZipDownload() {
-      await acquireWakeLock();
+    function startZipDownload(selectedIds) {
+      const isSubset = Array.isArray(selectedIds) && selectedIds.length > 0 &&
+        selectedIds.length < (sessionInfo?.files?.length || 0);
+      const zipTag = String(Date.now());
+      const query = isSubset
+        ? '?ids=' + encodeURIComponent(selectedIds.join(',')) + '&t=' + zipTag
+        : '?t=' + zipTag;
+      const href = withPin(API + '/api/zip' + query);
+      activeDirection = 'download';
+      lastDownloadHref = href;
+      // Trigger download synchronously inside the click gesture for iOS Safari.
+      triggerDownload(href);
+      acquireWakeLock();
       showView('viewProgress');
       document.getElementById('progressKicker').textContent = t('receivingZipFrom', { device: sessionInfo?.deviceName || 'Android' });
       document.getElementById('progressTitle').textContent = t('downloadingZip');
-      document.getElementById('progressDetail').textContent = t('zipNoCompression');
-      setRingProgress(2, 0);
-      const a = document.createElement('a');
-      a.href = withPin(API + '/api/zip?t=' + Date.now());
-      a.download = '';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      document.getElementById('progressDetail').textContent = IS_IOS ? t('iosTapDownloadHint') : t('zipNoCompression');
+      setRingProgress(0, 0);
+      progressOpts = isSubset ? {
+        isZip: true,
+        subsetTag: zipTag,
+        onSubsetReturn: () => {
+          showView('viewReceiveOffer');
+          startSessionWatch();
+          toast(t('subsetZipDone', { n: selectedIds.length }));
+        }
+      } : { isZip: true };
       startProgressPolling(t('sessionDoneSub'));
     }
 
-    document.getElementById('btnZipDownload').addEventListener('click', startZipDownload);
-    document.getElementById('btnIosZipPrimary').addEventListener('click', startZipDownload);
+    document.getElementById('btnZipDownload').addEventListener('click', () => startZipDownload(null));
+    document.getElementById('btnIosZipPrimary').addEventListener('click', () => startZipDownload(null));
     document.getElementById('btnDownloadSequential').addEventListener('click', () => {
+      if (IS_IOS) {
+        const rows = offerRows();
+        const next = rows.find(r => !r.classList.contains('done') && r.dataset.attempted !== '1') ||
+          rows.find(r => !r.classList.contains('done'));
+        if (!next) return;
+        const href = next.querySelector('a.file-get')?.href;
+        if (!href) return;
+        activeDirection = 'download';
+        lastDownloadHref = href;
+        triggerDownload(href);
+        next.dataset.attempted = '1';
+        setRowStatus(next, t('downloading'), 'downloading');
+        startOfferStatusPolling();
+        updateSequentialButton();
+        toast(t('downloadingFile'));
+        return;
+      }
       downloadRows(Array.from(document.querySelectorAll('#offerFileList .file-row')));
+    });
+
+    document.getElementById('btnRetryDownload')?.addEventListener('click', () => {
+      if (!lastDownloadHref) return;
+      triggerDownload(lastDownloadHref);
+      toast(t('downloadingFile'));
     });
 
     document.getElementById('btnDecline').addEventListener('click', async () => {
       try { await fetch(API + '/finish', { method: 'POST', headers: authHeaders() }); } catch (_) {}
+      doneOpts = { sessionClosed: true };
       showDone('✓', t('sessionClosedTitle'), t('sessionClosedSub'), false);
     });
 
@@ -1842,10 +2241,39 @@
       } catch (_) {}
     }
 
+    function putChunkWithXhr(url, chunk, index, onChunkLoaded) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', url, true);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        if (sessionPin) xhr.setRequestHeader('X-AirBridge-Pin', sessionPin);
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) onChunkLoaded(ev.loaded);
+        };
+        xhr.onload = () => {
+          activeXhr = null;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText || '{}'));
+            } catch (_) {
+              resolve({});
+            }
+          } else {
+            reject(new Error(t('chunkFailed', { index, status: xhr.status })));
+          }
+        };
+        xhr.onerror = () => { activeXhr = null; reject(new Error(t('localWifiLost'))); };
+        xhr.onabort = () => { activeXhr = null; reject(new Error(t('sessionCancelled'))); };
+        activeXhr = xhr;
+        xhr.send(chunk);
+      });
+    }
+
     // A big file goes in 8 MB chunks; the server keeps the bytes already there,
     // so a dropped connection continues from its end.
-    async function chunkedUpload(file, transferId, onProgress) {
+    async function chunkedUpload(file, transferId, onProgress, onFinalizing) {
       const fingerprint = fingerprintOf(file);
+      activeFetch = new AbortController();
       const initRes = await fetch(API + '/api/upload/chunk/init', {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
@@ -1857,8 +2285,10 @@
           mimeType: file.type || 'application/octet-stream',
           totalBytes: file.size,
           chunkSize: CHUNK
-        })
+        }),
+        signal: activeFetch.signal
       });
+      activeFetch = null;
       if (!initRes.ok) throw new Error(t('chunkStartFailed', { status: initRes.status }));
       const { uploadId, uploadedBytes } = await initRes.json();
       saveUploadId(fingerprint, uploadId);
@@ -1867,36 +2297,35 @@
       onProgress(offset);
       while (offset < file.size) {
         const chunk = file.slice(offset, Math.min(offset + CHUNK, file.size));
-        activeFetch = new AbortController();
-        const res = await fetch(
-          API + `/api/upload/chunk/${encodeURIComponent(uploadId)}?index=${index}&offset=${offset}&transferId=${encodeURIComponent(transferId)}`,
-          {
-            method: 'PUT',
-            headers: authHeaders({ 'Content-Type': 'application/octet-stream' }),
-            body: chunk,
-            signal: activeFetch.signal
-          }
-        );
-        activeFetch = null;
-        if (!res.ok) throw new Error(t('chunkFailed', { index, status: res.status }));
-        const answer = await res.json();
+        const url = API + `/api/upload/chunk/${encodeURIComponent(uploadId)}?index=${index}&offset=${offset}&transferId=${encodeURIComponent(transferId)}`;
+        const answer = await putChunkWithXhr(url, chunk, index, (loaded) => {
+          onProgress(Math.min(offset + loaded, file.size));
+        });
         offset = answer.uploadedBytes ?? offset + chunk.size;
         index += 1;
         onProgress(offset);
       }
+      if (onFinalizing) onFinalizing();
+      activeFetch = new AbortController();
       const done = await fetch(API + `/api/upload/chunk/${encodeURIComponent(uploadId)}/complete?transferId=${encodeURIComponent(transferId)}`, {
         method: 'POST',
-        headers: authHeaders()
+        headers: authHeaders(),
+        signal: activeFetch.signal
       });
+      activeFetch = null;
       if (!done.ok) throw new Error(t('finalizeFailed', { status: done.status }));
       forgetUploadId(fingerprint);
     }
 
     async function startUpload(files) {
       if (!files || files.length === 0) return;
-      await acquireWakeLock();
+      stopSessionWatch();
+      uploadCancelledByUser = false;
+      activeDirection = 'upload';
+      acquireWakeLock();
       const dev = sessionInfo?.deviceName || 'Android';
       const totalSize = files.reduce((acc, f) => acc + f.size, 0);
+      let currentFileIndex = 0;
 
       document.getElementById('waitingTitle').textContent = t('waitingDevice', { device: dev });
       document.getElementById('waitingSubtitle').textContent =
@@ -1916,11 +2345,14 @@
             }))
           })
         });
+        if (!reqRes.ok) throw new Error(t('uploadRequestFailed', { status: reqRes.status }));
         const { transferId } = await reqRes.json();
 
         // Wait for approval from Android screen
         const approved = await waitForApproval(transferId);
         if (!approved) {
+          activeDirection = '';
+          doneOpts = { sessionClosed: true };
           showDone('✕', t('rejectedBy', { device: dev }), t('rejectedSub'), true);
           return;
         }
@@ -1933,9 +2365,11 @@
         setRingProgress(0, 0);
 
         let uploadedBase = 0;
+        let smoothSpeed = 0;
         const startTime = performance.now();
 
         for (let i = 0; i < files.length; i++) {
+          currentFileIndex = i;
           const file = files[i];
           document.getElementById('progressTitle').textContent =
             t('sendingCount', { i: i + 1, n: files.length }) + (file.size >= RESUMABLE_MIN ? t('resumableHint') : '');
@@ -1943,13 +2377,17 @@
             const totalLoaded = uploadedBase + loaded;
             const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
             const speed = totalLoaded / elapsedSec;
+            smoothSpeed = smoothSpeed > 0 ? smoothSpeed * 0.8 + speed * 0.2 : speed;
             const pct = totalSize > 0 ? (totalLoaded / totalSize) * 100 : 100;
             setRingProgress(pct, speed);
+            const eta = formatEta(Math.max(0, totalSize - totalLoaded), smoothSpeed);
             document.getElementById('progressDetail').textContent =
-              `${file.name} • ${formatBytes(totalLoaded)} / ${formatBytes(totalSize)}`;
+              `${file.name} • ${formatBytes(totalLoaded)} / ${formatBytes(totalSize)}` + (eta ? ` • ${eta}` : '');
           };
           if (file.size >= RESUMABLE_MIN) {
-            await chunkedUpload(file, transferId, report);
+            await chunkedUpload(file, transferId, report, () => {
+              document.getElementById('progressDetail').textContent = t('savingToAndroid', { name: file.name });
+            });
           } else {
             await uploadSingleFile(transferId, i, file, report);
           }
@@ -1957,11 +2395,29 @@
         }
 
         await fetch(API + '/api/upload/complete?transferId=' + encodeURIComponent(transferId), { method: 'POST', headers: authHeaders() });
+        transferActive = false;
+        activeDirection = '';
+        document.getElementById('btnCancelTransfer')?.classList.add('hidden');
         setRingProgress(100, 0);
+        doneOpts = { sessionClosed: true, statsText: formatStats(totalSize, performance.now() - startTime) };
         showDone('✓', t('sentTo', { device: dev }), t('sentSub', { n: files.length, size: formatBytes(totalSize) }), false);
       } catch (err) {
-        if (!transferActive) return;
-        resumeFiles = files;
+        if (uploadCancelledByUser) return;
+        if (!transferActive) {
+          activeDirection = '';
+          doneOpts = { sessionClosed: true };
+          showDone('⚠️', t('connectionLost'), err.message || t('androidConnectionLost'), true);
+          return;
+        }
+        try {
+          const check = await fetch(API + '/api/status', { cache: 'no-store', headers: authHeaders() });
+          if (!check.ok || ['CANCELLED', 'TIMEOUT', 'ERROR'].includes((await check.json()).phase)) {
+            cancelTransfer(t('sessionCancelledByPeer'));
+            return;
+          }
+        } catch (_) {}
+        transferActive = false;
+        resumeFiles = files.slice(currentFileIndex);
         document.getElementById('btnResumeUpload').classList.remove('hidden');
         document.getElementById('progressTitle').textContent = t('connectionLost');
         document.getElementById('progressDetail').textContent =
@@ -1982,16 +2438,32 @@
     // Closing the tab mid-transfer tells Android the session is over. A
     // backgrounded tab, the file picker or a screen lock never land here, and
     // a page going into the back/forward cache (persisted) is not a cancel.
+    // On iOS Safari native downloads run outside the tab, so never cancel them on pagehide.
     window.addEventListener('pagehide', (event) => {
-      if (!event.persisted && transferActive) postCancel();
+      if (!event.persisted && transferActive && !(IS_IOS && activeDirection === 'download')) postCancel();
     });
 
     function waitForApproval(transferId) {
       return new Promise((resolve, reject) => {
+        let failures = 0;
         const timer = setInterval(async () => {
           try {
             const r = await fetch(API + '/api/upload/approval/' + encodeURIComponent(transferId), { cache: 'no-store', headers: authHeaders() });
+            if ([403, 404, 410].includes(r.status)) {
+              clearInterval(timer);
+              reject(new Error(t('sessionClosedSub')));
+              return;
+            }
+            if (!r.ok) {
+              failures += 1;
+              if (failures >= 5) {
+                clearInterval(timer);
+                reject(new Error(t('androidConnectionLost')));
+              }
+              return;
+            }
             const data = await r.json();
+            failures = 0;
             if (data.status === 'APPROVED') {
               clearInterval(timer);
               resolve(true);
@@ -2000,8 +2472,11 @@
               resolve(false);
             }
           } catch (e) {
-            clearInterval(timer);
-            reject(new Error(t('androidConnectionLost')));
+            failures += 1;
+            if (failures >= 5) {
+              clearInterval(timer);
+              reject(new Error(t('androidConnectionLost')));
+            }
           }
         }, 450);
       });

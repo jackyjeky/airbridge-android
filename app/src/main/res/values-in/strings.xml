@@ -231,4 +231,21 @@
     <string name="status_hotspot_fallback">5 GHz tidak tersedia • memakai hotspot stabil • Scan QR 1 (Wi-Fi) lalu QR 2 (Browser) di perangkat tujuan</string>
     <string name="use_24ghz">Wi-Fi tidak muncul? Pakai 2.4 GHz</string>
     <string name="switching_24ghz">Beralih ke 2.4 GHz...</string>
+
+    <!-- Sheet pengaturan, pil status, riwayat terakhir dan badge band -->
+    <string name="settings_desc">Pengaturan</string>
+    <string name="settings_title">Pengaturan</string>
+    <string name="net_ready_wifi">Wi-Fi Lokal • Siap 1 QR</string>
+    <string name="net_ready_hotspot_5g">Mode Offline • Siap Hotspot 5 GHz</string>
+    <string name="net_ready_hotspot">Mode Offline • Siap Hotspot Lokal</string>
+    <string name="pin_on_chip">PIN Aktif</string>
+    <string name="pill_zero_compression" formatted="false">0% Kompresi</string>
+    <string name="pill_no_app">Tanpa Aplikasi</string>
+    <string name="pill_no_data" formatted="false">0% Kuota</string>
+    <string name="recent_transfer_label">Terakhir</string>
+    <string name="see_all">Lihat semua</string>
+    <string name="band_badge_5ghz">Hotspot 5 GHz</string>
+    <string name="band_badge_24ghz">Hotspot 2.4 GHz</string>
+    <string name="band_badge_local">Hotspot Lokal</string>
+    <string name="band_badge_wifi">Wi-Fi Lokal</string>
 </resources>

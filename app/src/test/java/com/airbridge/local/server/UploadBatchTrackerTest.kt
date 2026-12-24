@@ -71,4 +71,24 @@ class UploadBatchTrackerTest {
         tracker.reset()
         assertTrue(tracker.onExplicitComplete("t5"))
     }
+
+    @Test
+    fun mixed_batch_counts_small_files_with_onSingleFileSaved_before_complete() {
+        val tracker = UploadBatchTracker()
+        tracker.register("t6", expectedFiles = 3)
+
+        assertEquals(
+            UploadBatchTracker.ChunkProgress.InProgress(1, 3),
+            tracker.onSingleFileSaved("t6")
+        )
+        assertEquals(
+            UploadBatchTracker.ChunkProgress.InProgress(2, 3),
+            tracker.onChunkFileCompleted("t6")
+        )
+        assertEquals(
+            UploadBatchTracker.ChunkProgress.BatchFinished(3, 3),
+            tracker.onChunkFileCompleted("t6")
+        )
+        assertFalse(tracker.onExplicitComplete("t6"))
+    }
 }

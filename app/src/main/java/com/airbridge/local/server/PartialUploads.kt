@@ -7,8 +7,9 @@ import com.airbridge.local.storage.SafePaths
 import com.airbridge.local.storage.StorageSpace
 import io.ktor.utils.io.ByteReadChannel
 import org.json.JSONObject
+import java.io.BufferedOutputStream
 import java.io.File
-import java.io.RandomAccessFile
+import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -34,7 +35,7 @@ object PartialUploads {
     private const val MAX_PARALLEL_WRITES = 2
     private const val META = "meta.json"
     private const val DATA = "data.part"
-    private const val BUFFER = StreamBuffers.IO_BYTES
+    private const val BUFFER = StreamBuffers.UPLOAD_BYTES
     private val UUID_PATTERN =
         Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -164,8 +165,7 @@ object PartialUploads {
         }
         try {
             StorageSpace.requireSpace(context.cacheDir, chunkSize.toLong())
-            RandomAccessFile(file, "rw").use { out ->
-                out.seek(expected)
+            BufferedOutputStream(FileOutputStream(file, true), BUFFER).use { out ->
                 val buffer = ByteArray(BUFFER)
                 var room = minOf(chunkSize.toLong(), total - expected)
                 while (room > 0L) {
@@ -177,6 +177,7 @@ object PartialUploads {
                         onProgress(read)
                     }
                 }
+                out.flush()
             }
         } catch (_: IllegalStateException) {
             return ChunkOutcome.Conflict(

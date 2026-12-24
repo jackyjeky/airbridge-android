@@ -23,6 +23,36 @@ object UploadRequest {
                 ?.takeIf { it.isNotBlank() && it != "*/*" }
             ?: "application/octet-stream"
 
+    /** Infers standard image/video MIME types from the extension when browsers omit them. */
+    fun inferMimeFromFileName(fileName: String?): String? {
+        val name = fileName?.trim().orEmpty()
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext.isEmpty() || ext == name.lowercase()) return null
+        return when (ext) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "bmp" -> "image/bmp"
+            "heic" -> "image/heic"
+            "heif" -> "image/heif"
+            "dng" -> "image/x-adobe-dng"
+            "mp4", "m4v" -> "video/mp4"
+            "mov" -> "video/quicktime"
+            "mkv" -> "video/x-matroska"
+            "webm" -> "video/webm"
+            "3gp" -> "video/3gpp"
+            else -> null
+        }
+    }
+
+    /** Uses explicit MIME type first, falling back to extension inference for generic streams. */
+    fun resolveMimeType(contentType: String?, query: String?, fileName: String?): String {
+        val explicit = mimeType(contentType, query)
+        if (explicit != "application/octet-stream") return explicit
+        return inferMimeFromFileName(fileName) ?: "application/octet-stream"
+    }
+
     /** The size the client promised, or -1 when the header is missing or invalid. */
     fun declaredSize(header: String?): Long =
         header?.trim()?.toLongOrNull()?.takeIf { it >= 0L } ?: -1L
