@@ -2,6 +2,13 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.13] - 2026-12-24
+
+### Fixed
+- Fixed intermittent 2.4 GHz hotspot switch timeouts on HyperOS/Android 16 (where `ap0` kept the same IPv4 binding across restarts): `HotspotManager` now waits for radio settle and prior SoftAP teardown before snapshotting `before`, retries `BAND_2GHZ` once after settle, reads back the actual reported band, and passes `reusableAp` to `SoftApPoller.poll()` (which prefers any brand-new AP interface first and falls back to the app's own reused AP binding only after the grace window).
+- Serialized session boot/restart/stop transitions via `bootJob` (`cancelAndJoin()`) in `TransferController`, cancelled `probeJob` / idle / auto-close timers before switching networks or restarting on 2.4 GHz, and rethrew `CancellationException` so deliberate cancels never flash an error state.
+- Replaced the hard-clipped top `drawOval` in `NfcTapGlowOverlay` with a soft full-fade breathing radial gradient circle, and upgraded `CompactLiveHeader` to a `46.dp` mini-radar with two expanding concentric pulse rings while QR is displayed.
+
 ## [2.0.12] - 2026-12-24
 
 ### Fixed
@@ -188,6 +195,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.0.13]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.12...v2.0.13
 [2.0.12]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.11...v2.0.12
 [2.0.11]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.10...v2.0.11
 [2.0.10]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.9...v2.0.10
