@@ -79,4 +79,21 @@ class TransferHistoryStoreTest {
         file.writeText("{not json")
         assertTrue(TransferHistoryStore(file).load().isEmpty())
     }
+
+    @Test
+    fun atomic_save_leaves_no_temp_file_behind() {
+        val file = temp.newFile("atomic.json")
+        val historyStore = TransferHistoryStore(file)
+        historyStore.add(record(1))
+        assertTrue(file.exists())
+        assertTrue(
+            "leftover temp file found",
+            file.parentFile?.listFiles()?.none { it.name == "${file.name}.tmp" } == true
+        )
+        historyStore.clear()
+        assertTrue(
+            "leftover temp file found after clear",
+            file.parentFile?.listFiles()?.none { it.name == "${file.name}.tmp" } == true
+        )
+    }
 }

@@ -5,15 +5,15 @@ import android.net.wifi.WifiManager
 import com.airbridge.local.model.HotspotSubnet
 import com.airbridge.local.model.HotspotInterface
 import com.airbridge.local.nfc.InMemoryNfcDiagnostics
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -171,26 +171,34 @@ class HotspotPeerWatcher(
     /** A light sweep of the real subnet: an open port or an RST both count. */
     private suspend fun probeTcp(self: String) {
         val gate = Semaphore(32)
+        val targets = HotspotSubnet.candidates(self).filter { HotspotInterface.isProbeable(it, self) }
         while (!stopped) {
             val found = coroutineScope {
-                HotspotSubnet.candidates(self)
-                    .filter { HotspotInterface.isProbeable(it, self) }
-                    .map { ip ->
-                        async {
+                val hit = CompletableDeferred<String?>()
+                val sweepJob = launch {
+                    val jobs = targets.map { ip ->
+                        launch {
                             gate.withPermit {
-                                try {
+                                val responded = try {
                                     Socket().use { it.connect(InetSocketAddress(ip, port), 150) }
-                                    ip
+                                    true
                                 } catch (_: ConnectException) {
-                                    ip // refused: the host answered with a RST
+                                    true // refused: the host answered with a RST
                                 } catch (_: Exception) {
-                                    null
+                                    false
                                 }
+                                if (responded) hit.complete(ip)
                             }
                         }
                     }
-                    .awaitAll()
-                    .firstOrNull { it != null }
+                    jobs.joinAll()
+                    hit.complete(null)
+                }
+                try {
+                    hit.await()
+                } finally {
+                    sweepJob.cancel()
+                }
             }
             if (found != null) {
                 InMemoryNfcDiagnostics.record(

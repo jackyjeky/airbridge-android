@@ -29,7 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -261,12 +261,20 @@ class MainActivity : ComponentActivity() {
                     history = history,
                     historyOpen = historyOpen,
                     onOpenHistory = {
-                        history = TransferHistoryStore.from(this@MainActivity).load()
                         historyOpen = true
+                        scope.launch {
+                            history = withContext(Dispatchers.IO) {
+                                TransferHistoryStore.from(this@MainActivity).load()
+                            }
+                        }
                     },
                     onCloseHistory = { historyOpen = false },
                     onClearHistory = {
-                        history = TransferHistoryStore.from(this@MainActivity).clear()
+                        scope.launch {
+                            history = withContext(Dispatchers.IO) {
+                                TransferHistoryStore.from(this@MainActivity).clear()
+                            }
+                        }
                     },
                     onOpenRecord = { record ->
                         val uri = record.contentUri?.let(Uri::parse)

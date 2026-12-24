@@ -57,8 +57,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.InsertDriveFile
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -280,7 +280,7 @@ fun MainScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onOpenTour, modifier = Modifier.size(48.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.HelpOutline,
+                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                         contentDescription = stringResource(R.string.tour_reopen),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -821,7 +821,7 @@ private fun SendIdleCard(
                 .height(50.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
-            Icon(Icons.Rounded.InsertDriveFile, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.pick_all_files), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }

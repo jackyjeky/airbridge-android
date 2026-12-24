@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** One finished transfer, as the history list shows it. */
 data class TransferRecord(
@@ -77,7 +79,19 @@ class TransferHistoryStore(private val file: File) {
     private fun save(records: List<TransferRecord>) {
         val array = JSONArray()
         records.forEach { array.put(toJson(it)) }
-        file.writeText(array.toString())
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        try {
+            tmp.writeText(array.toString())
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: Exception) {
+                tmp.copyTo(file, overwrite = true)
+                tmp.delete()
+            }
+        } catch (e: Exception) {
+            runCatching { tmp.delete() }
+            throw e
+        }
     }
 
     private fun toJson(record: TransferRecord): JSONObject = JSONObject().apply {
