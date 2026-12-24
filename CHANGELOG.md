@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.10] - 2026-12-24
+
+### Fixed
+- Chunked uploads (>= 16 MB) no longer trigger duplicate completion records/notifications or double-count bytes during MediaStore finalization; `POST /api/upload/complete` and `PUT /api/upload/file` now enforce the same `UploadGate` approval check.
+- ETA now displays during Receive uploads and ZIP downloads by using the active transfer total outside multi-file batch mode.
+- Losing Wi-Fi STA or mobile data while waiting in Offline Hotspot mode no longer raises a false "network lost" error.
+- Removed redundant unbounded `WakeLock` and `WifiLock` from `TransferController` (owned solely by `TransferForegroundService` with a 2-hour timeout).
+- `MediaSaver` checks free storage against the declared `X-File-Size` header (returning HTTP `507` when low) and deletes partial files on aborted Android 8/9 legacy uploads.
+
 ## [2.0.9] - 2026-12-23
 
 ### Changed
@@ -158,6 +167,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.0.10]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.9...v2.0.10
 [2.0.9]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.8...v2.0.9
 [2.0.8]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.7...v2.0.8
 [2.0.7]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.6...v2.0.7
