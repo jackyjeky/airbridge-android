@@ -35,4 +35,8 @@ object Eta {
     /** The running average, so a single burst does not move the estimate. */
     fun smooth(previous: Double, sample: Double): Double =
         if (previous <= 0.0) sample else previous * 0.8 + sample * 0.2
+
+    /** Total bytes for ETA: the batch sum in multi-file send mode, otherwise the session total. */
+    fun activeTotalBytes(batchMode: Boolean, batchTotalBytes: Long, stateTotalBytes: Long): Long =
+        if (batchMode) batchTotalBytes else stateTotalBytes
 }

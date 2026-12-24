@@ -1,5 +1,6 @@
 package com.airbridge.local.server
 
+import com.airbridge.local.model.NetworkChoice
 import com.airbridge.local.model.TransferPhase
 
 /** When a one-shot session may close itself after a download. */
@@ -44,5 +45,18 @@ object SessionLifecycle {
         if (batchComplete) return true
         if (!reachedEnd) return false
         return fileCount <= 1 || finishedFiles >= fileCount
+    }
+
+    /**
+     * Losing the default network (Wi-Fi STA / mobile data) breaks a shared-Wi-Fi
+     * session, never a LocalOnlyHotspot running on its own SoftAP interface.
+     */
+    fun shouldFlagNetworkLost(
+        phase: TransferPhase,
+        isUsingHotspot: Boolean,
+        networkChoice: NetworkChoice = NetworkChoice.AUTO
+    ): Boolean {
+        if (isUsingHotspot || networkChoice == NetworkChoice.FORCE_HOTSPOT) return false
+        return phase == TransferPhase.STARTING || phase == TransferPhase.WAITING_CONNECTION
     }
 }

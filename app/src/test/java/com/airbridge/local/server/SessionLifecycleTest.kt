@@ -1,5 +1,6 @@
 package com.airbridge.local.server
 
+import com.airbridge.local.model.NetworkChoice
 import com.airbridge.local.model.TransferPhase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,5 +106,58 @@ class SessionLifecycleTest {
         )
         assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.COMPLETED))
         assertFalse(SessionLifecycle.idleTimeoutMayClose(TransferPhase.TIMEOUT))
+    }
+
+    @Test
+    fun network_loss_is_flagged_only_on_shared_wifi_before_transfer() {
+        assertTrue(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.STARTING,
+                isUsingHotspot = false,
+                networkChoice = NetworkChoice.AUTO
+            )
+        )
+        assertTrue(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.WAITING_CONNECTION,
+                isUsingHotspot = false,
+                networkChoice = NetworkChoice.AUTO
+            )
+        )
+        assertFalse(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.WAITING_CONNECTION,
+                isUsingHotspot = true,
+                networkChoice = NetworkChoice.AUTO
+            )
+        )
+        assertFalse(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.STARTING,
+                isUsingHotspot = false,
+                networkChoice = NetworkChoice.FORCE_HOTSPOT
+            )
+        )
+        assertFalse(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.TRANSFERRING,
+                isUsingHotspot = false,
+                networkChoice = NetworkChoice.AUTO
+            )
+        )
+        assertFalse(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.COMPLETED,
+                isUsingHotspot = false,
+                networkChoice = NetworkChoice.AUTO
+            )
+        )
+        assertFalse(
+            SessionLifecycle.shouldFlagNetworkLost(
+                phase = TransferPhase.IDLE,
+                isUsingHotspot = false,
+                networkChoice = NetworkChoice.AUTO
+            )
+        )
     }
 }

@@ -15,6 +15,7 @@ import com.airbridge.local.nfc.InMemoryNfcDiagnostics
 import com.airbridge.local.security.PinLimiter
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.storage.FileResolver
+import com.airbridge.local.storage.InsufficientStorageException
 import com.airbridge.local.storage.MediaSaver
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -68,7 +69,7 @@ interface ServerCallbacks {
     fun onIncomingUploadStarted(fileName: String)
     fun onIncomingFileSaved(uri: Uri?)
     fun onIncomingBatchFileCompleted(transferId: String)
-    fun onIncomingUploadCompleted()
+    fun onIncomingUploadCompleted(transferId: String = "")
     fun onPeerConnected(peerName: String)
     fun onFileDownloadStarted(id: String, fileName: String, size: Long, batch: Boolean, startOffset: Long)
     fun onFileDownloadProgress(id: String, deltaBytes: Long)
@@ -789,8 +790,11 @@ class AirBridgeServer(
                         // 9. Streaming Raw Binary Upload langsung ke Android MediaStore (Galeri)
                         put("/api/upload/file") {
                             val transferId = call.request.queryParameters["transferId"] ?: ""
-                            if (callbacks.getApprovalStatus(transferId) != "APPROVED") {
-                                return@put call.respond(HttpStatusCode.Forbidden, msg(call, "Upload not approved yet", "Belum disetujui"))
+                            UploadGate.refusal(
+                                callbacks.getCurrentState().mode,
+                                callbacks.getApprovalStatus(transferId)
+                            )?.let {
+                                return@put call.refuseUpload(it)
                             }
                             val fileName = UploadRequest.fileName(
                                 call.request.headers[UploadRequest.NAME_HEADER],
@@ -809,32 +813,47 @@ class AirBridgeServer(
 
                             callbacks.onIncomingUploadStarted(fileName)
                             val channel = call.receiveChannel()
-                            val savedUri = MediaSaver.saveIncomingStream(
-                                context = appContext,
-                                fileName = fileName,
-                                mimeType = mime,
-                                channel = channel,
-                                onBytesWritten = { written ->
-                                    callbacks.onProgressDelta(written, fileName)
-                                },
-                                onStats = { stats ->
-                                    InMemoryNfcDiagnostics.record(
-                                        "Upload",
-                                        "contentType=${contentType.substringBefore(';')} " +
-                                            "bufferBytes=${stats.bufferBytes} bytes=${stats.bytes} " +
-                                            "declared=$declared elapsedMs=${System.currentTimeMillis() - startedAt} " +
-                                            "diskWriteMs=${stats.diskWriteMs} networkReadMs=${stats.networkReadMs} " +
-                                            "socketBuffer=CIO default"
-                                    )
-                                }
-                            )
+                            val savedUri = try {
+                                MediaSaver.saveIncomingStream(
+                                    context = appContext,
+                                    fileName = fileName,
+                                    mimeType = mime,
+                                    channel = channel,
+                                    onBytesWritten = { written ->
+                                        callbacks.onProgressDelta(written, fileName)
+                                    },
+                                    onStats = { stats ->
+                                        InMemoryNfcDiagnostics.record(
+                                            "Upload",
+                                            "contentType=${contentType.substringBefore(';')} " +
+                                                "bufferBytes=${stats.bufferBytes} bytes=${stats.bytes} " +
+                                                "declared=$declared elapsedMs=${System.currentTimeMillis() - startedAt} " +
+                                                "diskWriteMs=${stats.diskWriteMs} networkReadMs=${stats.networkReadMs} " +
+                                                "socketBuffer=CIO default"
+                                        )
+                                    },
+                                    expectedBytes = declared.coerceAtLeast(0L)
+                                )
+                            } catch (_: InsufficientStorageException) {
+                                return@put call.respond(
+                                    HttpStatusCode(507, "Insufficient Storage"),
+                                    msg(call, "Not enough storage space", "Ruang penyimpanan tidak cukup")
+                                )
+                            }
                             callbacks.onIncomingFileSaved(savedUri)
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 
                         // 10. Upload seluruh batch selesai
                         post("/api/upload/complete") {
-                            callbacks.onIncomingUploadCompleted()
+                            val transferId = call.request.queryParameters["transferId"].orEmpty()
+                            UploadGate.refusal(
+                                callbacks.getCurrentState().mode,
+                                callbacks.getApprovalStatus(transferId)
+                            )?.let {
+                                return@post call.refuseUpload(it)
+                            }
+                            callbacks.onIncomingUploadCompleted(transferId)
                             call.respondText("""{"ok":true}""", ContentType.Application.Json)
                         }
 
@@ -931,9 +950,8 @@ class AirBridgeServer(
                                     fileName = name,
                                     mimeType = mime,
                                     channel = channel,
-                                    onBytesWritten = { written ->
-                                        callbacks.onProgressDelta(written, name)
-                                    }
+                                    onBytesWritten = {},
+                                    expectedBytes = file.length()
                                 )
                             }
                             if (saved == null) {

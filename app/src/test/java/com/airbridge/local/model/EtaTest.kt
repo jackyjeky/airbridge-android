@@ -35,4 +35,24 @@ class EtaTest {
         assertEquals(100.0, Eta.smooth(0.0, 100.0), 0.001)
         assertEquals(120.0, Eta.smooth(100.0, 200.0), 0.001)
     }
+
+    @Test
+    fun active_total_uses_state_total_outside_batch_mode() {
+        val total = Eta.activeTotalBytes(
+            batchMode = false,
+            batchTotalBytes = 0L,
+            stateTotalBytes = 50_000_000L
+        )
+        assertEquals(50_000_000L, total)
+        assertEquals(Eta.Span.Seconds(40), Eta.estimate(total - 10_000_000L, 1_000_000.0))
+
+        assertEquals(
+            80_000_000L,
+            Eta.activeTotalBytes(
+                batchMode = true,
+                batchTotalBytes = 80_000_000L,
+                stateTotalBytes = 50_000_000L
+            )
+        )
+    }
 }

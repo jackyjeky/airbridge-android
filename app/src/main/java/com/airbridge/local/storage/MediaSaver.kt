@@ -35,12 +35,16 @@ object MediaSaver {
         mimeType: String,
         channel: ByteReadChannel,
         onBytesWritten: (Long) -> Unit,
-        onStats: (SaveStats) -> Unit = {}
+        onStats: (SaveStats) -> Unit = {},
+        expectedBytes: Long = 0L
     ): Uri? = withContext(Dispatchers.IO) {
         val safeName = sanitizeFileName(fileName)
         val safeMime = mimeType.ifBlank { "application/octet-stream" }
         // A full disk must fail before a single byte reaches MediaStore.
-        StorageSpace.requireSpace(Environment.getExternalStorageDirectory())
+        StorageSpace.requireSpace(
+            Environment.getExternalStorageDirectory(),
+            expectedBytes.coerceAtLeast(0L)
+        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveWithMediaStoreApi29Plus(context, safeName, safeMime, channel, onBytesWritten, onStats)
@@ -123,10 +127,15 @@ object MediaSaver {
             counter++
         }
 
-        FileOutputStream(targetFile).use { raw ->
-            BufferedOutputStream(raw, STREAM_BUFFER_SIZE).use { out ->
-                copyWithStats(channel, out, onBytesWritten, onStats)
+        try {
+            FileOutputStream(targetFile).use { raw ->
+                BufferedOutputStream(raw, STREAM_BUFFER_SIZE).use { out ->
+                    copyWithStats(channel, out, onBytesWritten, onStats)
+                }
             }
+        } catch (e: Exception) {
+            runCatching { targetFile.delete() }
+            throw e
         }
 
         MediaScannerConnection.scanFile(

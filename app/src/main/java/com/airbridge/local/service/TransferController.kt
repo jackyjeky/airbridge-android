@@ -4,9 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import com.airbridge.local.R
 import com.airbridge.local.model.HotspotInfo
@@ -33,6 +31,7 @@ import com.airbridge.local.server.DownloadLedger
 import com.airbridge.local.server.PartialUploads
 import com.airbridge.local.server.ServerCallbacks
 import com.airbridge.local.server.SessionLifecycle
+import com.airbridge.local.server.UploadBatchTracker
 import com.airbridge.local.security.SessionSecurity
 import com.airbridge.local.network.HotspotPeerWatcher
 import com.airbridge.local.network.HotspotSignal
@@ -74,18 +73,14 @@ object TransferController : ServerCallbacks {
     private var idleTimeoutJob: Job? = null
 
     private val approvalMap = ConcurrentHashMap<String, String>()
-    /** Files the browser promised for a transfer id, and how many are saved. */
-    private val expectedUploadFiles = ConcurrentHashMap<String, Int>()
-    private val completedUploadFiles = ConcurrentHashMap<String, Int>()
+    /** Tracks expected/completed files per incoming batch to avoid duplicate finishes. */
+    private val uploadBatch = UploadBatchTracker()
     private val bytesCounter = AtomicLong(0L)
     private var transferStartMs = 0L
     /** At most one UI update per 500 ms or 2 MB, never per read. */
     private val uiThrottle = ProgressThrottle()
     /** Smoothed speed, so the ETA does not jump on one burst. */
     private var emaSpeed = 0.0
-    /** CPU and Wi-Fi stay awake only while a stream is really running. */
-    private var wakeLock: PowerManager.WakeLock? = null
-    private var wifiLock: WifiManager.WifiLock? = null
 
     // One batch of per-file downloads: the ring spans the whole set, not one file.
     private var batchMode = false
@@ -324,7 +319,7 @@ object TransferController : ServerCallbacks {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onLost(network: Network) {
                 _uiState.update {
-                    if (it.phase == TransferPhase.STARTING || it.phase == TransferPhase.WAITING_CONNECTION) {
+                    if (SessionLifecycle.shouldFlagNetworkLost(it.phase, it.isUsingHotspot, it.networkChoice)) {
                         it.copy(
                             statusMessage = text(R.string.network_changed),
                             errorMessage = text(R.string.network_lost)
@@ -545,7 +540,6 @@ object TransferController : ServerCallbacks {
     private fun closeNetworkKeepingCard(reason: SessionCloseReason) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
-        releaseTransferLocks()
         server?.stop()
         server = null
         hotspotManager?.stopHotspot()
@@ -602,50 +596,6 @@ object TransferController : ServerCallbacks {
         if (_uiState.value.idleTimeoutAtElapsedMs != null) {
             _uiState.update { it.copy(idleTimeoutAtElapsedMs = null) }
         }
-    }
-
-    /**
-     * Keeps the CPU and the Wi-Fi radio awake while bytes are really moving:
-     * a partial wake lock plus a full-performance Wi-Fi lock, both idempotent.
-     * WAKE_LOCK is already in the manifest, so no new permission is touched.
-     */
-    @Synchronized
-    private fun acquireTransferLocks() {
-        val ctx = appContext ?: return
-        if (wakeLock == null) {
-            wakeLock = runCatching {
-                (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)
-                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AirBridge:transfer")
-                    ?.apply {
-                        setReferenceCounted(false)
-                        acquire()
-                    }
-            }.getOrNull()
-        }
-        if (wifiLock == null) {
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-            } else {
-                @Suppress("DEPRECATION")
-                WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            }
-            wifiLock = runCatching {
-                (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
-                    ?.createWifiLock(mode, "AirBridge:transfer")
-                    ?.apply {
-                        setReferenceCounted(false)
-                        acquire()
-                    }
-            }.getOrNull()
-        }
-    }
-
-    @Synchronized
-    private fun releaseTransferLocks() {
-        runCatching { wakeLock?.release() }
-        wakeLock = null
-        runCatching { wifiLock?.release() }
-        wifiLock = null
     }
 
     /** Redraws the Quick Settings tile after a phase change. */
@@ -710,6 +660,8 @@ object TransferController : ServerCallbacks {
             val req = _uiState.value.pendingApproval
             bytesCounter.set(0L)
             transferStartMs = System.currentTimeMillis()
+            TransferMetrics.reset()
+            emaSpeed = 0.0
             uiThrottle.reset()
             _uiState.update {
                 it.copy(
@@ -777,7 +729,6 @@ object TransferController : ServerCallbacks {
     private fun stopInternal(appCtx: Context, resetToIdle: Boolean) {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
-        releaseTransferLocks()
         unscannedTimeoutMs = UNSCANNED_TIMEOUT_MS
         autoCloseJob?.cancel()
         autoCloseJob = null
@@ -809,8 +760,7 @@ object TransferController : ServerCallbacks {
         batchRecorded = false
         emaSpeed = 0.0
         downloads.reset()
-        expectedUploadFiles.clear()
-        completedUploadFiles.clear()
+        uploadBatch.reset()
         activeIds.clear()
         activeDownloads = 0
         fileProgress.clear()
@@ -874,7 +824,6 @@ object TransferController : ServerCallbacks {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
         cancelAutoClose("unduhan mulai")
-        acquireTransferLocks()
         syncTile()
         if (!activeIds.add(id)) return
         if (activeIds.size == 1 && !downloads.hasFinished() && !downloads.knows(id)) {
@@ -884,9 +833,12 @@ object TransferController : ServerCallbacks {
             batchTotalBytes = if (batch) _uiState.value.filesToSend.sumOf { it.size } else size
             downloads.reset()
             TransferMetrics.reset()
+            emaSpeed = 0.0
             fileProgress.clear()
             bytesCounter.set(0L)
             transferStartMs = System.currentTimeMillis()
+            TransferMetrics.reset()
+            emaSpeed = 0.0
             uiThrottle.reset()
         }
         // The browser resumes at the offset it kept: that is the truth of what it has.
@@ -997,7 +949,6 @@ object TransferController : ServerCallbacks {
             }
             val item = _uiState.value.filesToSend.firstOrNull { it.id == id }
             recordSentFiles(1, totalSize, item?.name ?: text(R.string.file_generic), item?.uri?.toString())
-            releaseTransferLocks()
             val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
             TransferMetrics.complete((bytesCounter.get() / elapsedSec).toLong())
             // A resume request may still come: the countdown can be cancelled.
@@ -1037,7 +988,6 @@ object TransferController : ServerCallbacks {
         }
         // Nothing was downloaded: the browser only wants the session closed.
         cancelIdleTimeout()
-        releaseTransferLocks()
         _uiState.update {
             it.copy(
                 phase = TransferPhase.COMPLETED,
@@ -1117,7 +1067,6 @@ object TransferController : ServerCallbacks {
         }
         // A short pause so the browser can paint its final state first.
         TransferMetrics.complete((sent / elapsedSec).toLong())
-        releaseTransferLocks()
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
     }
 
@@ -1125,11 +1074,11 @@ object TransferController : ServerCallbacks {
         ActiveNfcSession.clear()
         cancelIdleTimeout()
         cancelAutoClose("ZIP mulai")
-        acquireTransferLocks()
         syncTile()
         bytesCounter.set(0L)
         transferStartMs = System.currentTimeMillis()
         TransferMetrics.reset()
+        emaSpeed = 0.0
         uiThrottle.reset()
         _uiState.update {
             it.copy(
@@ -1151,7 +1100,8 @@ object TransferController : ServerCallbacks {
             val speed = (totalSent / elapsedSec).toLong()
             TransferMetrics.sample(speed, now - transferStartMs, totalSent)
             emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
-            val eta = etaText(Eta.estimate((batchTotalBytes - totalSent).coerceAtLeast(0L), emaSpeed))
+            val total = Eta.activeTotalBytes(batchMode, batchTotalBytes, _uiState.value.totalBytes)
+            val eta = etaText(Eta.estimate((total - totalSent).coerceAtLeast(0L), emaSpeed))
             _uiState.update {
                 it.copy(
                     bytesTransferred = if (it.totalBytes > 0L) totalSent.coerceAtMost(it.totalBytes) else totalSent,
@@ -1184,7 +1134,6 @@ object TransferController : ServerCallbacks {
             null
         )
         TransferMetrics.complete(avgSpeed)
-        releaseTransferLocks()
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
     }
 
@@ -1210,8 +1159,7 @@ object TransferController : ServerCallbacks {
         cancelIdleTimeout()
         syncTile()
         approvalMap[request.transferId] = "PENDING"
-        expectedUploadFiles[request.transferId] = request.files.size.coerceAtLeast(1)
-        completedUploadFiles[request.transferId] = 0
+        uploadBatch.register(request.transferId, request.files.size)
         _uiState.update {
             it.copy(
                 phase = TransferPhase.WAITING_APPROVAL,
@@ -1232,8 +1180,6 @@ object TransferController : ServerCallbacks {
 
     override fun onIncomingUploadStarted(fileName: String) {
         cancelAutoClose("upload mulai")
-        acquireTransferLocks()
-        TransferMetrics.reset()
         uiThrottle.reset()
         _uiState.update {
             it.copy(
@@ -1251,20 +1197,23 @@ object TransferController : ServerCallbacks {
 
     /** One chunked file is saved: the batch ends only after the last one. */
     override fun onIncomingBatchFileCompleted(transferId: String) {
-        val expected = expectedUploadFiles[transferId] ?: 1
-        val done = completedUploadFiles.merge(transferId, 1) { a, b -> a + b } ?: 1
-        if (done >= expected) {
-            expectedUploadFiles.remove(transferId)
-            completedUploadFiles.remove(transferId)
-            onIncomingUploadCompleted()
-        } else {
-            _uiState.update {
-                it.copy(statusMessage = text(R.string.files_saved_progress, done, expected))
+        when (val progress = uploadBatch.onChunkFileCompleted(transferId)) {
+            is UploadBatchTracker.ChunkProgress.BatchFinished -> finalizeIncomingUpload()
+            is UploadBatchTracker.ChunkProgress.InProgress -> {
+                _uiState.update {
+                    it.copy(statusMessage = text(R.string.files_saved_progress, progress.completed, progress.expected))
+                }
             }
+            UploadBatchTracker.ChunkProgress.AlreadyFinished -> Unit
         }
     }
 
-    override fun onIncomingUploadCompleted() {
+    override fun onIncomingUploadCompleted(transferId: String) {
+        if (!uploadBatch.onExplicitComplete(transferId)) return
+        finalizeIncomingUpload()
+    }
+
+    private fun finalizeIncomingUpload() {
         val received = bytesCounter.get()
         val elapsedSec = ((System.currentTimeMillis() - transferStartMs).coerceAtLeast(100L)) / 1000.0
         val avgSpeed = (received / elapsedSec).toLong()
@@ -1297,7 +1246,6 @@ object TransferController : ServerCallbacks {
         )
         lastSavedUri = null
         TransferMetrics.complete(avgSpeed)
-        releaseTransferLocks()
         scheduleSessionAutoClose(SessionCloseReason.COMPLETED, delayMs = COMPLETION_GRACE_MS)
     }
 }
