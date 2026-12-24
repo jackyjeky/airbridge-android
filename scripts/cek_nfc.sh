@@ -3,7 +3,7 @@
 #
 #   ./scripts/cek_nfc.sh [seconds]
 #
-# Needs adb (platform-tools) and a Xiaomi 17T with USB debugging allowed.
+# Needs adb (platform-tools) and an Android phone with USB debugging allowed.
 set -u
 
 SECONDS_TO_RECORD="${1:-10}"
@@ -56,4 +56,4 @@ PATTERN='D27600008501|airbridge|HostEmulation|NfcService|NfcDispatcher|Registere
 } | sed -E 's#/s/[A-Za-z0-9_-]+#/s/****#g' | tee "$OUT"
 
 echo
-echo "Summary saved to $OUT - copy-paste it into the chat."
+echo "Summary saved to $OUT - attach it to your issue report."

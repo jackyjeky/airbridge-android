@@ -3,7 +3,7 @@
 Thanks for helping. AirBridge is a local file-transfer app: a wrong byte matters.
 
 ## Ground rules
-- No hidden API, no `@SystemApi`, no `NsdManager`, no heavy new dependency.
+- No hidden-API bypass library, no unguarded `@SystemApi`, no `NsdManager`, no heavy new dependency.
 - The NFC, QR, hotspot and download-accounting paths are proven on real devices. Do not change their contract without a physical test log.
 - Keep the receiver side working without an app: the web page is the product.
 - Any transfer-mechanism change needs a real benchmark (device, mode, file size, average and peak), not a guess.

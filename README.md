@@ -60,6 +60,15 @@ Between two Android phones, Quick Share is still quicker. AirBridge is for the c
 
 ![AirBridge feature showcase: Send and multi-file, offline hotspot QR with NFC, receive append and approval, security and one-time link](docs/assets/feature-showcase.png)
 
+<details>
+<summary>Real device screenshots (Xiaomi 17T, HyperOS)</summary>
+
+| Send | Receive | Shared Wi-Fi (1 QR) | Offline Hotspot (QR 1) | Browser Link (QR 2) |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Send screen](docs/screenshots/home.jpg) | ![Receive screen](docs/screenshots/receive.jpg) | ![Shared Wi-Fi one QR](docs/screenshots/one-qr.jpg) | ![Offline hotspot Wi-Fi QR](docs/screenshots/hotspot-wifi.jpg) | ![Browser session QR](docs/screenshots/qr2-browser.jpg) |
+
+</details>
+
 ## Download, install & compatibility
 
 | Channel | What you get | Use it when |

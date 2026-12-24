@@ -2,7 +2,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\cek_nfc.ps1
 #
-# It needs adb (platform-tools) and a Xiaomi 17T with USB debugging allowed.
+# It needs adb (platform-tools) and an Android phone with USB debugging allowed.
 param(
     [int]$Seconds = 10,
     [string]$OutFile = "nfc_diag_result.txt"
@@ -61,4 +61,4 @@ $report | Set-Content -Path $OutFile -Encoding UTF8
 $report | ForEach-Object { Write-Host $_ }
 
 Write-Host ""
-Write-Host "Summary saved to $OutFile - copy-paste it into the chat." -ForegroundColor Green
+Write-Host "Summary saved to $OutFile - attach it to your issue report." -ForegroundColor Green
