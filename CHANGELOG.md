@@ -2,6 +2,18 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.12] - 2026-12-24
+
+### Fixed
+- Prevented Offline Hotspot mode from prematurely jumping from QR 1 to QR 2 while connected to Wi-Fi by filtering `ipv4Bindings()` to up/non-virtual site-local interfaces, rejecting non-AP interface renewals on the same `/24`, adding a `namedGraceMs` poll grace window, delaying the baseline snapshot on hotspot restarts, and binding `HotspotPeerWatcher` mDNS/SSDP/TCP probes strictly to the SoftAP interface with a `t=0` baseline sweep.
+- Hardened iOS Safari downloads and uploads in both directions: synchronous `triggerDownload()` before `acquireWakeLock()`, race-free selected-IDs ZIP polling via `lastSubsetTag` (`?t=`), tap-next sequential downloads, double-tap confirmation when finishing a multi-file offer with 0 downloads, retry button on empty/aborted subset ZIPs, skipping `postCancel()` on iOS download `pagehide`, pausing the session watcher when hidden and stopping it on `startUpload()`, live `xhr.upload.onprogress` with ETA on chunked uploads, resilient approval polling, and non-re-uploading resume (`files.slice(currentFileIndex)`).
+- Added `.heic`/`.heif`/`.mov`/`.dng` MIME inference (`resolveMimeType()`), `Downloads/AirBridge` MediaStore fallback on strict OEM ROMs, per-file active download stream tracking (`ActiveDownloadTracker`), Range-restart progress clamping, and keeping sessions open after subset ZIP downloads.
+
+### Changed
+- Upgraded upload buffering and chunk finalization to direct 512 KB `BufferedInputStream`/`BufferedOutputStream` I/O (`MediaSaver.saveIncomingFile()` and `PartialUploads`).
+- Polished the Android UI with frosted glass session cards, an emerald status header, a live network readiness row, a dedicated `SettingsSheet` (PIN, version/update check, battery tips, tour, Android 13+ Quick Tile), real asynchronous thumbnails in `FileStack`, a compact QR header with transport/band badges, and a tappable Wi-Fi credentials pill on QR 1.
+- Polished the browser page with inline SF-Symbols-style SVG icons, a multi-photo collage grid (`#offerMediaGrid`) for 2+ thumbnails, local upload queue thumbnail previews (`revokeQueueThumbs()`), and a transfer completion stats summary (`#doneStats`: duration and average speed).
+
 ## [2.0.11] - 2026-12-24
 
 ### Changed
@@ -176,6 +188,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.0.12]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.11...v2.0.12
 [2.0.11]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.10...v2.0.11
 [2.0.10]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.9...v2.0.10
 [2.0.9]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.8...v2.0.9
