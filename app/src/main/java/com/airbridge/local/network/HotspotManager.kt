@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.airbridge.local.R
 import com.airbridge.local.model.BandStrategy
 import com.airbridge.local.model.HotspotBandPreference
@@ -24,8 +25,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Let the radio settle before LocalOnlyHotspot starts after the probe. */
-private const val HOTSPOT_SETTLE_MS = 500L
+/** Let the radio settle before LocalOnlyHotspot starts after the probe or stop. */
+private const val HOTSPOT_SETTLE_MS = 650L
+private const val SOFTAP_TEARDOWN_TIMEOUT_MS = 2_000L
+private const val SOFTAP_TEARDOWN_POLL_MS = 100L
 
 /** The system refused a local-only hotspot because a Personal Hotspot is already on. */
 class HotspotIncompatibleModeException(message: String) : IllegalStateException(message)
@@ -33,6 +36,8 @@ class HotspotIncompatibleModeException(message: String) : IllegalStateException(
 class HotspotManager(private val context: Context) {
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+    private var lastStoppedAtMs: Long = 0L
+    private var lastSoftApBinding: Ipv4Binding? = null
 
     /** The SoftAP address found right after onStarted, and how it was found. */
     var softApIp: String? = null
@@ -52,15 +57,43 @@ class HotspotManager(private val context: Context) {
     var lastFallback: String? = null
         private set
 
+    private suspend fun awaitPreviousTeardown(): Ipv4Binding? {
+        val stoppedAt = lastStoppedAtMs
+        val previousAp = lastSoftApBinding
+        if (stoppedAt == 0L && previousAp == null) return null
+
+        val sinceStop = if (stoppedAt > 0L) SystemClock.elapsedRealtime() - stoppedAt else HOTSPOT_SETTLE_MS
+        if (sinceStop < HOTSPOT_SETTLE_MS) {
+            delay(HOTSPOT_SETTLE_MS - sinceStop)
+        }
+
+        var reusable: Ipv4Binding? = null
+        if (previousAp != null) {
+            val pollStart = SystemClock.elapsedRealtime()
+            var gone = !HotspotInterface.isBindingPresent(previousAp, NetworkUtils.ipv4Bindings())
+            while (!gone && SystemClock.elapsedRealtime() - pollStart < SOFTAP_TEARDOWN_TIMEOUT_MS) {
+                delay(SOFTAP_TEARDOWN_POLL_MS)
+                gone = !HotspotInterface.isBindingPresent(previousAp, NetworkUtils.ipv4Bindings())
+            }
+            val elapsed = SystemClock.elapsedRealtime() - pollStart
+            InMemoryNfcDiagnostics.record(
+                "Hotspot",
+                "teardown ${previousAp.name}=${previousAp.address} • ${if (gone) "hilang" else "masih ada"} dalam ${elapsed}ms"
+            )
+            if (!gone) reusable = previousAp
+        }
+
+        lastStoppedAtMs = 0L
+        lastSoftApBinding = null
+        return reusable
+    }
+
     @SuppressLint("MissingPermission")
     suspend fun startHotspot(
         request: HotspotBandPreference = HotspotBandPreference.AUTO
     ): HotspotInfo {
-        val hadActive = reservation != null
         stopHotspot()
-        if (hadActive) {
-            delay(HOTSPOT_SETTLE_MS)
-        }
+        val reusableAp = awaitPreviousTeardown()
         lastFallback = null
         val wifiManager = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -74,18 +107,30 @@ class HotspotManager(private val context: Context) {
             "start • request=${request.name} fiveGhzSupported=$fiveGhzSupported " +
                 "plan=${plan.engine}/${if (plan.fiveGhz) "5GHz" else "2.4GHz"}"
         )
-        // The interface diff is taken before anything is started.
-        val before = NetworkUtils.ipv4Bindings()
+        // The interface diff is taken after any prior SoftAP teardown wait.
+        var before = NetworkUtils.ipv4Bindings()
 
-        // The emergency link on QR 1 asks explicitly for 2.4 GHz.
+        // The emergency link on QR 1 asks explicitly for 2.4 GHz (up to 2 attempts).
         if (request == HotspotBandPreference.GHZ_2_4 &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
-            val probe = Lohs5GhzProbe.start(context.applicationContext, wifiManager, "BAND_2GHZ")
-            if (probe != null) {
-                lastMode = "LOHS 2.4 GHz"
-                lastBand = HotspotBandPreference.GHZ_2_4
-                return finishStarted(probe.reservation, lastBand, before)
+            for (attempt in 1..2) {
+                val probe = Lohs5GhzProbe.start(context.applicationContext, wifiManager, "BAND_2GHZ")
+                if (probe != null) {
+                    lastBand = when {
+                        probe.band.startsWith("2.4") -> HotspotBandPreference.GHZ_2_4
+                        probe.band.startsWith("5") -> HotspotBandPreference.GHZ_5
+                        else -> HotspotBandPreference.GHZ_2_4
+                    }
+                    lastMode = if (lastBand == HotspotBandPreference.GHZ_5) "LOHS 5 GHz" else "LOHS 2.4 GHz"
+                    return finishStarted(probe.reservation, lastBand, before, reusableAp)
+                }
+                if (attempt == 1) {
+                    InMemoryNfcDiagnostics.record("Hotspot", "2.4 GHz exp gagal (percobaan 1) • retry setelah jeda")
+                    stopHotspot()
+                    delay(HOTSPOT_SETTLE_MS)
+                    before = NetworkUtils.ipv4Bindings()
+                }
             }
             InMemoryNfcDiagnostics.record("Hotspot", "2.4 GHz exp gagal • fallback LocalOnlyHotspot")
             stopHotspot()
@@ -105,7 +150,7 @@ class HotspotManager(private val context: Context) {
                     probe.band.startsWith("2.4") -> HotspotBandPreference.GHZ_2_4
                     else -> HotspotBandPreference.AUTO
                 }
-                return finishStarted(probe.reservation, lastBand, before)
+                return finishStarted(probe.reservation, lastBand, before, reusableAp)
             }
             // Exactly one fallback to the public path, after the radio settles.
             val decision = HotspotProbe.afterFailure(fallbackUsed = false)
@@ -126,7 +171,7 @@ class HotspotManager(private val context: Context) {
         )
         val fallbackBefore = NetworkUtils.ipv4Bindings()
         val started = awaitLocalOnly(wifiManager)
-        return finishStarted(started, HotspotBandPreference.AUTO, fallbackBefore)
+        return finishStarted(started, HotspotBandPreference.AUTO, fallbackBefore, reusableAp)
     }
 
     /** The public 2-argument start, guarded and resumable. */
@@ -183,7 +228,8 @@ class HotspotManager(private val context: Context) {
     private fun finishStarted(
         res: WifiManager.LocalOnlyHotspotReservation,
         band: HotspotBandPreference,
-        before: List<Ipv4Binding>
+        before: List<Ipv4Binding>,
+        reusableAp: Ipv4Binding? = null
     ): HotspotInfo {
         reservation = res
         val (ssid, pass) = extractCredentials(res)
@@ -196,11 +242,17 @@ class HotspotManager(private val context: Context) {
         InMemoryNfcDiagnostics.record("Hotspot", "start OK • SSID=$ssid • band=${band.name}")
         val result = SoftApPoller.poll(
             before = before,
+            reusableAp = reusableAp,
             snapshot = { NetworkUtils.ipv4Bindings() }
         )
         softApIp = result.binding?.address
         softApInterface = result.binding?.name
-        detectionMode = HotspotInterface.modeOf(result.binding)
+        val reused = result.binding != null &&
+            reusableAp != null &&
+            result.binding.name == reusableAp.name &&
+            result.binding.address == reusableAp.address &&
+            HotspotInterface.isBindingPresent(result.binding, before)
+        detectionMode = if (reused) "reused_ap" else HotspotInterface.modeOf(result.binding)
         val subnet = result.binding?.let { HotspotSubnet.prefix(it.address) }
         InMemoryNfcDiagnostics.record(
             "Hotspot",
@@ -234,6 +286,12 @@ class HotspotManager(private val context: Context) {
     }
 
     fun stopHotspot() {
+        val wasActive = reservation != null
+        val previousBinding = if (softApInterface != null && softApIp != null) {
+            Ipv4Binding(softApInterface!!, softApIp!!, 24)
+        } else {
+            null
+        }
         try {
             reservation?.close()
         } catch (_: Exception) {
@@ -242,6 +300,12 @@ class HotspotManager(private val context: Context) {
             softApIp = null
             softApInterface = null
             detectionMode = "-"
+            if (wasActive) {
+                lastStoppedAtMs = SystemClock.elapsedRealtime()
+                if (previousBinding != null && HotspotInterface.isApName(previousBinding.name)) {
+                    lastSoftApBinding = previousBinding
+                }
+            }
         }
     }
 

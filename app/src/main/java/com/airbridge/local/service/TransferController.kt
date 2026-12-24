@@ -39,11 +39,13 @@ import com.airbridge.local.network.HotspotSignal
 import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.storage.TransferHistoryStore
 import com.airbridge.local.storage.TransferRecord
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,10 +70,21 @@ object TransferController : ServerCallbacks {
 
     /** The QR auto-continue probe, so stopping the session also stops it. */
     private var probeJob: Job? = null
+    /** Serializes start/restart/switch/stop so two hotspot starts never overlap. */
+    private var bootJob: Job? = null
     /** Pending automatic close after a finished or refused transfer. */
     private var autoCloseJob: Job? = null
     /** The idle countdown of a waiting session. */
     private var idleTimeoutJob: Job? = null
+
+    @Synchronized
+    private fun launchBoot(block: suspend () -> Unit) {
+        val previous = bootJob
+        bootJob = scope.launch {
+            previous?.cancelAndJoin()
+            block()
+        }
+    }
 
     private val approvalMap = ConcurrentHashMap<String, String>()
     /** Tracks expected/completed files per incoming batch to avoid duplicate finishes. */
@@ -142,7 +155,7 @@ object TransferController : ServerCallbacks {
     fun startSendSession(context: Context, uris: List<Uri>) {
         val appCtx = context.applicationContext
         appContext = appCtx
-        scope.launch {
+        launchBoot {
             stopInternal(appCtx, resetToIdle = false)
             val resolved = FileResolver.resolveUris(appCtx, uris)
             if (resolved.isEmpty()) {
@@ -153,7 +166,7 @@ object TransferController : ServerCallbacks {
                         errorMessage = text(R.string.no_valid_files)
                     )
                 }
-                return@launch
+                return@launchBoot
             }
 
             val (token, pinRequired, pin) = freshSession(appCtx)
@@ -185,7 +198,7 @@ object TransferController : ServerCallbacks {
     fun startReceiveSession(context: Context, visibility: ReceiveVisibility? = null) {
         val appCtx = context.applicationContext
         appContext = appCtx
-        scope.launch {
+        launchBoot {
             stopInternal(appCtx, resetToIdle = false)
             unscannedTimeoutMs = visibility?.let { ReceiveVisibility.timeoutMs(it) } ?: UNSCANNED_TIMEOUT_MS
             val (token, pinRequired, pin) = freshSession(appCtx, visibility)
@@ -224,9 +237,14 @@ object TransferController : ServerCallbacks {
     fun switchSessionNetwork(context: Context, forceHotspot: Boolean) {
         val appCtx = context.applicationContext
         appContext = appCtx
-        scope.launch {
+        launchBoot {
             val state = _uiState.value
-            if (state.mode == TransferMode.IDLE) return@launch
+            if (state.mode == TransferMode.IDLE) return@launchBoot
+            probeJob?.cancel()
+            probeJob = null
+            cancelIdleTimeout()
+            autoCloseJob?.cancel()
+            autoCloseJob = null
             server?.stop()
             server = null
             hotspotManager?.stopHotspot()
@@ -281,14 +299,22 @@ object TransferController : ServerCallbacks {
     fun restartOn24Ghz(context: Context) {
         val appCtx = context.applicationContext
         appContext = appCtx
-        scope.launch {
+        launchBoot {
+            probeJob?.cancel()
+            probeJob = null
+            cancelIdleTimeout()
+            autoCloseJob?.cancel()
+            autoCloseJob = null
             server?.stop()
             server = null
             hotspotManager?.stopHotspot()
             _uiState.update {
                 it.copy(
                     phase = TransferPhase.STARTING,
+                    hotspotInfo = null,
+                    peerConnected = false,
                     serverUrl = null,
+                    errorMessage = null,
                     statusMessage = text(R.string.switching_24ghz)
                 )
             }
@@ -423,6 +449,8 @@ object TransferController : ServerCallbacks {
             // Nothing scanned yet: the hotspot is not left on for ever.
             scheduleIdleTimeout(unscannedTimeoutMs)
             syncTile()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             hotspotManager?.stopHotspot()
             server?.stop()
@@ -694,7 +722,7 @@ object TransferController : ServerCallbacks {
     fun stopSession(context: Context) {
         val appCtx = context.applicationContext
         appContext = appCtx
-        scope.launch {
+        launchBoot {
             val phase = _uiState.value.phase
             val running = phase == TransferPhase.STARTING ||
                 phase == TransferPhase.WAITING_CONNECTION ||

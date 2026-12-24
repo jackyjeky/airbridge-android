@@ -488,11 +488,23 @@ private fun CompactLiveHeader(
 ) {
     val accent = if (connected) AppleGreen else MaterialTheme.colorScheme.primary
     val pulse = rememberInfiniteTransition(label = "compact-pulse")
-    val ringScale by pulse.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "ring-scale"
+    val pulse1 by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse1"
+    )
+    val pulse2 by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, delayMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse2"
     )
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -503,27 +515,44 @@ private fun CompactLiveHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(46.dp),
                 contentAlignment = Alignment.Center
             ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val maxR = size.minDimension / 2f
+                    if (!connected) {
+                        listOf(pulse1, pulse2).forEach { p ->
+                            drawCircle(
+                                color = accent.copy(alpha = (1f - p) * 0.55f),
+                                radius = maxR * (0.42f + p * 0.54f),
+                                center = center,
+                                style = Stroke(width = 1.6.dp.toPx())
+                            )
+                        }
+                    } else {
+                        drawCircle(
+                            color = AppleGreen.copy(alpha = 0.45f),
+                            radius = maxR * 0.78f,
+                            center = center,
+                            style = Stroke(width = 1.6.dp.toPx())
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .graphicsLayer {
-                            if (!connected) {
-                                scaleX = ringScale
-                                scaleY = ringScale
-                            }
-                        }
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.16f))
-                )
-                Icon(
-                    imageVector = Icons.Rounded.WifiTethering,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
-                )
+                        .background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WifiTethering,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
             TransportBadge(isUsingHotspot = isUsingHotspot, band = band)
         }

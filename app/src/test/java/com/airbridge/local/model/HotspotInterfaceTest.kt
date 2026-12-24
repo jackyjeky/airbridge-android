@@ -190,4 +190,74 @@ class HotspotInterfaceTest {
         assertFalse(HotspotInterface.shouldRunPeerWatcher("192.168.1.50", "ap0", wifiStaConnected = true, bindings = listOf(sta, Ipv4Binding("ap0", "192.168.1.50", 24))))
         assertFalse(HotspotInterface.shouldRunPeerWatcher("192.168.43.1", null, wifiStaConnected = false, bindings = listOf(ap)))
     }
+
+    @Test
+    fun poller_falls_back_to_reusable_own_ap_after_grace_when_os_reuses_same_ip() {
+        var now = 0L
+        val ap = Ipv4Binding("ap0", "10.216.4.221", 24)
+        val xiaomiSta = Ipv4Binding("wlan0", "192.168.1.33", 24)
+        val cell = Ipv4Binding("ccmni3", "10.17.77.103", 8)
+        val snapshot = listOf(ap, xiaomiSta, cell)
+        val result = SoftApPoller.poll(
+            before = snapshot,
+            timeoutMs = 6_000L,
+            intervalMs = 200L,
+            namedGraceMs = 2_000L,
+            reusableAp = ap,
+            snapshot = { snapshot },
+            sleep = { now += it },
+            clock = { now }
+        )
+        assertEquals(ap, result.binding)
+        assertEquals(2_000L, result.elapsedMs)
+    }
+
+    @Test
+    fun poller_prefers_fresh_ap_ip_over_reusable_own_ap_during_grace() {
+        var now = 0L
+        var attempt = 0
+        val oldAp = Ipv4Binding("ap0", "10.216.4.221", 24)
+        val newAp = Ipv4Binding("ap0", "10.216.9.10", 24)
+        val before = listOf(oldAp, sta)
+        val result = SoftApPoller.poll(
+            before = before,
+            timeoutMs = 6_000L,
+            intervalMs = 200L,
+            namedGraceMs = 2_000L,
+            reusableAp = oldAp,
+            snapshot = {
+                attempt++
+                if (attempt >= 3) listOf(newAp, sta) else before
+            },
+            sleep = { now += it },
+            clock = { now }
+        )
+        assertEquals(newAp, result.binding)
+        assertEquals(400L, result.elapsedMs)
+    }
+
+    @Test
+    fun poller_never_reuses_non_ap_interface_like_wlan0() {
+        var now = 0L
+        val before = listOf(sta)
+        val result = SoftApPoller.poll(
+            before = before,
+            timeoutMs = 600L,
+            intervalMs = 200L,
+            reusableAp = sta,
+            snapshot = { before },
+            sleep = { now += it },
+            clock = { now }
+        )
+        assertNull(result.binding)
+    }
+
+    @Test
+    fun isBindingPresent_matches_interface_and_ip_pair() {
+        val ap = Ipv4Binding("ap0", "10.216.4.221", 24)
+        assertTrue(HotspotInterface.isBindingPresent(ap, listOf(sta, Ipv4Binding("ap0", "10.216.4.221", 24))))
+        assertFalse(HotspotInterface.isBindingPresent(ap, listOf(sta, Ipv4Binding("ap0", "10.216.4.222", 24))))
+        assertFalse(HotspotInterface.isBindingPresent(ap, listOf(sta, Ipv4Binding("swlan0", "10.216.4.221", 24))))
+        assertFalse(HotspotInterface.isBindingPresent(null, listOf(ap)))
+    }
 }

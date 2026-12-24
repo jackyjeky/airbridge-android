@@ -129,6 +129,10 @@ object HotspotInterface {
         HotspotSubnet.sameSubnet(ip, selfIp) &&
             !(ip.endsWith(".1") && !selfIp.endsWith(".1"))
 
+    /** True while a previously owned SoftAP binding is still visible in [bindings]. */
+    fun isBindingPresent(target: Ipv4Binding?, bindings: List<Ipv4Binding>): Boolean =
+        target != null && bindings.any { it.name == target.name && it.address == target.address }
+
     /** A multicast source worth trusting, with the same gateway rule. */
     fun isPeerSource(ip: String, selfIp: String): Boolean = isProbeable(ip, selfIp)
 }
@@ -145,6 +149,7 @@ object SoftApPoller {
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
         intervalMs: Long = DEFAULT_INTERVAL_MS,
         namedGraceMs: Long = DEFAULT_NAMED_GRACE_MS,
+        reusableAp: Ipv4Binding? = null,
         snapshot: () -> List<Ipv4Binding>,
         sleep: (Long) -> Unit = { Thread.sleep(it) },
         clock: () -> Long = { System.currentTimeMillis() }
@@ -157,9 +162,21 @@ object SoftApPoller {
             polls++
             after = snapshot()
             val elapsed = clock() - start
-            val allowAnyFallback = elapsed >= grace || elapsed >= timeoutMs
-            val found = HotspotInterface.softApFrom(before, after, allowAnyFallback)
-            if (found != null) return SoftApPollResult(found, polls, elapsed, after)
+            val foundNamed = HotspotInterface.softApFrom(before, after, allowAnyFallback = false)
+            if (foundNamed != null) return SoftApPollResult(foundNamed, polls, elapsed, after)
+            if (elapsed >= grace || elapsed >= timeoutMs) {
+                if (reusableAp != null &&
+                    HotspotInterface.isUsable(reusableAp) &&
+                    HotspotInterface.isApName(reusableAp.name)
+                ) {
+                    val reused = after.firstOrNull {
+                        it.name == reusableAp.name && it.address == reusableAp.address
+                    }
+                    if (reused != null) return SoftApPollResult(reused, polls, elapsed, after)
+                }
+                val foundAny = HotspotInterface.softApFrom(before, after, allowAnyFallback = true)
+                if (foundAny != null) return SoftApPollResult(foundAny, polls, elapsed, after)
+            }
             if (elapsed >= timeoutMs) return SoftApPollResult(null, polls, elapsed, after)
             sleep(intervalMs)
         }

@@ -2,7 +2,6 @@ package com.airbridge.local.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -66,25 +65,33 @@ fun NfcTapGlowOverlay(tapTrigger: Long, nfcReady: Boolean, modifier: Modifier = 
 
     val breath = rememberInfiniteTransition(label = "nfc-breath")
     val breathe by breath.animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse),
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "nfc-alpha"
     )
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, 0f)
         if (nfcReady && burst.value == 0f) {
-            // A quiet glow under the top edge: where the antenna is.
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = breathe), Color.Transparent),
-                    center = center,
-                    radius = size.width * 0.55f
-                ),
-                topLeft = Offset(size.width * 0.15f, -size.height * 0.12f),
-                size = Size(size.width * 0.7f, size.height * 0.24f)
-            )
+            // A soft radial glow fading cleanly to transparent before any edge.
+            val glowAlpha = 0.08f + 0.14f * breathe
+            val glowRadius = size.width * (0.42f + 0.12f * breathe)
+            if (glowRadius > 0f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to cyan.copy(alpha = glowAlpha * 0.70f),
+                            0.45f to accent.copy(alpha = glowAlpha * 0.48f),
+                            1f to Color.Transparent
+                        ),
+                        center = center,
+                        radius = glowRadius
+                    ),
+                    radius = glowRadius,
+                    center = center
+                )
+            }
         }
         val t = burst.value
         if (t <= 0f) return@Canvas
@@ -92,20 +99,22 @@ fun NfcTapGlowOverlay(tapTrigger: Long, nfcReady: Boolean, modifier: Modifier = 
 
         // 1. Radial bloom: white core, cyan, Apple blue, transparent.
         val radius = size.width * 0.2f + size.width * 1.05f * t
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.30f * fade),
-                    cyan.copy(alpha = 0.24f * fade),
-                    accent.copy(alpha = 0.14f * fade),
-                    Color.Transparent
+        if (radius > 0f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.30f * fade),
+                        cyan.copy(alpha = 0.24f * fade),
+                        accent.copy(alpha = 0.14f * fade),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius
                 ),
-                center = center,
-                radius = radius
-            ),
-            radius = radius,
-            center = center
-        )
+                radius = radius,
+                center = center
+            )
+        }
 
         // 2. Two ripples, the second 140 ms behind.
         for ((delay, color) in listOf(0f to cyan, 140f / 1150f to accent)) {
