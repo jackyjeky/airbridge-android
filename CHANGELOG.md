@@ -2,6 +2,15 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.0.11] - 2026-12-24
+
+### Changed
+- Preview image thumbnails now respect EXIF orientation (original downloaded files remain untouched, with zero new dependencies).
+- History load and clear run off the main thread (`Dispatchers.IO`), and history saves write atomically via a temporary file.
+- Offline hotspot TCP peer sweep now exits immediately when the first peer responds instead of waiting for the full subnet scan.
+- Resolved all Kotlin/Compose deprecation warnings (`AutoMirrored` icons and `lifecycle-runtime-compose` `LocalLifecycleOwner`).
+- Linked the real-device screenshots table in `README.md`, clarified guarded `@SystemApi` rules in contribution docs, and generalized the NFC diagnostic scripts.
+
 ## [2.0.10] - 2026-12-24
 
 ### Fixed
@@ -167,6 +176,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.0.11]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.10...v2.0.11
 [2.0.10]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.9...v2.0.10
 [2.0.9]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.8...v2.0.9
 [2.0.8]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.7...v2.0.8

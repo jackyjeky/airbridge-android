@@ -40,7 +40,7 @@ If your phone already has AirDrop in Quick Share, the built-in feature is still 
 2. **Connect.** Scan the QR (or tap the phone with NFC). On the same Wi-Fi there is one QR; without a router AirBridge starts its own offline hotspot and shows a Wi-Fi QR first.
 3. **Transfer.** The browser opens the AirBridge page by itself. Download the originals, or choose files to send back to Android. The session is one-shot and closes when it is done.
 
-## Features (v2.0.10)
+## Features (v2.0.11)
 
 - **Same Network (Wi-Fi LAN) is the default.** Both devices on one router or Personal Hotspot: one QR, no setup.
 - **Offline mode, automatic band.** `LocalOnlyHotspot` asks for `5 GHz` first (`setBand(BAND_5GHZ)` through a guarded `SoftApConfiguration` reflection), falls back once to the standard hotspot if the device or OS refuses, and keeps a small **2.4 GHz escape link** under QR 1 (highlighted after 15 s without a connected device) for 2.4 GHz-only receivers.
@@ -73,7 +73,7 @@ Between two Android phones, Quick Share is still quicker. AirBridge is for the c
 
 | Channel | What you get | Use it when |
 |---|---|---|
-| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.0.10`) | Daily use |
+| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.0.11`) | Daily use |
 | **Experimental (`Pre-release`)** | The newest Pre-release, clearly marked experimental | You want to try an experiment and will report back |
 
 **Requirements:** the sending/hosting side runs Android 8.0+ (`minSdk = 26`). The receiving side needs any modern browser: Safari on iPhone/iPad/Mac, Chrome/Edge on Windows/Linux/ChromeOS, or another Android browser. iOS is supported as a receiver; an iOS sender is a roadmap exploration, not a shipped feature.
