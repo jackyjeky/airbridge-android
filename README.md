@@ -111,8 +111,17 @@ These branches stay archived as Pre-releases; they are not merged into `main`.
 
 - **Speeds differ by phone, OS and band.** 5 GHz is faster but needs OS support; 2.4 GHz is the compatible fallback. There is no absolute guarantee on any device.
 - **Internet-sharing mode needs Wi-Fi on.** The offline hotspot needs the Wi-Fi radio; mobile data can stay off.
+- **Motion Photos / Live Photos across Android ↔ iPhone.** AirBridge sends files byte-for-byte (Android → Android preserves Motion Photos intact), but because the iPhone side uses Safari with no installed app, Apple Photos treats Android Motion Photos as full-quality still photos (it cannot pair them into Apple Live Photos without native `PhotoKit`). In reverse (iPhone Safari → Android), Safari's file picker only exposes the still image of a Live Photo, not its `.MOV` clip.
+- **iOS Safari photo picker conversion.** When uploading from the iPhone Photo Library in Safari, iOS defaults to *Most Compatible* and may convert `HEIC` to `JPG` before the file reaches AirBridge; choose **Options → Format: Current** or upload from the **Files** app for untouched originals.
+- **App & browser boundaries (not OS-level AirDrop / Quick Share).** As a standard user-space Android app paired with a browser, AirBridge cannot use Apple AWDL or system-level background wake-up, and non-Apple video containers (`MKV`, `WEBM`) arrive intact in iPhone Files but need a third-party player such as VLC to play on iOS.
 - **mDNS/SSDP `SocketException` messages** can appear when Wi-Fi STA is off; they do not affect the QR or NFC flow.
 - **Android below 8.0** is not supported.
+
+<details>
+<summary>Why does an Android Motion Photo / Live Photo become a still photo on iPhone?</summary>
+
+Android Motion Photos embed the short `.mp4` clip at the tail of a single `.jpg`/`.heic` file, while Apple Live Photos require a paired still + `.mov` imported through native iOS `PhotoKit` (which Safari cannot call). AirBridge never strips or re-encodes the file, so the full original arrives byte-for-byte (and still plays with motion when sent to another Android phone), but iOS Photos displays only the still frame.
+</details>
 
 <details>
 <summary>The iPhone downloaded a ZIP but Files cannot open it?</summary>
