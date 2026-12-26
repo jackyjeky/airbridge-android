@@ -2,21 +2,18 @@ package com.airbridge.local.ui.screens
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.net.wifi.WifiManager
 import android.nfc.cardemulation.CardEmulation
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -24,14 +21,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +35,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,22 +53,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.WifiTethering
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -85,6 +83,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,13 +97,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -115,6 +110,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -125,10 +121,10 @@ import com.airbridge.local.model.BackAction
 import com.airbridge.local.model.BackNavigator
 import com.airbridge.local.model.DeviceName
 import com.airbridge.local.model.HotspotBandPreference
+import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
-import com.airbridge.local.model.TransferMetrics
 import com.airbridge.local.model.formatFileSize
 import com.airbridge.local.network.NetworkUtils
 import com.airbridge.local.network.WifiBandReader
@@ -143,11 +139,13 @@ import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.components.IncomingApprovalDialog
 import com.airbridge.local.ui.components.NfcTapGlowOverlay
 import com.airbridge.local.ui.components.airDropCardBorder
-import com.airbridge.local.ui.components.appleGlassSurface
+import com.airbridge.local.ui.components.linearCard
+import com.airbridge.local.ui.components.linearSubtlePill
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AirBridgeEmerald
-import com.airbridge.local.ui.theme.AirBridgeEmeraldDark
-import com.airbridge.local.ui.theme.AppleGreen
+import com.airbridge.local.ui.theme.AirBridgeEmeraldOnFill
+import com.airbridge.local.ui.theme.AppleRed
+import com.airbridge.local.ui.theme.LinearPalette
 import com.airbridge.local.ui.theme.successTextColor
 
 @Composable
@@ -192,24 +190,19 @@ fun MainScreen(
     onResendRecord: (TransferRecord) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Kirim, 1 = Terima
     val isSessionActive = state.phase != TransferPhase.IDLE
     val fiveGhzSupported = remember {
         (context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager)
             ?.is5GHzBandSupported == true
     }
 
-    // Five quick taps on the device line open the hidden self-test panel.
     var diagnosticsOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var secretTaps by remember { mutableIntStateOf(0) }
     var lastSecretTapAt by remember { mutableLongStateOf(0L) }
-    // A Wi-Fi-off warning before the offline hotspot would start empty.
     var wifiWarning by remember { mutableStateOf(false) }
-    // Back asks before it stops a transfer or closes a waiting session.
     var stopTransferConfirm by remember { mutableStateOf(false) }
     var closeSessionConfirm by remember { mutableStateOf(false) }
-    // Renaming the Android device from the header.
     var renameOpen by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
 
@@ -231,7 +224,6 @@ fun MainScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Pop-up Konfirmasi ala AirDrop ketika perangkat lain ingin mengirim file
     state.pendingApproval?.let { req ->
         IncomingApprovalDialog(
             request = req,
@@ -251,259 +243,164 @@ fun MainScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground(phase = state.phase, peerConnected = state.peerConnected)
+    // Clean Obsidian Zinc / Crisp Alabaster canvas — zero colored ambient blobs.
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        val minViewportHeight = maxHeight
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
+                .fillMaxWidth()
+                .heightIn(min = minViewportHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = if (isSessionActive) Arrangement.Top else Arrangement.SpaceBetween
         ) {
-        // Header: emerald brand dot, editable device name, History & Settings icons
-        val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-        val brandEmerald = if (darkTheme) AirBridgeEmeraldDark else AirBridgeEmerald
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(brandEmerald.copy(alpha = 0.20f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(brandEmerald)
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "AirBridge",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+            // --- Top Command Header ---
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CommandHeader(
+                    deviceName = state.deviceName,
+                    hasBadge = updateInfo != null || showStabilityTip,
+                    onDeviceTap = {
+                        val now = SystemClock.elapsedRealtime()
+                        secretTaps = if (now - lastSecretTapAt > 1500L) 1 else secretTaps + 1
+                        lastSecretTapAt = now
+                        if (secretTaps >= 5) {
+                            secretTaps = 0
+                            diagnosticsOpen = true
+                        }
+                    },
+                    onRenameClick = {
+                        renameText = state.deviceName
+                        renameOpen = true
+                    },
+                    onOpenHistory = onOpenHistory,
+                    onOpenSettings = { settingsOpen = true }
+                )
+
+                if (updateInfo != null) {
+                    Spacer(Modifier.height(14.dp))
+                    UpdateBanner(
+                        info = updateInfo,
+                        onDownload = { onDownloadUpdate(updateInfo) },
+                        onDismiss = onDismissUpdate
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = state.deviceName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                val now = SystemClock.elapsedRealtime()
-                                secretTaps = if (now - lastSecretTapAt > 1500L) 1 else secretTaps + 1
-                                lastSecretTapAt = now
-                                if (secretTaps >= 5) {
-                                    secretTaps = 0
-                                    diagnosticsOpen = true
-                                }
-                            }
-                    )
-                    IconButton(
-                        onClick = {
-                            renameText = state.deviceName
-                            renameOpen = true
+
+                if (wifiWarning) {
+                    Spacer(Modifier.height(14.dp))
+                    WifiOffCard(
+                        onOpenSettings = {
+                            wifiWarning = false
+                            onOpenWifiSettings()
                         },
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = stringResource(R.string.edit_device_name_desc),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenHistory, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.History,
-                        contentDescription = stringResource(R.string.history_desc),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Box(contentAlignment = Alignment.Center) {
-                    IconButton(onClick = { settingsOpen = true }, modifier = Modifier.size(44.dp)) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = stringResource(R.string.settings_desc),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (updateInfo != null || showStabilityTip) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = (-9).dp, y = 9.dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape)
-                        )
-                    }
-                }
-            }
-        }
-
-        if (updateInfo != null) {
-            Spacer(Modifier.height(10.dp))
-            UpdateBanner(
-                info = updateInfo,
-                onDownload = { onDownloadUpdate(updateInfo) },
-                onDismiss = onDismissUpdate
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // Shown in both branches: the trigger is the active session's switch pill.
-        if (wifiWarning) {
-            WifiOffCard(
-                onOpenSettings = {
-                    wifiWarning = false
-                    onOpenWifiSettings()
-                },
-                onContinue = {
-                    wifiWarning = false
-                    onSwitchToHotspot()
-                },
-                onDismiss = { wifiWarning = false }
-            )
-            Spacer(Modifier.height(14.dp))
-        }
-
-        AnimatedContent(
-            targetState = isSessionActive,
-            transitionSpec = {
-                (fadeIn(AirBridgeMotion.gentle()) + scaleIn(initialScale = 0.98f, animationSpec = AirBridgeMotion.gentle()))
-                    .togetherWith(fadeOut(tween(140)))
-            },
-            label = "session-switch",
-            modifier = Modifier.fillMaxWidth()
-        ) { active ->
-            if (active) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(AirBridgeMotion.snappy())
-                        .appleGlassSurface(RoundedCornerShape(28.dp))
-                ) {
-                    ActiveSessionPanel(
-                        state = state,
-                        onStop = onStopSession,
-                        onSwitchToHotspot = {
-                            val wifi = context.applicationContext
-                                .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
-                            if (wifi != null && !wifi.isWifiEnabled) {
-                                wifiWarning = true
-                            } else {
-                                onSwitchToHotspot()
-                            }
+                        onContinue = {
+                            wifiWarning = false
+                            onSwitchToHotspot()
                         },
-                        onSwitchToWifi = onSwitchToWifi,
-                        onUse24Ghz = onUse24Ghz,
-                        onRestartSession = onRestartSession,
-                        onGrantSenderApproval = onGrantSenderApproval,
-                        onDenySenderApproval = onDenySenderApproval,
-                        onOpenAppSettings = onOpenAppSettings,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                        onDismiss = { wifiWarning = false }
                     )
                 }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Live network readiness + optional PIN chip
+
+                if (!isSessionActive) {
+                    Spacer(Modifier.height(14.dp))
                     NetworkStatusRow(
                         isOnLocalWifi = isOnLocalWifi,
                         fiveGhzSupported = fiveGhzSupported,
                         requirePin = requirePin,
                         onPinClick = { settingsOpen = true }
                     )
+                }
+            }
 
-                    Spacer(Modifier.height(14.dp))
+            if (isSessionActive) {
+                Spacer(Modifier.height(18.dp))
+            } else {
+                // Generous breathing space placing Hero Action Cards in the thumb zone.
+                Spacer(Modifier.height(28.dp))
+            }
 
-                    // Segmented Control: Kirim vs Terima, with a sliding capsule.
-                    AppleSegmentedControl(selectedTab) { selectedTab = it }
-
-                    Spacer(Modifier.height(16.dp))
-
+            AnimatedContent(
+                targetState = isSessionActive,
+                transitionSpec = {
+                    (fadeIn(AirBridgeMotion.gentle()) + scaleIn(initialScale = 0.985f, animationSpec = AirBridgeMotion.gentle()))
+                        .togetherWith(fadeOut(tween(140)))
+                },
+                label = "session-switch",
+                modifier = Modifier.fillMaxWidth()
+            ) { active ->
+                if (active) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateContentSize(AirBridgeMotion.snappy())
-                            .appleGlassSurface(RoundedCornerShape(28.dp))
+                            .linearCard(RoundedCornerShape(28.dp))
                     ) {
-                        AnimatedContent(
-                            targetState = selectedTab,
-                            transitionSpec = {
-                                val direction = if (targetState > initialState) 1 else -1
-                                (fadeIn(tween(180)) + slideInHorizontally(AirBridgeMotion.snappy()) { direction * (it / 8) })
-                                    .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(AirBridgeMotion.snappy()) { -direction * (it / 8) })
+                        ActiveSessionPanel(
+                            state = state,
+                            onStop = onStopSession,
+                            onSwitchToHotspot = {
+                                val wifi = context.applicationContext
+                                    .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
+                                if (wifi != null && !wifi.isWifiEnabled) {
+                                    wifiWarning = true
+                                } else {
+                                    onSwitchToHotspot()
+                                }
                             },
-                            label = "tab-switch"
-                        ) { tab ->
-                            if (tab == 0) {
-                                SendIdleCard(
-                                    onPickMedia = onPickMedia,
-                                    onPickFiles = onPickFiles
-                                )
-                            } else {
-                                ReceiveIdleCard(onStartReceive = onStartReceive)
-                            }
+                            onSwitchToWifi = onSwitchToWifi,
+                            onUse24Ghz = onUse24Ghz,
+                            onRestartSession = onRestartSession,
+                            onGrantSenderApproval = onGrantSenderApproval,
+                            onDenySenderApproval = onDenySenderApproval,
+                            onOpenAppSettings = onOpenAppSettings,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)
+                        )
+                    }
+                } else {
+                    // --- Middle-Lower Thumb Zone: Dual Hero Action Cards ---
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SendHeroCard(
+                            onPickMedia = onPickMedia,
+                            onPickFiles = onPickFiles
+                        )
+
+                        ReceiveHeroCard(
+                            onStartReceive = onStartReceive
+                        )
+
+                        if (permissionsDenied) {
+                            Spacer(Modifier.height(2.dp))
+                            PermissionCard(onOpenAppSettings)
                         }
-                    }
 
-                    if (permissionsDenied) {
-                        Spacer(Modifier.height(14.dp))
-                        PermissionCard(onOpenAppSettings)
-                    }
-
-                    AnimatedVisibility(visible = showStabilityTip) {
-                        Column {
-                            Spacer(Modifier.height(14.dp))
+                        AnimatedVisibility(visible = showStabilityTip) {
                             StabilityTipCard(
                                 onOpen = onOpenBatterySettings,
                                 onDismiss = onDismissStabilityTip
                             )
                         }
-                    }
 
-                    history.firstOrNull()?.let { latest ->
-                        Spacer(Modifier.height(14.dp))
-                        RecentTransferStrip(
-                            record = latest,
-                            onClick = onOpenHistory
-                        )
+                        history.firstOrNull()?.let { latest ->
+                            RecentTransferStrip(
+                                record = latest,
+                                onClick = onOpenHistory
+                            )
+                        }
                     }
                 }
             }
         }
     }
-    }
 
-    // Back: overlays first, then the session state; Idle leaves it to the system.
     val backAction = BackNavigator.resolve(
         phase = state.phase,
         historyOpen = historyOpen,
@@ -533,13 +430,15 @@ fun MainScreen(
     if (stopTransferConfirm) {
         AlertDialog(
             onDismissRequest = { stopTransferConfirm = false },
-            title = { Text(stringResource(R.string.back_stop_title)) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(stringResource(R.string.back_stop_title), fontWeight = FontWeight.SemiBold) },
             text = { Text(stringResource(R.string.back_stop_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     stopTransferConfirm = false
                     onStopSession()
-                }) { Text(stringResource(R.string.back_stop_leave)) }
+                }) { Text(stringResource(R.string.back_stop_leave), color = AppleRed) }
             },
             dismissButton = {
                 TextButton(onClick = { stopTransferConfirm = false }) {
@@ -552,12 +451,14 @@ fun MainScreen(
     if (closeSessionConfirm) {
         AlertDialog(
             onDismissRequest = { closeSessionConfirm = false },
-            title = { Text(stringResource(R.string.back_close_title)) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(stringResource(R.string.back_close_title), fontWeight = FontWeight.SemiBold) },
             confirmButton = {
                 TextButton(onClick = {
                     closeSessionConfirm = false
                     onStopSession()
-                }) { Text(stringResource(R.string.back_close_session)) }
+                }) { Text(stringResource(R.string.back_close_session), color = AppleRed) }
             },
             dismissButton = {
                 TextButton(onClick = { closeSessionConfirm = false }) {
@@ -570,12 +471,15 @@ fun MainScreen(
     if (renameOpen) {
         AlertDialog(
             onDismissRequest = { renameOpen = false },
-            title = { Text(stringResource(R.string.rename_device_title)) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(22.dp),
+            title = { Text(stringResource(R.string.rename_device_title), fontWeight = FontWeight.SemiBold) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { if (it.length <= DeviceName.MAX_LENGTH) renameText = it },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     label = { Text(stringResource(R.string.rename_device_label)) },
                     supportingText = {
                         Text(
@@ -583,7 +487,8 @@ fun MainScreen(
                                 R.string.rename_device_hint,
                                 renameText.length,
                                 DeviceName.MAX_LENGTH
-                            )
+                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
                         )
                     }
                 )
@@ -639,115 +544,338 @@ fun MainScreen(
 }
 
 @Composable
-private fun AmbientBackground(phase: TransferPhase, peerConnected: Boolean) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val emerald = if (dark) AirBridgeEmeraldDark else AirBridgeEmerald
-    val accent = when {
-        peerConnected || phase == TransferPhase.COMPLETED -> Color(0xFF34C759)
-        phase == TransferPhase.WAITING_APPROVAL -> Color(0xFFFF9500)
-        phase == TransferPhase.DECLINED || phase == TransferPhase.ERROR -> Color(0xFFFF3B30)
-        phase == TransferPhase.WAITING_CONNECTION || phase == TransferPhase.STARTING -> Color(0xFF5856D6)
-        else -> Color(0xFF007AFF)
-    }
-    val wash by animateColorAsState(accent, tween(700), label = "ambient-color")
-    val breathe = rememberInfiniteTransition(label = "ambient")
-    val breath by breathe.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "breath"
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawBehind {
-                drawRect(if (dark) Color.Black else Color(0xFFF2F2F7))
-                val isCalm = phase == TransferPhase.IDLE || peerConnected || phase == TransferPhase.COMPLETED
-                val orbs = listOf(
-                    Triple(0.18f, 0.12f, 0.62f + 0.05f * breath) to (if (isCalm) emerald else wash),
-                    Triple(0.86f, 0.34f, 0.50f - 0.04f * breath) to wash,
-                    Triple(0.50f, 0.96f, 0.58f + 0.03f * breath) to (if (isCalm) emerald else wash)
-                )
-                for ((geom, orbColor) in orbs) {
-                    val (fx, fy, fr) = geom
-                    val center = Offset(size.width * fx, size.height * fy)
-                    val radius = size.minDimension * fr
-                    val alpha = if (dark) 0.14f else 0.17f
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(orbColor.copy(alpha = alpha), Color.Transparent),
-                            center = center,
-                            radius = radius
-                        ),
-                        radius = radius,
-                        center = center
+private fun CommandHeader(
+    deviceName: String,
+    hasBadge: Boolean,
+    onDeviceTap: () -> Unit,
+    onRenameClick: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "AirBridge",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.linearSubtlePill(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDeviceTap
+                        )
+                        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PulsingEmeraldDot()
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = deviceName,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onRenameClick,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = stringResource(R.string.edit_device_name_desc),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
-    )
-}
+        }
 
-@Composable
-private fun AppleSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        val thumbWidth = (maxWidth - 8.dp) / 2
-        val offset by animateDpAsState(
-            targetValue = if (selected == 0) 4.dp else 4.dp + thumbWidth,
-            animationSpec = AirBridgeMotion.snappy(),
-            label = "segment-thumb"
-        )
-        Box(
-            modifier = Modifier
-                .offset(x = offset, y = 4.dp)
-                .width(thumbWidth)
-                .height(maxHeight - 8.dp)
-                .shadow(2.dp, RoundedCornerShape(999.dp))
-                .clip(RoundedCornerShape(999.dp))
-                .background(MaterialTheme.colorScheme.surface)
-        )
-        Row(modifier = Modifier.fillMaxSize()) {
-            SegmentLabel(stringResource(R.string.tab_send), Icons.Rounded.ArrowUpward, selected == 0, { onSelect(0) }, Modifier.weight(1f))
-            SegmentLabel(stringResource(R.string.tab_receive), Icons.Rounded.ArrowDownward, selected == 1, { onSelect(1) }, Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HeaderIconButton(
+                icon = Icons.Outlined.History,
+                contentDescription = stringResource(R.string.history_desc),
+                onClick = onOpenHistory
+            )
+            Box {
+                HeaderIconButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.settings_desc),
+                    onClick = onOpenSettings
+                )
+                if (hasBadge) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = (-8).dp, y = 8.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(AirBridgeEmerald)
+                            .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape)
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SegmentLabel(
-    title: String,
+private fun HeaderIconButton(
     icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .size(44.dp)
+            .pressScale(interaction, pressedScale = 0.94f)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PulsingEmeraldDot(size: androidx.compose.ui.unit.Dp = 7.dp) {
+    val pulse = rememberInfiniteTransition(label = "live-dot")
+    val progress by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "live-dot-alpha"
+    )
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(size + 6.dp)
+                .graphicsLayer {
+                    val scale = 0.85f + 0.35f * progress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 0.16f + 0.16f * (1f - progress)
+                }
+                .clip(CircleShape)
+                .background(AirBridgeEmerald)
+        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(AirBridgeEmerald)
+        )
+    }
+}
+
+@Composable
+private fun SendHeroCard(
+    onPickMedia: () -> Unit,
+    onPickFiles: () -> Unit
+) {
+    val dark = isSystemInDarkTheme()
+    val mediaInteraction = remember { MutableInteractionSource() }
+    val fileInteraction = remember { MutableInteractionSource() }
+    val cardTint = if (dark) {
+        Color(0xFF111513)
+    } else {
+        Color(0xFFF9FCFB)
+    }
+    val borderTint = AirBridgeEmerald.copy(alpha = if (dark) 0.28f else 0.24f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .linearCard(
+                shape = RoundedCornerShape(24.dp),
+                tint = cardTint,
+                borderTint = borderTint
+            )
+            .padding(22.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AirBridgeEmerald.copy(alpha = if (dark) 0.14f else 0.10f))
+                    .border(
+                        1.dp,
+                        AirBridgeEmerald.copy(alpha = if (dark) 0.28f else 0.20f),
+                        RoundedCornerShape(14.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NorthEast,
+                    contentDescription = null,
+                    tint = successTextColor(),
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .linearSubtlePill()
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.pill_zero_compression),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Text(
+            text = stringResource(R.string.tab_send),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.send_hero_sub),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        Button(
+            onClick = onPickMedia,
+            interactionSource = mediaInteraction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .pressScale(mediaInteraction),
+            shape = RoundedCornerShape(14.dp),
+            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.pick_media), style = MaterialTheme.typography.labelLarge)
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = onPickFiles,
+            interactionSource = fileInteraction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .pressScale(fileInteraction),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.pick_all_files), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun ReceiveHeroCard(
+    onStartReceive: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(999.dp))
+        modifier = Modifier
+            .fillMaxWidth()
             .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            .linearCard(RoundedCornerShape(24.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onStartReceive
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SouthWest,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.tab_receive),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.receive_hero_sub),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
         Icon(
-            imageVector = icon,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -758,36 +886,39 @@ private fun UpdateBanner(
     onDownload: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(18.dp)),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+            .linearCard(
+                shape = RoundedCornerShape(16.dp),
+                borderTint = AirBridgeEmerald.copy(alpha = 0.30f)
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.update_available, info.latestVersion),
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                color = successTextColor()
+            )
+            Text(
+                text = stringResource(R.string.apk_from_github),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Button(
+            onClick = onDownload,
+            shape = RoundedCornerShape(10.dp),
+            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.heightIn(min = 44.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.update_available, info.latestVersion),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.apk_from_github),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Button(onClick = onDownload, shape = RoundedCornerShape(12.dp)) {
-                Text(stringResource(R.string.download), fontWeight = FontWeight.SemiBold)
-            }
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.later))
-            }
+            Text(stringResource(R.string.download), style = MaterialTheme.typography.labelMedium)
+        }
+        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+            Text(stringResource(R.string.later), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -801,8 +932,8 @@ private fun VersionCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
+            .airDropCardBorder(RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
         Row(
@@ -812,8 +943,7 @@ private fun VersionCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.version_label, installedVersion),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
                 )
                 Text(
                     text = when (status) {
@@ -828,9 +958,17 @@ private fun VersionCard(
                 )
             }
             if (status is UpdateCheckResult.Checking) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = AirBridgeEmerald
+                )
             } else {
-                OutlinedButton(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(
+                    onClick = onCheck,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
                     Text(stringResource(R.string.check_update))
                 }
             }
@@ -858,22 +996,21 @@ private fun NetworkStatusRow(
         Row(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .appleGlassSurface(RoundedCornerShape(999.dp))
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .linearSubtlePill()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
-                    .background(AppleGreen)
+                    .background(AirBridgeEmerald)
             )
             Spacer(Modifier.width(7.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -881,53 +1018,24 @@ private fun NetworkStatusRow(
         if (requirePin) {
             Row(
                 modifier = Modifier
-                    .appleGlassSurface(RoundedCornerShape(999.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .linearSubtlePill(tint = AirBridgeEmerald.copy(alpha = 0.12f))
                     .clickable(onClick = onPinClick)
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Lock,
+                    imageVector = Icons.Outlined.Lock,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(13.dp)
+                    tint = successTextColor(),
+                    modifier = Modifier.size(12.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.pin_on_chip),
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = successTextColor(),
                     maxLines = 1,
                     softWrap = false
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeaturePillsStrip() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-    ) {
-        listOf(
-            R.string.pill_zero_compression,
-            R.string.pill_no_app,
-            R.string.pill_no_data
-        ).forEach { resId ->
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-            ) {
-                Text(
-                    text = stringResource(resId),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
         }
@@ -939,25 +1047,25 @@ private fun RecentTransferStrip(
     record: TransferRecord,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .appleGlassSurface(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .pressScale(interaction, pressedScale = 0.985f)
+            .linearCard(RoundedCornerShape(18.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(
-                    if (record.direction == TransferRecord.SENT) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                    } else {
-                        AppleGreen.copy(alpha = 0.15f)
-                    }
-                ),
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -968,25 +1076,25 @@ private fun RecentTransferStrip(
                 },
                 contentDescription = null,
                 tint = if (record.direction == TransferRecord.SENT) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     successTextColor()
                 },
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "${stringResource(R.string.recent_transfer_label)} • ${record.title}",
+                text = "${stringResource(R.string.recent_transfer_label)} · ${record.title}",
                 style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${record.peerDeviceName} • ${formatFileSize(record.totalBytes)} • ${formatFileSize(record.avgSpeedBytesPerSec)}/s",
-                style = MaterialTheme.typography.labelSmall,
+                text = "${record.peerDeviceName} · ${formatFileSize(record.totalBytes)} · ${formatFileSize(record.avgSpeedBytesPerSec)}/s",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -995,169 +1103,14 @@ private fun RecentTransferStrip(
         Text(
             text = stringResource(R.string.see_all),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
+            color = successTextColor()
         )
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
         )
-    }
-}
-
-@Composable
-private fun HaloHeroIcon(icon: ImageVector, tint: Color) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val outerRing = Brush.verticalGradient(
-        colors = if (dark) {
-            listOf(Color.White.copy(alpha = 0.22f), tint.copy(alpha = 0.08f))
-        } else {
-            listOf(Color.White.copy(alpha = 0.85f), tint.copy(alpha = 0.14f))
-        }
-    )
-    Box(
-        modifier = Modifier
-            .size(78.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = if (dark) 0.12f else 0.09f))
-            .border(0.9.dp, outerRing, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(tint.copy(alpha = if (dark) 0.20f else 0.15f))
-                .border(0.75.dp, tint.copy(alpha = 0.22f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(30.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SendIdleCard(
-    onPickMedia: () -> Unit,
-    onPickFiles: () -> Unit
-) {
-    val mediaInteraction = remember { MutableInteractionSource() }
-    val fileInteraction = remember { MutableInteractionSource() }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        HaloHeroIcon(Icons.Rounded.Bolt, MaterialTheme.colorScheme.primary)
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.send_original_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.send_original_sub),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(22.dp))
-
-        Button(
-            onClick = onPickMedia,
-            interactionSource = mediaInteraction,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .pressScale(mediaInteraction),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.pick_media), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        OutlinedButton(
-            onClick = onPickFiles,
-            interactionSource = fileInteraction,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .pressScale(fileInteraction),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.pick_all_files), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-        }
-
-        Spacer(Modifier.height(18.dp))
-        FeaturePillsStrip()
-    }
-}
-
-@Composable
-private fun ReceiveIdleCard(
-    onStartReceive: () -> Unit
-) {
-    val receiveInteraction = remember { MutableInteractionSource() }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        HaloHeroIcon(Icons.Rounded.WifiTethering, AppleGreen)
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.receive_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.receive_sub),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(22.dp))
-
-        Button(
-            onClick = onStartReceive,
-            interactionSource = receiveInteraction,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .pressScale(receiveInteraction),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.start_receive), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-        }
-
-        Spacer(Modifier.height(18.dp))
-        FeaturePillsStrip()
     }
 }
 
@@ -1178,7 +1131,7 @@ private fun SettingsSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onClose,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -1192,8 +1145,7 @@ private fun SettingsSheet(
         ) {
             Text(
                 text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge
             )
 
             PinSettingCard(requirePin, onToggleRequirePin)
@@ -1207,8 +1159,8 @@ private fun SettingsSheet(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .airDropCardBorder(RoundedCornerShape(20.dp)),
-                shape = RoundedCornerShape(20.dp),
+                    .airDropCardBorder(RoundedCornerShape(18.dp)),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Column {
@@ -1224,14 +1176,14 @@ private fun SettingsSheet(
                             }
                         }
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     SettingsRow(
                         icon = Icons.AutoMirrored.Rounded.HelpOutline,
                         title = stringResource(R.string.tour_reopen),
                         onClick = onOpenTour
                     )
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         SettingsRow(
                             icon = Icons.Rounded.WifiTethering,
                             title = stringResource(R.string.add_quick_tile),
@@ -1244,10 +1196,13 @@ private fun SettingsSheet(
                 }
             }
 
-            Button(
+            OutlinedButton(
                 onClick = onClose,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Text(stringResource(R.string.close))
             }
@@ -1265,14 +1220,15 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(19.dp)
         )
         Spacer(Modifier.width(12.dp))
         Text(
@@ -1293,25 +1249,31 @@ private fun SettingsRow(
 @Composable
 private fun PermissionCard(onOpenSettings: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, AppleRed.copy(alpha = 0.28f), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        color = AppleRed.copy(alpha = 0.08f)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.permissions_title),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.error
+                color = AppleRed
             )
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.permissions_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onOpenSettings) {
-                Text(stringResource(R.string.open_app_settings))
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AppleRed.copy(alpha = 0.4f))
+            ) {
+                Text(stringResource(R.string.open_app_settings), color = AppleRed)
             }
         }
     }
@@ -1319,55 +1281,53 @@ private fun PermissionCard(onOpenSettings: () -> Unit) {
 
 @Composable
 private fun StabilityTipCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface
+            .linearCard(RoundedCornerShape(18.dp))
+            .padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
+            Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = null,
+                tint = successTextColor(),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.battery_tip_title),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                text = stringResource(R.string.battery_tip_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = onOpen,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.heightIn(min = 40.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Bolt,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+                Text(stringResource(R.string.open_setting), color = successTextColor())
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.battery_tip_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = stringResource(R.string.battery_tip_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) {
-                    Text(stringResource(R.string.open_setting))
-                }
-            }
-            IconButton(onClick = onDismiss) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.dismiss_tips),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        }
+        IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.dismiss_tips),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -1377,8 +1337,8 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
+            .airDropCardBorder(RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
         Row(
@@ -1388,8 +1348,7 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.require_pin_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleSmall
                 )
                 Text(
                     text = stringResource(R.string.require_pin_sub),
@@ -1397,7 +1356,15 @@ private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(checked = requirePin, onCheckedChange = onToggle)
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = requirePin,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = AirBridgeEmerald,
+                    checkedThumbColor = if (isSystemInDarkTheme()) AirBridgeEmeraldOnFill else Color.White
+                )
+            )
         }
     }
 }
@@ -1414,7 +1381,7 @@ private fun HistorySheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onClose,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -1431,7 +1398,6 @@ private fun HistorySheet(
                 Text(
                     text = stringResource(R.string.history_title),
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onClear, enabled = records.isNotEmpty()) {
@@ -1452,11 +1418,14 @@ private fun HistorySheet(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Button(
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
                 onClick = onClose,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Text(stringResource(R.string.close))
             }
@@ -1474,15 +1443,32 @@ private fun HistoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = if (record.direction == TransferRecord.SENT) "↑" else "↓",
-            fontSize = 20.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(28.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (record.direction == TransferRecord.SENT) {
+                    Icons.Rounded.ArrowUpward
+                } else {
+                    Icons.Rounded.ArrowDownward
+                },
+                contentDescription = null,
+                tint = if (record.direction == TransferRecord.SENT) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    successTextColor()
+                },
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = record.title,
@@ -1492,19 +1478,18 @@ private fun HistoryRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${record.peerDeviceName} • ${formatFileSize(record.totalBytes)} • " +
-                    "${formatFileSize(record.avgSpeedBytesPerSec)}/s • " +
+                text = "${record.peerDeviceName} · ${formatFileSize(record.totalBytes)} · " +
+                    "${formatFileSize(record.avgSpeedBytesPerSec)}/s · " +
                     DateUtils.getRelativeTimeSpanString(record.timestampMs),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         when {
-            record.type == TransferRecord.TEXT -> Row {
+            record.type == TransferRecord.TEXT ->
                 TextButton(onClick = { onCopy(record) }) { Text(stringResource(R.string.copy)) }
-            }
             record.direction == TransferRecord.RECEIVED && record.contentUri != null ->
                 TextButton(onClick = { onOpen(record) }) { Text(stringResource(R.string.open)) }
             record.direction == TransferRecord.SENT && record.contentUri != null ->
@@ -1568,7 +1553,6 @@ private fun DiagnosticsSheet(
             cardEmulation?.categoryAllowsForegroundPreference(CardEmulation.CATEGORY_OTHER)
         }.getOrDefault(false)
     }
-    // getSelectionModeForCategory returns one of the SELECTION_MODE_* ints.
     val selectionMode: Int = remember(cardEmulation) {
         try {
             cardEmulation?.getSelectionModeForCategory(CardEmulation.CATEGORY_OTHER) ?: -1
@@ -1590,7 +1574,6 @@ private fun DiagnosticsSheet(
     var previewVisible by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
 
-    // One source for the screen and the copied report: they can never drift.
     val hotspotRows = listOf(
         "Hotspot band" to bandLabel(hotspotBand),
         "Hotspot mode" to hotspotMode,
@@ -1599,7 +1582,7 @@ private fun DiagnosticsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onClose,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -1613,8 +1596,7 @@ private fun DiagnosticsSheet(
         ) {
             Text(
                 text = "Self Diagnostics",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge
             )
             Text(
                 text = "Hidden panel: tap the device line on the home screen 5 times quickly to reopen it.",
@@ -1667,7 +1649,8 @@ private fun DiagnosticsSheet(
                     events = InMemoryNfcDiagnostics.snapshot()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
             ) {
                 Text("Simulate iPhone Tap (Self-Test)", fontWeight = FontWeight.SemiBold)
             }
@@ -1676,9 +1659,8 @@ private fun DiagnosticsSheet(
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "${if (result.passed) "Passed" else "Failed"} • ${result.passedCount}/${result.steps.size} steps",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (result.passed) AppleGreen else MaterialTheme.colorScheme.error
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                    color = if (result.passed) successTextColor() else AppleRed
                 )
                 Text(
                     text = "URL decode: ${result.decodedUrl ?: "-"}",
@@ -1687,7 +1669,7 @@ private fun DiagnosticsSheet(
                 )
                 Text(
                     text = "NLEN: ${result.nlen}",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
@@ -1701,7 +1683,7 @@ private fun DiagnosticsSheet(
                         Icon(
                             imageVector = if (step.passed) Icons.Rounded.Check else Icons.Rounded.Close,
                             contentDescription = null,
-                            tint = if (step.passed) AppleGreen else MaterialTheme.colorScheme.error,
+                            tint = if (step.passed) AirBridgeEmerald else AppleRed,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(6.dp))
@@ -1723,7 +1705,8 @@ private fun DiagnosticsSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text("Preview NFC animation")
                 }
@@ -1736,7 +1719,7 @@ private fun DiagnosticsSheet(
                         .fillMaxWidth()
                         .height(120.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     NfcTapGlowOverlay(
                         tapTrigger = previewTrigger,
@@ -1749,8 +1732,7 @@ private fun DiagnosticsSheet(
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "Recent HCE events",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.titleSmall
             )
             if (events.isEmpty()) {
                 Text(
@@ -1760,10 +1742,10 @@ private fun DiagnosticsSheet(
                 )
             } else {
                 events.asReversed().forEach { event ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Text(
                         text = "${clock(event.atMs)}  ${event.kind}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -1806,7 +1788,8 @@ private fun DiagnosticsSheet(
                         copied = true
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
                 ) {
                     Text(if (copied) "Copied" else "Copy Report")
                 }
@@ -1815,7 +1798,8 @@ private fun DiagnosticsSheet(
                         InMemoryNfcDiagnostics.clear()
                         events = InMemoryNfcDiagnostics.snapshot()
                     },
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text("Clear")
                 }
@@ -1840,7 +1824,7 @@ private fun DiagnosticRow(label: String, value: String) {
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End
@@ -1848,7 +1832,6 @@ private fun DiagnosticRow(label: String, value: String) {
     }
 }
 
-/** Label on its own line, value under it: for long component names. */
 @Composable
 private fun DiagnosticBlock(label: String, value: String) {
     Column(
@@ -1873,45 +1856,44 @@ private fun DiagnosticBlock(label: String, value: String) {
 private fun clock(atMs: Long): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(atMs))
 
-/** One-tap guidance when Wi-Fi is off before an offline hotspot would start. */
 @Composable
 private fun WifiOffCard(
     onOpenSettings: () -> Unit,
     onContinue: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .airDropCardBorder(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+            .linearCard(RoundedCornerShape(18.dp))
+            .padding(16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.wifi_off_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.wifi_off_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Text(
+            text = stringResource(R.string.wifi_off_title),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.wifi_off_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(12.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
             ) {
-                Button(onClick = onOpenSettings, shape = RoundedCornerShape(12.dp)) {
-                    Text(stringResource(R.string.open_wifi_settings))
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.later)) }
+                Text(stringResource(R.string.open_wifi_settings))
             }
-            TextButton(onClick = onContinue) {
-                Text(stringResource(R.string.continue_without_wifi), style = MaterialTheme.typography.labelSmall)
-            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.later)) }
+        }
+        TextButton(onClick = onContinue) {
+            Text(stringResource(R.string.continue_without_wifi), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1919,7 +1901,6 @@ private fun WifiOffCard(
 private fun speedLabel(bytesPerSec: Long): String =
     if (bytesPerSec > 0L) "${formatFileSize(bytesPerSec)}/s" else "none yet"
 
-/** The band as Diagnostics reads it; AUTO means the system did not say. */
 private fun bandLabel(band: HotspotBandPreference): String = when (band) {
     HotspotBandPreference.GHZ_5 -> "5 GHz"
     HotspotBandPreference.GHZ_2_4 -> "2.4 GHz"

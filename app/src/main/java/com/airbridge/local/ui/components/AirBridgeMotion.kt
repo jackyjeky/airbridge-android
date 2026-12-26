@@ -13,16 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.airbridge.local.ui.theme.LinearPalette
 
-/** Apple-ish motion: bouncy for something arriving, snappy for something moving. */
+/** Precision spring curves: taut for transitions, gentle for reveals. */
 object AirBridgeMotion {
     fun <T> bouncy() = spring<T>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
+        dampingRatio = 0.72f,
         stiffness = Spring.StiffnessMediumLow
     )
 
@@ -38,22 +38,22 @@ object AirBridgeMotion {
 }
 
 /**
- * A soft press: the element shrinks a little and fades, drawn in the graphics
- * layer only, so ripple, focus and accessibility are untouched.
+ * Tactile spring-scale press feedback drawn solely in the graphics layer so
+ * layout, focus, ripples, and accessibility semantics stay untouched.
  */
 @Composable
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.96f
+    pressedScale: Float = 0.972f
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = AirBridgeMotion.snappy(),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
         label = "press-scale"
     )
     val fade by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
+        targetValue = if (pressed) 0.94f else 1f,
         animationSpec = AirBridgeMotion.snappy(),
         label = "press-alpha"
     )
@@ -65,51 +65,65 @@ fun Modifier.pressScale(
 }
 
 /**
- * The frosted card of the AirDrop look: a translucent fill and a specular hairline.
- * The blur stays on the decorative ambient layer behind it (a radial wash),
- * which costs nothing and is safe on every API level; content, and above all
- * the QR code, is always drawn on an opaque surface.
+ * Clean Apple & Linear card surface: flat neutral fill (#FFFFFF / #111113) with
+ * a crisp 1.dp hairline border and zero dirty drop shadow.
  */
 @Composable
-fun Modifier.appleGlassSurface(
-    shape: Shape = RoundedCornerShape(26.dp),
+fun Modifier.linearCard(
+    shape: Shape = RoundedCornerShape(24.dp),
+    tint: Color = Color.Unspecified,
+    borderTint: Color = Color.Unspecified
+): Modifier {
+    val dark = isSystemInDarkTheme()
+    val fill = when {
+        tint != Color.Unspecified -> tint
+        dark -> LinearPalette.DarkCard
+        else -> LinearPalette.LightCard
+    }
+    val borderColor = when {
+        borderTint != Color.Unspecified -> borderTint
+        dark -> LinearPalette.DarkHairline
+        else -> LinearPalette.LightHairline
+    }
+    return this
+        .clip(shape)
+        .background(fill, shape)
+        .border(1.dp, borderColor, shape)
+}
+
+/** Subtle neutral pill surface for device identity, status tags, and chips. */
+@Composable
+fun Modifier.linearSubtlePill(
+    shape: Shape = RoundedCornerShape(999.dp),
     tint: Color = Color.Unspecified
 ): Modifier {
     val dark = isSystemInDarkTheme()
     val fill = when {
         tint != Color.Unspecified -> tint
-        dark -> Color(0xFF1C1C1E).copy(alpha = 0.82f)
-        else -> Color.White.copy(alpha = 0.84f)
+        dark -> LinearPalette.DarkSub
+        else -> LinearPalette.LightSub
     }
-    val hairlineBrush = if (dark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.08f)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.92f),
-                Color(0xFF3C3C43).copy(alpha = 0.12f)
-            )
-        )
-    }
+    val hairline = if (dark) LinearPalette.DarkHairline else LinearPalette.LightHairline
     return this
         .clip(shape)
         .background(fill, shape)
-        .border(0.9.dp, hairlineBrush, shape)
+        .border(1.dp, hairline, shape)
 }
 
-/** The thin card outline of the iOS grouped look, for surfaces drawn by Material. */
+/** Delegates cleanly to the new flat hairline Linear card primitive. */
 @Composable
-fun Modifier.airDropCardBorder(shape: Shape = RoundedCornerShape(26.dp)): Modifier {
-    val dark = isSystemInDarkTheme()
-    val hairline = if (dark) {
-        Color.White.copy(alpha = 0.08f)
+fun Modifier.appleGlassSurface(
+    shape: Shape = RoundedCornerShape(24.dp),
+    tint: Color = Color.Unspecified
+): Modifier = linearCard(shape = shape, tint = tint)
+
+/** Crisp 1.dp hairline border aligned with Obsidian Zinc / Crisp Alabaster. */
+@Composable
+fun Modifier.airDropCardBorder(shape: Shape = RoundedCornerShape(20.dp)): Modifier {
+    val hairline = if (isSystemInDarkTheme()) {
+        LinearPalette.DarkHairline
     } else {
-        Color.Black.copy(alpha = 0.06f)
+        LinearPalette.LightHairline
     }
     return border(1.dp, hairline, shape)
 }

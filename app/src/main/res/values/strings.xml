@@ -248,4 +248,12 @@
     <string name="band_badge_24ghz">2.4 GHz Hotspot</string>
     <string name="band_badge_local">Local Hotspot</string>
     <string name="band_badge_wifi">Local Wi-Fi</string>
+
+    <!-- Apple & Linear redesign labels -->
+    <string name="step_tab_wifi">1 · Wi-Fi</string>
+    <string name="step_tab_browser">2 · Browser</string>
+    <string name="nfc_ready_badge">NFC Ready</string>
+    <string name="send_hero_sub">Original photos, videos &amp; Motion Photos</string>
+    <string name="receive_hero_sub">Scan QR or tap NFC from any browser</string>
+    <string name="more_files_compact">+%1$d more</string>
 </resources>

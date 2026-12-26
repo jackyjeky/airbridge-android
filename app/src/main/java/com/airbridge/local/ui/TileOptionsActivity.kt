@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -42,8 +41,8 @@ import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.ReceiveVisibilityPrefs
 import com.airbridge.local.service.TransferController
+import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.theme.AirBridgeTheme
-import com.airbridge.local.ui.theme.AppleBlue
 
 /**
  * The long-press sheet of the Quick Settings tile: off, private (PIN), or
@@ -69,11 +68,12 @@ class TileOptionsActivity : ComponentActivity() {
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(0.92f),
-                        shape = RoundedCornerShape(28.dp),
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .airDropCardBorder(RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        shadowElevation = 12.dp
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
                         Column(modifier = Modifier.padding(vertical = 18.dp)) {
                             Row(
@@ -83,14 +83,14 @@ class TileOptionsActivity : ComponentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(AppleBlue.copy(alpha = 0.14f)),
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.WifiTethering,
                                         contentDescription = null,
-                                        tint = AppleBlue,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -99,7 +99,7 @@ class TileOptionsActivity : ComponentActivity() {
                                     Text(
                                         text = "AirBridge",
                                         style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
@@ -119,7 +119,7 @@ class TileOptionsActivity : ComponentActivity() {
                                 if (index > 0) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(horizontal = 20.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        color = MaterialTheme.colorScheme.outlineVariant
                                     )
                                 }
                                 val chosen = if (active) mode == option else option == ReceiveVisibility.OFF
@@ -131,7 +131,7 @@ class TileOptionsActivity : ComponentActivity() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(stringResource(option.titleRes), style = MaterialTheme.typography.bodyLarge)
+                                        Text(stringResource(option.titleRes), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                         option.subtitleRes?.let { subtitle ->
                                             Text(
                                                 text = stringResource(subtitle),
@@ -141,7 +141,11 @@ class TileOptionsActivity : ComponentActivity() {
                                         }
                                     }
                                     if (chosen) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = AppleBlue)
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
                                     }
                                 }
                             }
