@@ -412,13 +412,16 @@ class WebAssetSecurityTest {
             "id=\"stickyOfferBar\"",
             "class=\"ab-sheet-handle\"",
             "@keyframes sheetSlideUp",
-            "#09090B",
-            "#FAFAFA",
+            "#000000",
+            "#1C1C1E",
+            "#F2F2F7",
+            "#FFFFFF",
+            "#30D158",
             "#10B981",
             "has-sticky-bar",
             "playing-video"
         ).forEach { token ->
-            assertTrue("missing redesign token $token in index.html", html.contains(token))
+            assertTrue("missing iOS redesign token $token in index.html", html.contains(token))
         }
         assertTrue(
             Regex("\\.ring-pct\\s*\\{[^}]*font-variant-numeric: tabular-nums;", RegexOption.DOT_MATCHES_ALL)
