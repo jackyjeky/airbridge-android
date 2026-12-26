@@ -1,158 +1,131 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="AirBridge v2.2.0 architecture diagram">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="AirBridge v2.3.0 architecture diagram">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#05080f"/>
-      <stop offset="0.52" stop-color="#0a1220"/>
-      <stop offset="1" stop-color="#0c1d1f"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#0A84FF"/>
-      <stop offset="0.55" stop-color="#10BE8B"/>
-      <stop offset="1" stop-color="#30D158"/>
-    </linearGradient>
-    <linearGradient id="cardEdge" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="rgba(255,255,255,0.22)"/>
-      <stop offset="1" stop-color="rgba(255,255,255,0.06)"/>
-    </linearGradient>
-    <radialGradient id="orbEmerald" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#10BE8B" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#10BE8B" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbBlue" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#0A84FF" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#0A84FF" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="8" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#8CC8FF"/>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#A1A1AA"/>
     </marker>
-    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#46E2B1"/>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#10B981"/>
     </marker>
   </defs>
 
-  <rect width="1200" height="640" fill="url(#bg)"/>
-  <circle cx="150" cy="80" r="280" fill="url(#orbEmerald)"/>
-  <circle cx="1080" cy="540" r="300" fill="url(#orbBlue)"/>
-  <circle cx="640" cy="140" r="220" fill="url(#orbEmerald)"/>
+  <!-- Obsidian Zinc Canvas (zero rainbow/neon blobs) -->
+  <rect width="1200" height="640" fill="#09090B"/>
 
-  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, SF Pro Display, Inter, Segoe UI, Roboto, sans-serif">
     <!-- Header -->
-    <circle cx="56" cy="48" r="6" fill="#16D69E"/>
-    <circle cx="56" cy="48" r="12" fill="#16D69E" opacity="0.22"/>
-    <text x="78" y="55" fill="#F5F8FC" font-size="27" font-weight="700" letter-spacing="-0.6">AirBridge architecture</text>
-    <text x="48" y="84" fill="#9AA7BA" font-size="14">Android serves · Safari &amp; any browser receive · zero cloud, zero compression</text>
-    <rect x="970" y="34" width="182" height="30" rx="15" fill="rgba(16,190,139,0.14)" stroke="rgba(22,214,158,0.42)"/>
-    <text x="1061" y="53" text-anchor="middle" fill="#63E9BE" font-size="11" font-weight="700" letter-spacing="0.8">OFFLINE · LOSSLESS · v2.2.0</text>
+    <circle cx="56" cy="48" r="5" fill="#10B981"/>
+    <circle cx="56" cy="48" r="10" fill="#10B981" opacity="0.16"/>
+    <text x="76" y="54" fill="#FAFAFA" font-size="25" font-weight="600" letter-spacing="-0.6">AirBridge architecture</text>
+    <text x="48" y="82" fill="#A1A1AA" font-size="13.5">Android serves · Safari &amp; any browser receive · zero cloud, zero compression</text>
+
+    <rect x="954" y="34" width="198" height="28" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <circle cx="972" cy="48" r="3.5" fill="#10B981"/>
+    <text x="984" y="52" text-anchor="start" fill="#FAFAFA" font-size="10.5" font-weight="600" letter-spacing="0.4">OFFLINE · LOSSLESS · v2.3.0</text>
 
     <!-- Android Panel -->
-    <rect x="48" y="114" width="564" height="444" rx="26" fill="rgba(22,26,34,0.82)" stroke="url(#cardEdge)" stroke-width="1.2"/>
-    <rect x="74" y="138" width="194" height="26" rx="13" fill="rgba(10,132,255,0.16)" stroke="rgba(10,132,255,0.42)"/>
-    <text x="171" y="155" text-anchor="middle" fill="#8CC8FF" font-size="11" font-weight="700" letter-spacing="0.6">ANDROID · MATERIAL 3</text>
+    <rect x="48" y="114" width="564" height="444" rx="22" fill="#111113" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+    <rect x="74" y="138" width="166" height="24" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="157" y="154" text-anchor="middle" fill="#A1A1AA" font-size="10.5" font-weight="600" letter-spacing="0.5">ANDROID · COMPOSE</text>
 
     <!-- Row 1: NFC & Hotspot -->
-    <rect x="74" y="180" width="248" height="72" rx="15" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
-    <text x="92" y="206" fill="#FFFFFF" font-size="14" font-weight="700">NFC HCE</text>
-    <text x="92" y="226" fill="#9AA7BA" font-size="11.5">Type 4 Tag v1.0 / v2.0</text>
-    <text x="92" y="242" fill="#7D8CA1" font-size="10.5">AID D2760000850101 · 0100</text>
+    <rect x="74" y="178" width="248" height="72" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="92" y="204" fill="#FAFAFA" font-size="13.5" font-weight="600">NFC HCE</text>
+    <text x="92" y="224" fill="#A1A1AA" font-size="11.5">Type 4 Tag v1.0 / v2.0</text>
+    <text x="92" y="240" fill="#71717A" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">AID D2760000850101 · 0100</text>
 
-    <rect x="336" y="180" width="250" height="72" rx="15" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
-    <text x="354" y="206" fill="#FFFFFF" font-size="14" font-weight="700">Hotspot / Shared Wi-Fi</text>
-    <text x="354" y="226" fill="#9AA7BA" font-size="11.5">LocalOnlyHotspot 5 / 2.4 GHz</text>
-    <text x="354" y="242" fill="#7D8CA1" font-size="10.5">QR 1 (Wi-Fi) → QR 2 (link)</text>
+    <rect x="336" y="178" width="250" height="72" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="354" y="204" fill="#FAFAFA" font-size="13.5" font-weight="600">Hotspot / Shared Wi-Fi</text>
+    <text x="354" y="224" fill="#A1A1AA" font-size="11.5">LocalOnlyHotspot 5 / 2.4 GHz</text>
+    <text x="354" y="240" fill="#71717A" font-size="10.5">1 · Wi-Fi → 2 · Browser stepper</text>
 
     <!-- Row 2: Ktor CIO -->
-    <rect x="74" y="266" width="512" height="48" rx="14" fill="rgba(10,132,255,0.14)" stroke="rgba(10,132,255,0.38)"/>
-    <text x="92" y="295" fill="#FFFFFF" font-size="14.5" font-weight="700">Ktor CIO HTTP Server</text>
-    <text x="568" y="295" text-anchor="end" fill="#8CC8FF" font-size="12" font-weight="600">:8080 – 8090 · /s/{token}</text>
+    <rect x="74" y="264" width="512" height="48" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="92" y="293" fill="#FAFAFA" font-size="14" font-weight="600">Ktor CIO HTTP Server</text>
+    <text x="568" y="293" text-anchor="end" fill="#A1A1AA" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:8080 – 8090 · /s/{token}</text>
 
-    <!-- Row 3: MotionPhotoParser (NEW!) -->
-    <rect x="74" y="328" width="512" height="58" rx="14" fill="rgba(16,190,139,0.14)" stroke="rgba(22,214,158,0.45)"/>
-    <rect x="90" y="344" width="44" height="19" rx="9.5" fill="#16D69E"/>
-    <text x="112" y="357" text-anchor="middle" fill="#04261B" font-size="9.5" font-weight="800" letter-spacing="0.4">LIVE</text>
-    <text x="144" y="357" fill="#FFFFFF" font-size="13.5" font-weight="700">MotionPhotoParser (zero-copy)</text>
-    <text x="144" y="375" fill="#9EEBD2" font-size="11">XMP V2 / GainMap / V1 · 15 MB tail ftyp scan → byte offsets</text>
+    <!-- Row 3: MotionPhotoParser -->
+    <rect x="74" y="326" width="512" height="58" rx="14" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.28)"/>
+    <rect x="90" y="342" width="42" height="18" rx="9" fill="rgba(16,185,129,0.18)" stroke="rgba(16,185,129,0.40)"/>
+    <text x="111" y="354.5" text-anchor="middle" fill="#34D399" font-size="9" font-weight="700" letter-spacing="0.5">LIVE</text>
+    <text x="142" y="355" fill="#FAFAFA" font-size="13.5" font-weight="600">MotionPhotoParser (zero-copy)</text>
+    <text x="142" y="373" fill="#A1A1AA" font-size="11">XMP V2 / GainMap / V1 · 15 MB tail ftyp scan → byte offsets</text>
 
     <!-- Row 4: Endpoints & Security -->
-    <rect x="74" y="400" width="250" height="54" rx="13" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
-    <text x="90" y="423" fill="#63E9BE" font-size="11.5" font-weight="700">/live/{id}/still.jpg + motion.mp4</text>
-    <text x="90" y="441" fill="#9AA7BA" font-size="10.5">Range 206 streaming · exact Content-Length</text>
+    <rect x="74" y="398" width="250" height="54" rx="13" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="90" y="421" fill="#34D399" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">/live/{id}/still.jpg + mp4</text>
+    <text x="90" y="439" fill="#71717A" font-size="10.5">Range 206 · exact Content-Length</text>
 
-    <rect x="336" y="400" width="250" height="54" rx="13" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
-    <text x="352" y="423" fill="#FFD18A" font-size="11.5" font-weight="700">PIN + HostGuard + CSP nonce</text>
-    <text x="352" y="441" fill="#9AA7BA" font-size="10.5">no inline JS · no inline style attributes</text>
+    <rect x="336" y="398" width="250" height="54" rx="13" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="352" y="421" fill="#FAFAFA" font-size="11.5" font-weight="600">PIN + HostGuard + CSP nonce</text>
+    <text x="352" y="439" fill="#71717A" font-size="10.5">zero inline JS · zero inline style attrs</text>
 
     <!-- Row 5: Gate / Ledger / ZIP -->
-    <rect x="74" y="468" width="162" height="46" rx="12" fill="rgba(255,159,10,0.11)" stroke="rgba(255,159,10,0.34)"/>
-    <text x="155" y="489" text-anchor="middle" fill="#FFD18A" font-size="12" font-weight="700">UploadGate</text>
-    <text x="155" y="505" text-anchor="middle" fill="#9AA7BA" font-size="10">403 / 409 approval</text>
+    <rect x="74" y="466" width="162" height="46" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="155" y="487" text-anchor="middle" fill="#FAFAFA" font-size="11.5" font-weight="600">UploadGate</text>
+    <text x="155" y="502" text-anchor="middle" fill="#71717A" font-size="10">403 / 409 approval</text>
 
-    <rect x="248" y="468" width="164" height="46" rx="12" fill="rgba(48,209,88,0.11)" stroke="rgba(48,209,88,0.34)"/>
-    <text x="330" y="489" text-anchor="middle" fill="#7CF0A0" font-size="12" font-weight="700">DownloadLedger</text>
-    <text x="330" y="505" text-anchor="middle" fill="#9AA7BA" font-size="10">parallel Range 206</text>
+    <rect x="248" y="466" width="164" height="46" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="330" y="487" text-anchor="middle" fill="#FAFAFA" font-size="11.5" font-weight="600">DownloadLedger</text>
+    <text x="330" y="502" text-anchor="middle" fill="#71717A" font-size="10">parallel Range 206</text>
 
-    <rect x="424" y="468" width="162" height="46" rx="12" fill="rgba(48,209,88,0.11)" stroke="rgba(48,209,88,0.34)"/>
-    <text x="505" y="489" text-anchor="middle" fill="#7CF0A0" font-size="12" font-weight="700">ZIP STORED</text>
-    <text x="505" y="505" text-anchor="middle" fill="#9AA7BA" font-size="10">0% compression · 2-pass</text>
+    <rect x="424" y="466" width="162" height="46" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="505" y="487" text-anchor="middle" fill="#FAFAFA" font-size="11.5" font-weight="600">ZIP STORED</text>
+    <text x="505" y="502" text-anchor="middle" fill="#71717A" font-size="10">0% compression · 2-pass</text>
 
-    <text x="74" y="538" fill="#9AA7BA" font-size="11">WebLanguage EN / ID from <tspan fill="#FFFFFF" font-weight="600">Accept-Language</tspan> q-values · WakeLock guarded</text>
+    <text x="74" y="538" fill="#71717A" font-size="11">WebLanguage EN / ID from <tspan fill="#A1A1AA" font-weight="600">Accept-Language</tspan> q-values · tabular telemetry</text>
 
     <!-- Browser Panel -->
-    <rect x="702" y="114" width="450" height="444" rx="26" fill="rgba(22,26,34,0.82)" stroke="url(#cardEdge)" stroke-width="1.2"/>
-    <rect x="728" y="138" width="212" height="26" rx="13" fill="rgba(16,190,139,0.16)" stroke="rgba(22,214,158,0.45)"/>
-    <text x="834" y="155" text-anchor="middle" fill="#63E9BE" font-size="11" font-weight="700" letter-spacing="0.6">SAFARI · ANY BROWSER</text>
+    <rect x="702" y="114" width="450" height="444" rx="22" fill="#111113" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+    <rect x="728" y="138" width="196" height="24" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="826" y="154" text-anchor="middle" fill="#34D399" font-size="10.5" font-weight="600" letter-spacing="0.5">SAFARI · iOS &amp; DESKTOP</text>
 
-    <rect x="728" y="180" width="398" height="68" rx="15" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
-    <text x="746" y="208" fill="#FFFFFF" font-size="14.5" font-weight="700">Liquid Glass Web UI (index.html)</text>
-    <text x="746" y="229" fill="#9AA7BA" font-size="11.5">100% self-contained · Light / Dark auto · 44px+ hit targets</text>
+    <rect x="728" y="178" width="398" height="68" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="746" y="206" fill="#FAFAFA" font-size="14" font-weight="600">Minimalist Glass UI (index.html)</text>
+    <text x="746" y="227" fill="#A1A1AA" font-size="11.5">Obsidian Zinc &amp; Alabaster · 1px hairlines · 44px+ hit targets</text>
 
-    <rect x="728" y="264" width="398" height="68" rx="15" fill="rgba(16,190,139,0.14)" stroke="rgba(22,214,158,0.45)"/>
-    <text x="746" y="291" fill="#FFFFFF" font-size="14" font-weight="700">AirBridgeLivePhoto Shortcut Bridge</text>
-    <text x="746" y="312" fill="#9EEBD2" font-size="11.5">Mixed batch split → native iOS Live Photo (1× setup, offline after)</text>
+    <rect x="728" y="262" width="398" height="68" rx="14" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.28)"/>
+    <text x="746" y="290" fill="#FAFAFA" font-size="14" font-weight="600">AirBridgeLivePhoto Shortcut Bridge</text>
+    <text x="746" y="311" fill="#A1A1AA" font-size="11.5">iOS Bottom Sheet setup · mixed batch → native Live Photo</text>
 
-    <rect x="728" y="348" width="192" height="64" rx="15" fill="rgba(10,132,255,0.12)" stroke="rgba(10,132,255,0.34)"/>
-    <text x="824" y="376" text-anchor="middle" fill="#8CC8FF" font-size="13" font-weight="700">QR scan</text>
-    <text x="824" y="395" text-anchor="middle" fill="#9AA7BA" font-size="11">Camera / Google Lens</text>
+    <rect x="728" y="346" width="192" height="64" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="824" y="374" text-anchor="middle" fill="#FAFAFA" font-size="13" font-weight="600">QR scan</text>
+    <text x="824" y="393" text-anchor="middle" fill="#71717A" font-size="11">Camera / Google Lens</text>
 
-    <rect x="934" y="348" width="192" height="64" rx="15" fill="rgba(10,132,255,0.12)" stroke="rgba(10,132,255,0.34)"/>
-    <text x="1030" y="376" text-anchor="middle" fill="#8CC8FF" font-size="13" font-weight="700">NFC tap</text>
-    <text x="1030" y="395" text-anchor="middle" fill="#9AA7BA" font-size="11">top edge of phone</text>
+    <rect x="934" y="346" width="192" height="64" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="1030" y="374" text-anchor="middle" fill="#FAFAFA" font-size="13" font-weight="600">NFC tap</text>
+    <text x="1030" y="393" text-anchor="middle" fill="#71717A" font-size="11">top edge of phone</text>
 
-    <rect x="728" y="428" width="398" height="58" rx="13" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
-    <text x="746" y="452" fill="#FFFFFF" font-size="12.5" font-weight="600">Unified list + single top button</text>
-    <text x="746" y="471" fill="#9AA7BA" font-size="11">LIVE preview toggle · Save Live · Save All · one-shot close</text>
+    <rect x="728" y="426" width="398" height="60" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
+    <text x="746" y="451" fill="#FAFAFA" font-size="12.5" font-weight="600">Sticky Floating Bottom Action Bar</text>
+    <text x="746" y="470" fill="#71717A" font-size="11">One-hand Safari reach · smooth LIVE opacity fade · one-shot close</text>
 
-    <rect x="728" y="502" width="398" height="34" rx="10" fill="rgba(16,190,139,0.11)" stroke="rgba(22,214,158,0.28)"/>
-    <text x="927" y="523" text-anchor="middle" fill="#63E9BE" font-size="11.5" font-weight="700">No cloud · no external CDN · 0 MB app install</text>
+    <rect x="728" y="502" width="398" height="34" rx="10" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.22)"/>
+    <text x="927" y="523" text-anchor="middle" fill="#34D399" font-size="11" font-weight="600">No cloud · no external CDN · 0 MB app install</text>
 
     <!-- Arrows -->
-    <g stroke="#8CC8FF" stroke-width="2" fill="none" marker-end="url(#arrowBlue)">
+    <g stroke="#A1A1AA" stroke-width="1.5" fill="none" marker-end="url(#arrowMuted)">
       <path d="M614 214 L700 214"/>
-      <path d="M700 290 L614 290" opacity="0.62"/>
+      <path d="M700 290 L614 290" opacity="0.65"/>
     </g>
-    <text x="657" y="203" text-anchor="middle" fill="#8CC8FF" font-size="10.5" font-weight="700">HTTP LAN</text>
-    <text x="657" y="280" text-anchor="middle" fill="#9AA7BA" font-size="10.5">upload</text>
+    <text x="657" y="203" text-anchor="middle" fill="#A1A1AA" font-size="10" font-weight="600" letter-spacing="0.4">HTTP LAN</text>
+    <text x="657" y="280" text-anchor="middle" fill="#71717A" font-size="10">upload</text>
 
-    <g stroke="#46E2B1" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrowEmerald)">
+    <g stroke="#10B981" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowEmerald)">
       <path d="M614 356 L700 302"/>
     </g>
-    <rect x="625" y="319" width="64" height="19" rx="9.5" fill="#09111d" stroke="rgba(22,214,158,0.35)"/>
-    <text x="657" y="332" text-anchor="middle" fill="#63E9BE" font-size="9.5" font-weight="700">still + mp4</text>
+    <rect x="625" y="319" width="64" height="19" rx="9.5" fill="#09090B" stroke="rgba(16,185,129,0.34)"/>
+    <text x="657" y="332" text-anchor="middle" fill="#34D399" font-size="9.5" font-weight="600">still + mp4</text>
 
-    <g stroke="#46E2B1" stroke-width="1.8" fill="none" stroke-dasharray="5 5" opacity="0.72">
+    <g stroke="#10B981" stroke-width="1.4" fill="none" stroke-dasharray="4 5" opacity="0.72">
       <path d="M614 426 L700 382"/>
     </g>
-    <rect x="629" y="395" width="56" height="19" rx="9.5" fill="#09111d" stroke="rgba(124,240,160,0.32)"/>
-    <text x="657" y="408" text-anchor="middle" fill="#7CF0A0" font-size="9.5" font-weight="700">NFC URL</text>
+    <rect x="629" y="395" width="56" height="19" rx="9.5" fill="#09090B" stroke="rgba(255,255,255,0.12)"/>
+    <text x="657" y="408" text-anchor="middle" fill="#A1A1AA" font-size="9.5" font-weight="600">NFC URL</text>
 
-    <!-- Footer rule -->
-    <g filter="url(#glow)">
-      <rect x="48" y="582" width="1104" height="2" rx="1" fill="url(#accent)" opacity="0.78"/>
-    </g>
-    <text x="48" y="612" fill="#9AA7BA" font-size="11.5">Every request: Host guard · same-origin check · token compare · security headers · per-page CSP nonce (zero inline JS / style attrs).</text>
-    <text x="1152" y="612" text-anchor="end" fill="#9AA7BA" font-size="11.5">AirBridge v2.2.0 · MIT</text>
+    <!-- Hairline Footer Rule -->
+    <rect x="48" y="582" width="1104" height="1" fill="rgba(255,255,255,0.08)"/>
+    <rect x="48" y="582" width="240" height="1.5" fill="#10B981"/>
+    <text x="48" y="611" fill="#71717A" font-size="11.5">Every request: Host guard · same-origin check · token compare · security headers · per-page CSP nonce (zero inline JS / style attrs).</text>
+    <text x="1152" y="611" text-anchor="end" fill="#71717A" font-size="11.5">AirBridge v2.3.0 · MIT</text>
   </g>
 </svg>

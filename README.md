@@ -17,7 +17,7 @@ The Android phone becomes a tiny local web server and hotspot. The other side on
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 
 <p align="center">
-  <img src="docs/assets/demo.gif" width="760" alt="Animated AirBridge v2.2.0 UI walkthrough: pick mixed files including a Motion Photo on Material 3 Android, connect via 5 GHz QR or NFC, preview LIVE inline in Liquid Glass Safari, stream zero-copy, and save a native iOS Live Photo via AirBridgeLivePhoto">
+  <img src="docs/assets/demo.gif" width="760" alt="Animated AirBridge v2.3.0 Apple HIG and Linear redesign walkthrough: Obsidian Zinc thumb-zone Hero Action Cards, Boarding-Pass QR with 1 · Wi-Fi to 2 · Browser stepper, Safari Minimalist Glass Header and Sticky Bottom Action Bar, smooth LIVE preview, tabular Linear progress telemetry, and iOS Bottom Sheet for AirBridgeLivePhoto">
 </p>
 <p align="center"><em>Animated UI walkthrough (actual layout and flows — real hardware recordings coming soon).</em></p>
 
@@ -40,10 +40,10 @@ If your phone already has AirDrop in Quick Share, the built-in feature is still 
 2. **Connect.** Scan the QR (or tap the phone with NFC). On the same Wi-Fi there is one QR; without a router AirBridge starts its own offline hotspot and shows a Wi-Fi QR first.
 3. **Transfer.** The browser opens the AirBridge page by itself. Download the originals, or choose files to send back to Android. The session is one-shot and closes when it is done.
 
-## Features (v2.2.0)
+## Features (v2.3.0)
 
 - **Android Motion Photo → iOS Live Photo (100% original quality).** Detects Motion Photos (including XMP V2 Ultra HDR `GainMap` offsets, V1 `GCamera:MicroVideoOffset`, and ISO BMFF tail-scan fallback with anti-corruption guards) and streams still JPEG + embedded MP4 slices zero-copy under `/s/{token}/live/{fileId}/...` with HTTP `Range` support. On iPhone Safari, AirBridge keeps the same single file list and top button: regular files download normally first, then a 1-tap Apple Shortcut ([`AirBridgeLivePhoto`](https://www.icloud.com/shortcuts/ef6c93d19e8247d5b), 1-time setup, 100% offline afterward) saves all Live Photos into Apple Photos—with optional inline `LIVE` video preview and automatic 100-item batch splitting.
-- **Liquid Glass Web UI & Material 3 Compose polish.** Specular glass surfaces with automatic Light/Dark contrast, `44px+` touch targets, smooth `AnimatedContent` state transitions, `LIVE` micro-badges on Android thumbnails, dual radial + linear transfer progress in the browser, and strict zero-inline-style CSP with zero external fonts or CDNs.
+- **Apple HIG & Linear Redesign (Android & Safari Web).** Complete visual overhaul built on neutral **Obsidian Zinc (`#09090B`)** and **Crisp Alabaster (`#FAFAFA`)** canvases, `1px` hairlines, restrained functional **Emerald (`#10B981`)** accents, and mandatory `tabular-nums` telemetry. Android Compose features a minimal command header with a pulsing live dot, thumb-zone dual Hero Action Cards, a Boarding-Pass QR card with a sliding **`1 · Wi-Fi | 2 · Browser`** segmented stepper, and a razor-thin `5.dp` Linear progress bar. Safari Web features a Minimalist Glass Header Card, refined macOS/iOS file rows with smooth `LIVE` opacity-fade previews (`44px+` targets), a **Sticky Floating Bottom Action Bar**, iOS-style **Bottom Sheet modals** with drag handles, strict zero-inline-style CSP, and zero external fonts or CDNs.
 - **Same Network (Wi-Fi LAN) is the default.** Both devices on one router or Personal Hotspot: one QR, no setup.
 - **Offline mode, automatic band.** `LocalOnlyHotspot` asks for `5 GHz` first (`setBand(BAND_5GHZ)` through a guarded `SoftApConfiguration` reflection), falls back once to the standard hotspot if the device or OS refuses, and keeps a small **2.4 GHz escape link** under QR 1 (highlighted after 15 s without a connected device) for 2.4 GHz-only receivers.
 - **Optional NFC HCE.** Tap the top of the Android phone to open the same session link on an iPhone or another Android; the QR stays as backup. Type 4 Tag v1.0 and v2.0.
@@ -60,7 +60,7 @@ If your phone already has AirDrop in Quick Share, the built-in feature is still 
 
 Between two Android phones, Quick Share is still quicker. AirBridge is for the cross-OS case where the other side only has a browser.
 
-![AirBridge v2.2.0 feature showcase: Android Motion Photo detection, Safari Liquid Glass Motion Photo to iOS Live Photo flow with AirBridgeLivePhoto, offline 5 GHz Hotspot QR with NFC HCE, and zero-copy streaming security](docs/assets/feature-showcase.png)
+![AirBridge v2.3.0 feature showcase: Obsidian Zinc thumb-zone Hero Action Cards, Safari Minimalist Glass Header with Sticky Bottom Bar and iOS Bottom Sheet, Boarding-Pass QR with 1 · Wi-Fi to 2 · Browser stepper, and Linear tabular progress telemetry with strict CSP](docs/assets/feature-showcase.png)
 
 <details>
 <summary>Real device screenshots (Xiaomi 17T, HyperOS)</summary>
@@ -75,7 +75,7 @@ Between two Android phones, Quick Share is still quicker. AirBridge is for the c
 
 | Channel | What you get | Use it when |
 |---|---|---|
-| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.2.0`) | Daily use |
+| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.3.0`) | Daily use |
 | **Experimental (`Pre-release`)** | The newest Pre-release, clearly marked experimental | You want to try an experiment and will report back |
 
 **Requirements:** the sending/hosting side runs Android 8.0+ (`minSdk = 26`). The receiving side needs any modern browser: Safari on iPhone/iPad/Mac, Chrome/Edge on Windows/Linux/ChromeOS, or another Android browser. iOS is supported as a receiver; an iOS sender is a roadmap exploration, not a shipped feature.
@@ -158,7 +158,7 @@ The APK is in `app/build/outputs/apk/debug/`. No Android SDK? Push a branch: Git
 
 ## Architecture
 
-![AirBridge v2.2.0 architecture diagram: Material 3 Android Ktor CIO server with MotionPhotoParser and zero-copy Live Photo slices, Liquid Glass Safari client with AirBridgeLivePhoto bridge, token-scoped session URL, HostGuard, PIN, strict CSP nonce, upload gate, parallel Range download ledger and 0% STORED ZIP](docs/assets/architecture.svg)
+![AirBridge v2.3.0 architecture diagram: Obsidian Zinc Android Compose Ktor CIO server with MotionPhotoParser and zero-copy Live Photo slices, Minimalist Glass Safari client with Sticky Floating Bottom Action Bar and iOS Bottom Sheet AirBridgeLivePhoto bridge, token-scoped session URL, HostGuard, PIN, strict CSP nonce, upload gate, parallel Range download ledger and 0% STORED ZIP](docs/assets/architecture.svg)
 
 The Android phone is the server: a Ktor CIO instance under `/s/{token}`, reached over the current Wi-Fi or its own LocalOnlyHotspot. The browser only needs the page it serves; NFC can hand the same URL over with a tap.
 

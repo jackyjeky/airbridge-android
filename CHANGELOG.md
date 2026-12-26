@@ -2,6 +2,19 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.3.0] - 2026-12-26
+
+### Changed
+- **Major UI/UX Redesign (Apple HIG & Linear Precision):**
+  - Replaced ambient neon/rainbow gradients, pulsing radial background orbs, and heavy shadows with neutral **Obsidian Zinc (`#09090B`)** / **Crisp Alabaster (`#FAFAFA`)** canvases, `1px` semi-transparent hairline borders, restrained functional **Emerald (`#10B981` / `#059669`)** accents, and mandatory `tabular-nums` (`fontFeatureSettings = "tnum"`) telemetry across speeds, percentages, sizes, ETA, countdowns, and PINs.
+  - **Android (`Jetpack Compose`):** rebuilt `Theme.kt`, `AirBridgeMotion.kt` (`linearCard` / `linearSubtlePill`), `NfcTapGlowOverlay.kt`, `TileOptionsActivity.kt`, `MainScreen.kt` (minimal Command Header with pulsing emerald status dot and thumb-zone dual Hero Action Cards for **Send** and **Receive**), and `AirDropComponents.kt` (Apple Boarding-Pass / Wallet QR card with sliding **`1 · Wi-Fi | 2 · Browser`** segmented tab switcher, `NFC Ready` pill, razor-thin `5.dp` Linear progress bar, large tabular telemetry, and `LIVE` micro-badges).
+  - **Web Receiver (`index.html`):** rebuilt layout and styling with a Minimalist Glass Header Card (`.session-header-card`), macOS/iOS-style file rows (`44×44px` thumbnails, `44×44px` `LIVE` toggle & `Save Live` / `Download` actions, smooth opacity-fade `.playing-video` preview), **Sticky Floating Bottom Action Bar** (`#stickyOfferBar` with safe-area padding), top floating toast, Linear `4px` progress bar, and **iOS-style Bottom Sheet modals** (`#shortcutModal`, `#liveBatchModal`) with drag handles and `@keyframes sheetSlideUp` slide-up motion.
+  - Added 6 paired EN/ID strings (`step_tab_wifi`, `step_tab_browser`, `nfc_ready_badge`, `send_hero_sub`, `receive_hero_sub`, `more_files_compact`).
+- Refreshed `docs/assets/architecture.svg`, `docs/assets/feature-showcase.png`, `docs/assets/demo.gif`, and `scripts/render_docs_assets.py` for the v2.3.0 Obsidian Zinc & Emerald design system.
+
+### Tested
+- Added `apple_linear_redesign_structure_and_tokens_are_present()` in `WebAssetSecurityTest.kt`; all 275 unit tests pass with zero lint errors, zero inline `style="..."` attributes, and zero inline `on*=` handlers.
+
 ## [2.2.0] - 2026-12-26
 
 ### Added
@@ -222,6 +235,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.3.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.13...v2.1.0
 [2.0.13]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.12...v2.0.13
