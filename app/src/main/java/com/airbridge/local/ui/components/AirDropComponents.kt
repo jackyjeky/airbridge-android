@@ -23,11 +23,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -67,7 +65,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,6 +86,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -126,9 +124,11 @@ import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.storage.FileResolver
 import com.airbridge.local.ui.theme.AirBridgeEmerald
-import com.airbridge.local.ui.theme.AirBridgeEmeraldOnFill
+import com.airbridge.local.ui.theme.AirBridgeIosGreen
 import com.airbridge.local.ui.theme.AppleAmber
 import com.airbridge.local.ui.theme.AppleRed
+import com.airbridge.local.ui.theme.IosPalette
+import com.airbridge.local.ui.theme.iosInsetSurfaceColor
 import com.airbridge.local.ui.theme.successTextColor
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -149,8 +149,7 @@ private fun CompactPhaseIcon(phase: TransferPhase, connected: Boolean) {
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(AppleRed.copy(alpha = 0.12f))
-                    .border(1.dp, AppleRed.copy(alpha = 0.28f), CircleShape),
+                    .background(AppleRed.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -166,8 +165,7 @@ private fun CompactPhaseIcon(phase: TransferPhase, connected: Boolean) {
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -181,31 +179,27 @@ private fun CompactPhaseIcon(phase: TransferPhase, connected: Boolean) {
         else -> {
             val pulse = rememberInfiniteTransition(label = "phase-pulse")
             val scale by pulse.animateFloat(
-                initialValue = 0.92f,
-                targetValue = 1.08f,
-                animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Reverse),
+                initialValue = 0.90f,
+                targetValue = 1.12f,
+                animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Reverse),
                 label = "phase-scale"
             )
             Box(
-                modifier = Modifier.size(68.dp),
+                modifier = Modifier.size(72.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(68.dp)
-                        .graphicsLayer {
-                            scaleX = if (connected) 1f else scale
-                            scaleY = if (connected) 1f else scale
-                            alpha = if (connected) 0.22f else 0.14f
-                        }
-                        .clip(CircleShape)
-                        .border(1.dp, AirBridgeEmerald, CircleShape)
-                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = AirBridgeIosGreen.copy(alpha = if (connected) 0.24f else 0.16f),
+                        radius = (if (connected) 32.dp else 30.dp * scale).toPx(),
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(AirBridgeEmerald.copy(alpha = 0.12f)),
+                        .background(AirBridgeIosGreen.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -220,7 +214,7 @@ private fun CompactPhaseIcon(phase: TransferPhase, connected: Boolean) {
     }
 }
 
-/** Crisp emerald checkmark that scales in once upon completion. */
+/** Crisp iOS emerald checkmark that scales in once upon completion. */
 @Composable
 private fun IosSuccessMark() {
     var shown by remember { mutableStateOf(false) }
@@ -244,15 +238,14 @@ private fun IosSuccessMark() {
                 this.alpha = alpha
             }
             .clip(CircleShape)
-            .background(AirBridgeEmerald.copy(alpha = 0.12f))
-            .border(1.5.dp, AirBridgeEmerald.copy(alpha = 0.65f), CircleShape),
+            .background(AirBridgeIosGreen.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Rounded.Check,
             contentDescription = stringResource(R.string.done),
             tint = successTextColor(),
-            modifier = Modifier.size(32.dp)
+            modifier = Modifier.size(34.dp)
         )
     }
 }
@@ -336,10 +329,9 @@ private fun TransferFileRow(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp)),
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iosInsetSurfaceColor()),
             contentAlignment = Alignment.Center
         ) {
             if (thumb != null) {
@@ -354,7 +346,7 @@ private fun TransferFileRow(
                     imageVector = Icons.AutoMirrored.Rounded.InsertDriveFile,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -366,7 +358,7 @@ private fun TransferFileRow(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(AirBridgeEmerald)
+                            .background(AirBridgeIosGreen)
                     )
                     Spacer(Modifier.width(6.dp))
                 }
@@ -384,13 +376,8 @@ private fun TransferFileRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(AirBridgeEmerald.copy(alpha = if (dark) 0.16f else 0.12f))
-                            .border(
-                                1.dp,
-                                AirBridgeEmerald.copy(alpha = 0.34f),
-                                RoundedCornerShape(999.dp)
-                            )
-                            .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                            .background(AirBridgeIosGreen.copy(alpha = if (dark) 0.18f else 0.14f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "LIVE",
@@ -597,10 +584,9 @@ fun RoundedQrCode(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(Color.White)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
-            .padding(14.dp)
+            .padding(16.dp)
     ) {
         Canvas(modifier = Modifier.size(size)) {
             val cols = matrix.width
@@ -608,7 +594,7 @@ fun RoundedQrCode(
             val cellW = this.size.width / cols
             val cellH = this.size.height / rows
             val radius = CornerRadius(cellW * 0.30f, cellH * 0.30f)
-            val dotColor = Color(0xFF09090B)
+            val dotColor = Color(0xFF000000)
 
             for (y in 0 until rows) {
                 for (x in 0 until cols) {
@@ -812,10 +798,9 @@ fun ActiveSessionPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppleAmber.copy(alpha = 0.10f))
-                        .border(1.dp, AppleAmber.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(AppleAmber.copy(alpha = 0.14f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -838,10 +823,9 @@ fun ActiveSessionPanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-                        .padding(14.dp),
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(iosInsetSurfaceColor())
+                        .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -861,20 +845,24 @@ fun ActiveSessionPanel(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        Button(
                             onClick = onDenySenderApproval,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            shape = RoundedCornerShape(14.dp),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
                         ) { Text(stringResource(R.string.decline)) }
                         Button(
                             onClick = onGrantSenderApproval,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
                         ) { Text(stringResource(R.string.allow)) }
                     }
@@ -1035,11 +1023,15 @@ fun ActiveSessionPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (onOpenAppSettings != null) {
-                        OutlinedButton(
+                        Button(
                             onClick = onOpenAppSettings,
                             modifier = Modifier.heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            shape = RoundedCornerShape(14.dp),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = iosInsetSurfaceColor(),
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
                         ) {
                             Text(stringResource(R.string.open_permissions), style = MaterialTheme.typography.labelMedium)
                         }
@@ -1101,14 +1093,15 @@ fun ActiveSessionPanel(
                     Text(stringResource(R.string.done), style = MaterialTheme.typography.labelLarge)
                 }
             } else {
-                OutlinedButton(
+                Button(
                     onClick = onStop,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = ButtonDefaults.outlinedButtonColors(
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = iosInsetSurfaceColor(),
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
@@ -1119,7 +1112,7 @@ fun ActiveSessionPanel(
     }
 }
 
-/** Linear precision active transfer layout: giant tabular %, Emerald MB/s, 5.dp bar, file list. */
+/** Native iOS active transfer telemetry: bold tabular %, iOS green MB/s, smooth 6.dp bar. */
 @Composable
 private fun LinearTransferView(state: TransferUiState) {
     val animatedProgress by animateFloatAsState(
@@ -1158,20 +1151,19 @@ private fun LinearTransferView(state: TransferUiState) {
 
         Spacer(Modifier.height(14.dp))
 
-        // Razor-thin precision progress bar (Linear style).
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
+                .height(6.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(iosInsetSurfaceColor())
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(animatedProgress.coerceAtLeast(0.02f))
                     .clip(RoundedCornerShape(999.dp))
-                    .background(AirBridgeEmerald)
+                    .background(AirBridgeIosGreen)
             )
         }
 
@@ -1371,14 +1363,14 @@ private fun StepSegmentedTab(
     onSelectLink: () -> Unit
 ) {
     val dark = isSystemInDarkTheme()
-    val thumbColor = if (dark) Color(0xFF27272A) else Color.White
+    val trackColor = if (dark) IosPalette.DarkSub else IosPalette.LightSub
+    val thumbColor = if (dark) IosPalette.DarkThumb else Color.White
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .height(40.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(trackColor)
     ) {
         val thumbWidth = (maxWidth - 6.dp) / 2
         val offset by animateDpAsState(
@@ -1393,7 +1385,6 @@ private fun StepSegmentedTab(
                 .height(maxHeight - 6.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .background(thumbColor)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
         )
         Row(modifier = Modifier.fillMaxSize()) {
             StepTabItem(
@@ -1484,9 +1475,8 @@ private fun CopyDetailRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(iosInsetSurfaceColor())
             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1628,8 +1618,7 @@ private fun SwitchPill(text: String, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.heightIn(min = 44.dp),
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = iosInsetSurfaceColor()
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -1662,7 +1651,7 @@ fun IncomingApprovalDialog(
         title = {
             Text(
                 text = stringResource(R.string.incoming_share_title, request.senderName),
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
         },
@@ -1694,11 +1683,14 @@ fun IncomingApprovalDialog(
             }
         },
         dismissButton = {
-            OutlinedButton(
+            Button(
                 onClick = onDecline,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, AppleRed.copy(alpha = 0.4f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = AppleRed)
+                shape = RoundedCornerShape(14.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppleRed.copy(alpha = 0.14f),
+                    contentColor = AppleRed
+                )
             ) {
                 Text(stringResource(R.string.decline))
             }
@@ -1706,16 +1698,16 @@ fun IncomingApprovalDialog(
         confirmButton = {
             Button(
                 onClick = onAccept,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = if (isSystemInDarkTheme()) AirBridgeEmeraldOnFill else Color.White
+                    containerColor = AirBridgeEmerald,
+                    contentColor = Color.White
                 )
             ) {
                 Text(stringResource(R.string.accept))
             }
         },
-        shape = RoundedCornerShape(24.dp)
+        shape = RoundedCornerShape(26.dp)
     )
 }

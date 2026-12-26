@@ -61,7 +61,6 @@ import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.ui.components.ActiveSessionPanel
 import com.airbridge.local.ui.components.AirBridgeMotion
-import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.theme.AirBridgeTheme
 
 /**
@@ -194,9 +193,7 @@ class ShareActivity : ComponentActivity() {
                         }
                     }
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .airDropCardBorder(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                         color = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface

@@ -13,89 +13,110 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Restrained functional Emerald accent on neutral Obsidian Zinc / Crisp Alabaster canvases.
+// Native Apple iOS accents: vibrant Emerald for Send/primary fills, iOS Green for live radar waves.
 val AirBridgeEmerald = Color(0xFF10B981)
 val AirBridgeEmeraldDark = Color(0xFF10B981)
 val AirBridgeEmeraldDeep = Color(0xFF059669)
+val AirBridgeIosGreen = Color(0xFF30D158)
 val AirBridgeEmeraldTextLight = Color(0xFF047857)
-val AirBridgeEmeraldTextDark = Color(0xFF34D399)
-val AirBridgeEmeraldOnFill = Color(0xFF042117)
+val AirBridgeEmeraldTextDark = Color(0xFF30D158)
+val AirBridgeEmeraldOnFill = Color.White
 
-// Kept exported for compatibility with existing call sites; mapped to disciplined tokens.
+// Kept exported for compatibility with existing call sites; mapped to iOS system tokens.
 val AppleBlue = AirBridgeEmerald
 val AppleBlueDark = AirBridgeEmerald
-val AppleGreen = AirBridgeEmerald
-val AppleGreenDark = AirBridgeEmerald
-val AppleAmber = Color(0xFFF59E0B)
-val AppleAmberDark = Color(0xFFF59E0B)
-val AppleRed = Color(0xFFEF4444)
-val AppleRedDark = Color(0xFFEF4444)
+val AppleGreen = AirBridgeIosGreen
+val AppleGreenDark = AirBridgeIosGreen
+val AppleAmber = Color(0xFFFF9F0A)
+val AppleAmberDark = Color(0xFFFF9F0A)
+val AppleRed = Color(0xFFFF3B30)
+val AppleRedDark = Color(0xFFFF453A)
 
-/** Apple HIG & Linear neutral palette: Crisp Alabaster (Light) and Obsidian Zinc (Dark). */
-object LinearPalette {
-    val LightCanvas = Color(0xFFFAFAFA)
+/** Native Apple iOS palette (AirDrop, Control Center iOS 18, Apple Wallet). */
+object IosPalette {
+    val LightCanvas = Color(0xFFF2F2F7)
     val LightCard = Color(0xFFFFFFFF)
-    val LightSub = Color(0xFFF4F4F5)
-    val LightHairline = Color(0x0F000000)       // rgba(0, 0, 0, 0.06)
-    val LightHairlineStrong = Color(0x14000000) // rgba(0, 0, 0, 0.08)
-    val LightText = Color(0xFF09090B)
-    val LightSecondary = Color(0xFF52525B)
-    val LightMuted = Color(0xFF71717A)
+    val LightSub = Color(0xFFE5E5EA)
+    val LightInset = Color(0xFFF2F2F7)
+    val LightSeparator = Color(0x1F3C3C43)      // rgba(60, 60, 67, 0.12)
+    val LightText = Color(0xFF000000)
+    val LightSecondary = Color(0xFF6C6C70)
+    val LightMuted = Color(0xFF8E8E93)
 
-    val DarkCanvas = Color(0xFF09090B)
-    val DarkCard = Color(0xFF111113)
-    val DarkSub = Color(0xFF18181B)
-    val DarkHairline = Color(0x14FFFFFF)        // rgba(255, 255, 255, 0.08)
-    val DarkHairlineStrong = Color(0x1FFFFFFF)  // rgba(255, 255, 255, 0.12)
-    val DarkText = Color(0xFFFAFAFA)
-    val DarkSecondary = Color(0xFFA1A1AA)
-    val DarkMuted = Color(0xFF71717A)
+    val DarkCanvas = Color(0xFF000000)
+    val DarkCard = Color(0xFF1C1C1E)
+    val DarkSub = Color(0xFF2C2C2E)
+    val DarkThumb = Color(0xFF3A3A3C)
+    val DarkSeparator = Color(0x5C545458)       // rgba(84, 84, 88, 0.36)
+    val DarkText = Color(0xFFFFFFFF)
+    val DarkSecondary = Color(0xFF8E8E93)
+    val DarkMuted = Color(0xFF636366)
 }
 
-/** Legacy alias kept exported so no external reference breaks. */
+/** Compatibility aliases pointing to IosPalette so no call site breaks. */
+object LinearPalette {
+    val LightCanvas = IosPalette.LightCanvas
+    val LightCard = IosPalette.LightCard
+    val LightSub = IosPalette.LightSub
+    val LightHairline = Color.Transparent
+    val LightHairlineStrong = Color.Transparent
+    val LightText = IosPalette.LightText
+    val LightSecondary = IosPalette.LightSecondary
+    val LightMuted = IosPalette.LightMuted
+
+    val DarkCanvas = IosPalette.DarkCanvas
+    val DarkCard = IosPalette.DarkCard
+    val DarkSub = IosPalette.DarkSub
+    val DarkHairline = Color.Transparent
+    val DarkHairlineStrong = Color.Transparent
+    val DarkText = IosPalette.DarkText
+    val DarkSecondary = IosPalette.DarkSecondary
+    val DarkMuted = IosPalette.DarkMuted
+}
+
 object ApplePalette {
-    val LightBackground = LinearPalette.LightCanvas
-    val LightWash = LinearPalette.LightSub
-    val LightCard = LinearPalette.LightCard
-    val LightHairline = LinearPalette.LightHairline
-    val LightText = LinearPalette.LightText
-    val LightSecondary = LinearPalette.LightSecondary
-    val LightTertiary = LinearPalette.LightMuted
-    val LightTrack = LinearPalette.LightSub
+    val LightBackground = IosPalette.LightCanvas
+    val LightWash = IosPalette.LightSub
+    val LightCard = IosPalette.LightCard
+    val LightHairline = Color.Transparent
+    val LightText = IosPalette.LightText
+    val LightSecondary = IosPalette.LightSecondary
+    val LightTertiary = IosPalette.LightMuted
+    val LightTrack = IosPalette.LightSub
 
-    val DarkBackground = LinearPalette.DarkCanvas
-    val DarkCard = LinearPalette.DarkCard
-    val DarkHairline = LinearPalette.DarkHairline
-    val DarkText = LinearPalette.DarkText
-    val DarkSecondary = LinearPalette.DarkSecondary
-    val DarkTrack = LinearPalette.DarkSub
+    val DarkBackground = IosPalette.DarkCanvas
+    val DarkCard = IosPalette.DarkCard
+    val DarkHairline = Color.Transparent
+    val DarkText = IosPalette.DarkText
+    val DarkSecondary = IosPalette.DarkSecondary
+    val DarkTrack = IosPalette.DarkSub
 }
 
-/** Precision typography scale inspired by SF Pro / Inter with tabular metrics. */
+/** SF Pro-inspired optical hierarchy with tabular numerals for transfer telemetry. */
 private val AirBridgeTypography = Typography(
     displayMedium = TextStyle(
-        fontSize = 42.sp,
-        lineHeight = 46.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = 44.sp,
+        lineHeight = 48.sp,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-1.4).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
         fontSize = 26.sp,
         lineHeight = 32.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.6).sp
     ),
     headlineSmall = TextStyle(
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.5).sp
     ),
     titleLarge = TextStyle(
         fontSize = 20.sp,
-        lineHeight = 26.sp,
-        fontWeight = FontWeight.SemiBold,
+        lineHeight = 25.sp,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.4).sp
     ),
     titleMedium = TextStyle(
@@ -111,8 +132,8 @@ private val AirBridgeTypography = Typography(
         letterSpacing = (-0.2).sp
     ),
     bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = (-0.1).sp
     ),
@@ -123,57 +144,57 @@ private val AirBridgeTypography = Typography(
         letterSpacing = (-0.05).sp
     ),
     labelLarge = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = 15.sp,
+        lineHeight = 19.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.1).sp
     ),
     labelMedium = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.sp
     ),
     labelSmall = TextStyle(
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.Medium,
-        letterSpacing = 0.05.sp
+        letterSpacing = 0.sp
     )
 )
 
 private val LightColors = lightColorScheme(
-    primary = AirBridgeEmeraldDeep,
+    primary = AirBridgeEmerald,
     onPrimary = Color.White,
-    secondary = AirBridgeEmerald,
-    onSecondary = AirBridgeEmeraldOnFill,
+    secondary = AirBridgeIosGreen,
+    onSecondary = Color.White,
     tertiary = AppleAmber,
     error = AppleRed,
-    background = LinearPalette.LightCanvas,
-    onBackground = LinearPalette.LightText,
-    surface = LinearPalette.LightCard,
-    onSurface = LinearPalette.LightText,
-    surfaceVariant = LinearPalette.LightSub,
-    onSurfaceVariant = LinearPalette.LightSecondary,
-    outline = LinearPalette.LightHairline,
-    outlineVariant = LinearPalette.LightHairlineStrong
+    background = IosPalette.LightCanvas,
+    onBackground = IosPalette.LightText,
+    surface = IosPalette.LightCard,
+    onSurface = IosPalette.LightText,
+    surfaceVariant = IosPalette.LightSub,
+    onSurfaceVariant = IosPalette.LightSecondary,
+    outline = IosPalette.LightSeparator,
+    outlineVariant = IosPalette.LightSeparator
 )
 
 private val DarkColors = darkColorScheme(
     primary = AirBridgeEmerald,
-    onPrimary = AirBridgeEmeraldOnFill,
-    secondary = AirBridgeEmerald,
-    onSecondary = AirBridgeEmeraldOnFill,
+    onPrimary = Color.White,
+    secondary = AirBridgeIosGreen,
+    onSecondary = Color.White,
     tertiary = AppleAmberDark,
     error = AppleRedDark,
-    background = LinearPalette.DarkCanvas,
-    onBackground = LinearPalette.DarkText,
-    surface = LinearPalette.DarkCard,
-    onSurface = LinearPalette.DarkText,
-    surfaceVariant = LinearPalette.DarkSub,
-    onSurfaceVariant = LinearPalette.DarkSecondary,
-    outline = LinearPalette.DarkHairline,
-    outlineVariant = LinearPalette.DarkHairlineStrong
+    background = IosPalette.DarkCanvas,
+    onBackground = IosPalette.DarkText,
+    surface = IosPalette.DarkCard,
+    onSurface = IosPalette.DarkText,
+    surfaceVariant = IosPalette.DarkSub,
+    onSurfaceVariant = IosPalette.DarkSecondary,
+    outline = IosPalette.DarkSeparator,
+    outlineVariant = IosPalette.DarkSeparator
 )
 
 @Composable
@@ -190,7 +211,12 @@ fun AirBridgeTheme(
     }
 }
 
-/** Accessible emerald text tuned per theme against Crisp Alabaster / Obsidian Zinc. */
+/** Accessible emerald text tuned per theme against #F2F2F7/#FFFFFF and #000000/#1C1C1E. */
 @Composable
 fun successTextColor(): Color =
     if (isSystemInDarkTheme()) AirBridgeEmeraldTextDark else AirBridgeEmeraldTextLight
+
+/** Borderless inset surface inside a card or sheet (#2C2C2E dark / #F2F2F7 light). */
+@Composable
+fun iosInsetSurfaceColor(): Color =
+    if (isSystemInDarkTheme()) IosPalette.DarkSub else IosPalette.LightInset

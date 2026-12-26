@@ -41,7 +41,6 @@ import com.airbridge.local.model.ReceiveVisibility
 import com.airbridge.local.service.AirBridgeTileService
 import com.airbridge.local.service.ReceiveVisibilityPrefs
 import com.airbridge.local.service.TransferController
-import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.theme.AirBridgeTheme
 
 /**
@@ -68,10 +67,8 @@ class TileOptionsActivity : ComponentActivity() {
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .airDropCardBorder(RoundedCornerShape(24.dp)),
-                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth(0.92f),
+                        shape = RoundedCornerShape(26.dp),
                         color = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ) {

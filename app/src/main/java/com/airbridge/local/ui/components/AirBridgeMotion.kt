@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,12 +16,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.airbridge.local.ui.theme.LinearPalette
+import com.airbridge.local.ui.theme.IosPalette
 
-/** Precision spring curves: taut for transitions, gentle for reveals. */
+/** Apple-like fluid spring curves: zero harsh overshoot on reveals, crisp tactile response on taps. */
 object AirBridgeMotion {
     fun <T> bouncy() = spring<T>(
-        dampingRatio = 0.72f,
+        dampingRatio = 0.78f,
         stiffness = Spring.StiffnessMediumLow
     )
 
@@ -32,19 +31,19 @@ object AirBridgeMotion {
     )
 
     fun <T> gentle() = spring<T>(
-        dampingRatio = 0.88f,
+        dampingRatio = 0.90f,
         stiffness = Spring.StiffnessMediumLow
     )
 }
 
 /**
- * Tactile spring-scale press feedback drawn solely in the graphics layer so
- * layout, focus, ripples, and accessibility semantics stay untouched.
+ * Instant iOS-style press scale drawn on the graphics layer so layout, focus,
+ * and accessibility bounds remain untouched.
  */
 @Composable
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.972f
+    pressedScale: Float = 0.965f
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -53,7 +52,7 @@ fun Modifier.pressScale(
         label = "press-scale"
     )
     val fade by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
+        targetValue = if (pressed) 0.92f else 1f,
         animationSpec = AirBridgeMotion.snappy(),
         label = "press-alpha"
     )
@@ -65,65 +64,62 @@ fun Modifier.pressScale(
 }
 
 /**
- * Clean Apple & Linear card surface: flat neutral fill (#FFFFFF / #111113) with
- * a crisp 1.dp hairline border and zero dirty drop shadow.
+ * Native Apple iOS elevated card surface: pure tonal separation (#1C1C1E on #000000,
+ * #FFFFFF on #F2F2F7) with generous squircle rounding and zero rigid border strokes.
  */
 @Composable
-fun Modifier.linearCard(
-    shape: Shape = RoundedCornerShape(24.dp),
-    tint: Color = Color.Unspecified,
-    borderTint: Color = Color.Unspecified
+fun Modifier.iosSurfaceCard(
+    shape: Shape = RoundedCornerShape(26.dp),
+    tint: Color = Color.Unspecified
 ): Modifier {
     val dark = isSystemInDarkTheme()
     val fill = when {
         tint != Color.Unspecified -> tint
-        dark -> LinearPalette.DarkCard
-        else -> LinearPalette.LightCard
-    }
-    val borderColor = when {
-        borderTint != Color.Unspecified -> borderTint
-        dark -> LinearPalette.DarkHairline
-        else -> LinearPalette.LightHairline
+        dark -> IosPalette.DarkCard
+        else -> IosPalette.LightCard
     }
     return this
         .clip(shape)
         .background(fill, shape)
-        .border(1.dp, borderColor, shape)
 }
 
-/** Subtle neutral pill surface for device identity, status tags, and chips. */
+/** Borderless tonal pill surface for badges, status chips, and copied URLs. */
 @Composable
-fun Modifier.linearSubtlePill(
+fun Modifier.iosPill(
     shape: Shape = RoundedCornerShape(999.dp),
     tint: Color = Color.Unspecified
 ): Modifier {
     val dark = isSystemInDarkTheme()
     val fill = when {
         tint != Color.Unspecified -> tint
-        dark -> LinearPalette.DarkSub
-        else -> LinearPalette.LightSub
+        dark -> IosPalette.DarkSub
+        else -> IosPalette.LightSub
     }
-    val hairline = if (dark) LinearPalette.DarkHairline else LinearPalette.LightHairline
     return this
         .clip(shape)
         .background(fill, shape)
-        .border(1.dp, hairline, shape)
 }
 
-/** Delegates cleanly to the new flat hairline Linear card primitive. */
+/** Compatibility delegates mapped strictly to borderless iOS surfaces. */
+@Composable
+fun Modifier.linearCard(
+    shape: Shape = RoundedCornerShape(26.dp),
+    tint: Color = Color.Unspecified,
+    @Suppress("UNUSED_PARAMETER") borderTint: Color = Color.Unspecified
+): Modifier = iosSurfaceCard(shape = shape, tint = tint)
+
+@Composable
+fun Modifier.linearSubtlePill(
+    shape: Shape = RoundedCornerShape(999.dp),
+    tint: Color = Color.Unspecified
+): Modifier = iosPill(shape = shape, tint = tint)
+
 @Composable
 fun Modifier.appleGlassSurface(
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(26.dp),
     tint: Color = Color.Unspecified
-): Modifier = linearCard(shape = shape, tint = tint)
+): Modifier = iosSurfaceCard(shape = shape, tint = tint)
 
-/** Crisp 1.dp hairline border aligned with Obsidian Zinc / Crisp Alabaster. */
+/** Borderless no-op so legacy call sites never reintroduce rigid 1.dp card borders. */
 @Composable
-fun Modifier.airDropCardBorder(shape: Shape = RoundedCornerShape(20.dp)): Modifier {
-    val hairline = if (isSystemInDarkTheme()) {
-        LinearPalette.DarkHairline
-    } else {
-        LinearPalette.LightHairline
-    }
-    return border(1.dp, hairline, shape)
-}
+fun Modifier.airDropCardBorder(@Suppress("UNUSED_PARAMETER") shape: Shape = RoundedCornerShape(26.dp)): Modifier = this

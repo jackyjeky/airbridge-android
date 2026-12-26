@@ -23,8 +23,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
-import com.airbridge.local.ui.theme.AirBridgeEmerald
-import com.airbridge.local.ui.theme.LinearPalette
+import com.airbridge.local.ui.theme.AirBridgeIosGreen
+import com.airbridge.local.ui.theme.IosPalette
 
 /** IDE preview only: it never reaches the app's UI. */
 @Preview(showBackground = true, widthDp = 360, heightDp = 240)
@@ -33,7 +33,7 @@ private fun NfcTapGlowPreview() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isSystemInDarkTheme()) LinearPalette.DarkCanvas else LinearPalette.LightCanvas)
+            .background(if (isSystemInDarkTheme()) IosPalette.DarkCanvas else IosPalette.LightCanvas)
     ) {
         NfcTapGlowOverlay(
             tapTrigger = 1L,
@@ -44,12 +44,12 @@ private fun NfcTapGlowPreview() {
 }
 
 /**
- * Restrained top-edge NFC feedback overlay in Emerald (#10B981) + white specular.
+ * Restrained top-edge NFC feedback overlay in iOS Green (#30D158) + white specular.
  * Never intercepts touches; breathes gently while ready and fires clean ripples on tap.
  */
 @Composable
 fun NfcTapGlowOverlay(tapTrigger: Long, nfcReady: Boolean, modifier: Modifier = Modifier) {
-    val emerald = AirBridgeEmerald
+    val emerald = AirBridgeIosGreen
 
     val burst = remember { Animatable(0f) }
     LaunchedEffect(tapTrigger) {

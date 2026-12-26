@@ -256,4 +256,21 @@
     <string name="send_hero_sub">Foto, video &amp; Motion Photo resolusi asli</string>
     <string name="receive_hero_sub">Scan QR atau tempel NFC dari browser apa saja</string>
     <string name="more_files_compact">+%1$d lainnya</string>
+
+    <!-- Label UI Apple iOS AirDrop & Control Center -->
+    <string name="bento_send_title">Kirim</string>
+    <string name="bento_send_sub">Kualitas asli</string>
+    <string name="bento_receive_title">Terima</string>
+    <string name="bento_receive_sub">Lewat QR / NFC</string>
+    <string name="send_sheet_title">Kirim File</string>
+    <string name="send_sheet_media_title">Foto &amp; Video</string>
+    <string name="send_sheet_media_sub">Resolusi asli &amp; Motion Photo</string>
+    <string name="send_sheet_files_title">Pilih File Lain</string>
+    <string name="send_sheet_files_sub">Dokumen, RAW, arsip &amp; lainnya</string>
+    <string name="status_wifi_ready">Wi-Fi Lokal • Siap</string>
+    <string name="status_wifi_nfc_ready">Wi-Fi Lokal • NFC Siap</string>
+    <string name="status_hotspot_ready">Hotspot 5 GHz • Siap</string>
+    <string name="status_hotspot_nfc_ready">Hotspot 5 GHz • NFC Siap</string>
+    <string name="status_local_hotspot_ready">Hotspot Offline • Siap</string>
+    <string name="status_local_hotspot_nfc_ready">Hotspot Offline • NFC Siap</string>
 </resources>
