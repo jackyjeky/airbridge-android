@@ -9,309 +9,432 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310BE8B'/%3E%3Cg fill='none' stroke='white' stroke-linecap='round'%3E%3Cpath d='M42.52 10.43A24 24 0 1 1 21.48 10.43' stroke-width='10' stroke-opacity='.9'/%3E%3Cpath d='M38.5 20.74A13 13 0 1 1 25.5 20.74' stroke-width='8' stroke-opacity='.95'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='7' fill='white'/%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg-grad-1: #F2F2F7;
-      --bg-grad-2: #E6F2FF;
-      --bg-grad-3: #F0FBF7;
-      --card-bg: rgba(255, 255, 255, 0.82);
-      --card-border: rgba(60, 60, 67, 0.11);
-      --glass-specular: rgba(255, 255, 255, 0.85);
-      --glass-ring: rgba(60, 60, 67, 0.08);
-      --surface-sub: rgba(118, 118, 128, 0.10);
-      --text-primary: #141416;
-      --text-secondary: #55555B;
-      --accent: #007AFF;
-      --accent-press: #005ECB;
-      --emerald: #10BE8B;
-      --emerald-text: #0A8A65;
-      --emerald-soft: rgba(16, 190, 139, 0.14);
-      --green: #34C759;
-      --amber: #FF9500;
-      --red: #FF3B30;
-      --divider: rgba(60, 60, 67, 0.10);
-      --shadow: 0 20px 48px rgba(24, 42, 74, 0.12), 0 4px 14px rgba(16, 190, 139, 0.05);
+      --bg: #FAFAFA;
+      --card-bg: rgba(255, 255, 255, 0.86);
+      --card-solid: #FFFFFF;
+      --surface-sub: #F4F4F5;
+      --card-border: rgba(0, 0, 0, 0.06);
+      --border-strong: rgba(0, 0, 0, 0.10);
+      --divider: rgba(0, 0, 0, 0.06);
+      --text-primary: #09090B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --accent: #10B981;
+      --emerald-btn: #059669;
+      --emerald-btn-press: #047857;
+      --emerald-on-btn: #FFFFFF;
+      --emerald-text: #047857;
+      --emerald-soft: rgba(16, 185, 129, 0.10);
+      --emerald-border: rgba(16, 185, 129, 0.24);
+      --green: #10B981;
+      --amber: #F59E0B;
+      --red: #EF4444;
+      --dock-bg: rgba(250, 250, 250, 0.86);
+      --sheet-bg: #FFFFFF;
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg-grad-1: #04060A;
-        --bg-grad-2: #0D1829;
-        --bg-grad-3: #061414;
-        --card-bg: rgba(24, 24, 28, 0.78);
-        --card-border: rgba(255, 255, 255, 0.13);
-        --glass-specular: rgba(255, 255, 255, 0.20);
-        --glass-ring: rgba(255, 255, 255, 0.06);
-        --surface-sub: rgba(142, 142, 147, 0.18);
-        --text-primary: #F5F5F7;
+        --bg: #09090B;
+        --card-bg: rgba(17, 17, 19, 0.80);
+        --card-solid: #111113;
+        --surface-sub: #18181B;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.12);
+        --divider: rgba(255, 255, 255, 0.08);
+        --text-primary: #FAFAFA;
         --text-secondary: #A1A1AA;
-        --accent: #0A84FF;
-        --accent-press: #0066CC;
-        --emerald: #16D69E;
-        --emerald-text: #34E5B1;
-        --emerald-soft: rgba(22, 214, 158, 0.18);
-        --green: #30D158;
-        --amber: #FF9F0A;
-        --red: #FF453A;
-        --divider: rgba(255, 255, 255, 0.11);
-        --shadow: 0 26px 64px rgba(0, 0, 0, 0.62), 0 6px 20px rgba(22, 214, 158, 0.06);
+        --text-muted: #71717A;
+        --accent: #10B981;
+        --emerald-btn: #10B981;
+        --emerald-btn-press: #059669;
+        --emerald-on-btn: #042117;
+        --emerald-text: #34D399;
+        --emerald-soft: rgba(16, 185, 129, 0.14);
+        --emerald-border: rgba(16, 185, 129, 0.28);
+        --green: #10B981;
+        --amber: #F59E0B;
+        --red: #EF4444;
+        --dock-bg: rgba(9, 9, 11, 0.84);
+        --sheet-bg: #111113;
       }
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     :focus-visible {
-      outline: 2.5px solid var(--accent);
+      outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
 
     body {
       margin: 0;
       min-height: 100dvh;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
       color: var(--text-primary);
-      background:
-        radial-gradient(circle at 16% 12%, rgba(0, 122, 255, 0.20), transparent 46%),
-        radial-gradient(circle at 84% 86%, var(--emerald-soft), transparent 48%),
-        linear-gradient(155deg, var(--bg-grad-1), var(--bg-grad-2) 52%, var(--bg-grad-3));
+      background: var(--bg);
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+      justify-content: flex-start;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
+    }
+
+    body.has-sticky-bar {
+      padding-bottom: calc(184px + env(safe-area-inset-bottom));
+    }
+
+    @media (min-width: 640px) {
+      body:not(.has-sticky-bar) {
+        justify-content: center;
+      }
+      body {
+        padding-top: 32px;
+      }
     }
 
     .top-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 15px;
+      padding: 6px 12px;
       border-radius: 999px;
       background: var(--card-bg);
       border: 1px solid var(--card-border);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
       font-size: 12px;
-      font-weight: 600;
-      letter-spacing: -0.005em;
+      font-weight: 500;
+      letter-spacing: -0.01em;
       color: var(--text-secondary);
-      margin-bottom: 18px;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.07), inset 0 1px 0 var(--glass-specular);
+      margin-bottom: 14px;
     }
 
     .dot-live {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 0 4px var(--emerald-soft);
-      animation: pulseDot 1.8s var(--ease-out) infinite;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px var(--emerald-soft);
+      animation: pulseDot 2s var(--ease-out) infinite;
+      flex-shrink: 0;
     }
 
     @keyframes pulseDot {
       0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.22); opacity: 0.72; }
+      50% { transform: scale(1.18); opacity: 0.7; }
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 440px;
+      animation: fadeUp 0.28s var(--ease-out);
     }
 
     .airdrop-card {
       width: 100%;
-      max-width: 396px;
-      border-radius: 30px;
+      border-radius: 22px;
       background: var(--card-bg);
       border: 1px solid var(--card-border);
-      backdrop-filter: blur(36px) saturate(190%);
-      -webkit-backdrop-filter: blur(36px) saturate(190%);
-      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-ring);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
       overflow: hidden;
-      animation: popIn 0.34s var(--ease-out);
     }
 
-    @keyframes popIn {
-      from { opacity: 0; transform: scale(0.96) translateY(10px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
+    .offer-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .session-header-card {
+      border-radius: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      padding: 18px 18px 16px;
+      text-align: left;
+    }
+
+    .header-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-secondary);
     }
 
     .card-body {
-      padding: 24px 22px 20px;
+      padding: 24px 20px 22px;
       text-align: center;
     }
 
+    .card-body-left {
+      text-align: left;
+    }
+
     .airdrop-kicker {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--emerald-text);
       margin-bottom: 4px;
     }
 
     .card-title {
       font-size: 21px;
-      font-weight: 700;
-      letter-spacing: -0.022em;
+      font-weight: 600;
+      letter-spacing: -0.025em;
       line-height: 1.24;
-      margin: 0 0 6px;
+      margin: 0 0 4px;
       text-wrap: balance;
+      color: var(--text-primary);
     }
 
     .card-subtitle {
-      font-size: 14px;
+      font-size: 13.5px;
       color: var(--text-secondary);
-      margin: 0 0 18px;
+      margin: 0 0 16px;
       line-height: 1.44;
+    }
+
+    .session-header-card .card-subtitle {
+      margin-bottom: 12px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-sub);
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .chip.green {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
     }
 
     .preview-box {
       position: relative;
       width: 100%;
-      min-height: 170px;
-      max-height: 240px;
-      border-radius: 20px;
+      min-height: 180px;
+      max-height: 280px;
+      border-radius: 18px;
       background: var(--surface-sub);
+      border: 1px solid var(--card-border);
       overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      margin-bottom: 16px;
     }
 
     .preview-img {
       width: 100%;
-      height: 220px;
+      height: 248px;
       object-fit: cover;
       display: block;
     }
 
-    .badge-row {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
+    .media-collage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 12px;
     }
 
-    .chip {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 11px;
-      border-radius: 999px;
+    .media-tile {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
       background: var(--surface-sub);
-      color: var(--text-primary);
+      border: 1px solid var(--card-border);
+      aspect-ratio: 4 / 3;
     }
 
-    .chip.green {
-      background: rgba(52, 199, 89, 0.16);
-      color: var(--green);
+    .media-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
+    .media-more {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.56);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: #FAFAFA;
+      font-size: 18px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Refined macOS / iOS grouped file rows */
     .file-list {
       text-align: left;
-      max-height: 220px;
-      overflow-y: auto;
-      background: var(--surface-sub);
-      border-radius: 16px;
-      padding: 8px 12px;
-      margin-bottom: 14px;
+      background: var(--card-solid);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 2px 12px;
+      overflow: hidden;
     }
 
     .file-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 0;
+      padding: 10px 0;
       border-bottom: 1px solid var(--divider);
-      font-size: 13px;
-      gap: 9px;
+      font-size: 13.5px;
+      gap: 10px;
+      animation: fadeUp 0.24s var(--ease-out) both;
     }
 
     .file-row:last-child { border-bottom: none; }
-    .file-main {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-    .file-name {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-weight: 500;
-    }
-    .file-meta {
-      color: var(--text-secondary);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-    }
+
     .file-thumb {
       position: relative;
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
       border-radius: 10px;
       overflow: hidden;
       background: var(--surface-sub);
+      border: 1px solid var(--card-border);
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-secondary);
+      color: var(--text-muted);
     }
+
     .file-thumb img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
+
     .file-icon {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
     }
+
+    .file-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .file-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .file-meta-line {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .file-meta {
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     .file-size {
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
       flex-shrink: 0;
       font-size: 12px;
     }
+
     .file-pick {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
       flex-shrink: 0;
       appearance: none;
       -webkit-appearance: none;
-      border: 1.5px solid var(--divider);
+      border: 1.5px solid var(--border-strong);
       border-radius: 50%;
       background: transparent;
       position: relative;
       margin: 0;
+      cursor: pointer;
     }
+
     .file-pick:checked {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--emerald-btn);
+      border-color: var(--emerald-btn);
     }
+
     .file-pick:checked::after {
       content: "✓";
-      color: #fff;
+      color: var(--emerald-on-btn);
       font-size: 11px;
+      font-weight: 700;
       position: absolute;
       inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
     }
+
     .file-status {
       flex-shrink: 0;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
-      color: var(--text-secondary);
+      color: var(--text-muted);
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
-    .file-status.downloading { color: var(--accent); }
-    .file-status.done { color: var(--green); }
+
+    .file-status.downloading { color: var(--emerald-text); }
+    .file-status.done { color: var(--emerald-text); }
     .file-status.failed { color: var(--red); }
 
     .file-get {
-      color: var(--accent);
-      background: rgba(0, 122, 255, 0.10);
+      color: var(--text-primary);
+      background: var(--surface-sub);
+      border: 1px solid var(--card-border);
       font-size: 12px;
       font-weight: 600;
       text-decoration: none;
@@ -319,18 +442,18 @@
       min-width: 44px;
       min-height: 44px;
       padding: 0 12px;
-      border-radius: 12px;
+      border-radius: 11px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       white-space: nowrap;
-      border: 1px solid transparent;
+      transition: transform 0.14s var(--ease-out), opacity 0.14s ease, background 0.14s ease;
     }
 
     .file-get[data-live="1"] {
       color: var(--emerald-text);
       background: var(--emerald-soft);
-      border-color: rgba(16, 190, 139, 0.28);
+      border-color: var(--emerald-border);
     }
 
     .file-get:active {
@@ -338,107 +461,191 @@
       transform: scale(0.96);
     }
 
-    /* Progress Ring */
-    .ring-wrap {
-      position: relative;
-      width: 116px;
-      height: 116px;
-      margin: 10px auto 14px;
-      display: flex;
+    /* Live Photo video preview with smooth opacity crossfade */
+    .live-preview-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 2;
+      background: #09090B;
+      opacity: 0;
+      transition: opacity 0.22s var(--ease-out);
+    }
+
+    .live-preview-video.playing-video {
+      opacity: 1;
+    }
+
+    .live-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 3;
+      min-width: 44px;
+      min-height: 44px;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+      padding: 0 12px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      font-family: inherit;
+      background: rgba(9, 9, 11, 0.68);
+      color: #FAFAFA;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      cursor: pointer;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
+      transition: transform 0.14s var(--ease-out), background 0.16s ease, border-color 0.16s ease;
     }
 
-    .ring-svg {
-      width: 116px;
-      height: 116px;
-      transform: rotate(-90deg);
+    .live-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      box-sizing: border-box;
     }
 
-    .ring-track {
-      fill: none;
-      stroke: var(--surface-sub);
-      stroke-width: 8;
+    .live-pill.playing {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #042117;
     }
 
-    .ring-fill {
-      fill: none;
-      stroke: var(--accent);
-      stroke-width: 8;
-      stroke-linecap: round;
-      stroke-dasharray: 301.59;
-      stroke-dashoffset: 301.59;
-      transition: stroke-dashoffset 0.18s linear, stroke 0.25s ease;
+    .live-pill.playing::before {
+      background: currentColor;
     }
 
-    .ring-center {
-      position: absolute;
-      text-align: center;
+    .live-pill:active { transform: scale(0.95); }
+
+    .media-tile .live-pill {
+      top: 4px;
+      left: 4px;
+      padding: 0 10px;
+      font-size: 9.5px;
     }
 
-    .ring-pct {
-      font-size: 22px;
+    .live-row-badge {
+      appearance: none;
+      border: none;
+      background: transparent;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      margin: -11px -8px -11px -4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s var(--ease-out);
+    }
+
+    .live-row-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
       font-weight: 700;
-      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      font-family: inherit;
+      line-height: 1.25;
+      background: var(--emerald-soft);
+      color: var(--emerald-text);
+      border: 1px solid var(--emerald-border);
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
 
-    .ring-speed {
-      font-size: 11px;
-      color: var(--text-secondary);
-      font-variant-numeric: tabular-nums;
-      margin-top: 2px;
+    .live-row-badge.playing .live-row-pill {
+      background: var(--accent);
+      color: #042117;
+      border-color: var(--accent);
     }
 
-    /* Action Bar (Classic AirDrop split buttons) */
+    .live-row-badge:active { transform: scale(0.92); }
+
+    /* Sticky Floating Bottom Action Bar (mobile-first one-hand Safari reach) */
+    .sticky-offer-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: var(--dock-bg);
+      border-top: 1px solid var(--card-border);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    }
+
+    .sticky-offer-inner {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .action-split {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      border-top: 1px solid var(--divider);
+      grid-template-columns: 1fr 1.6fr;
+      gap: 8px;
     }
 
     .btn-split {
       appearance: none;
-      border: none;
-      background: transparent;
-      min-height: 52px;
-      padding: 15px 12px;
-      font-size: 16px;
+      border: 1px solid var(--card-border);
+      border-radius: 13px;
+      background: var(--card-solid);
+      min-height: 48px;
+      padding: 12px 14px;
+      font-size: 14.5px;
       font-weight: 600;
+      letter-spacing: -0.01em;
       font-family: inherit;
       cursor: pointer;
-      transition: transform 0.14s var(--ease-out), background 0.15s ease;
+      transition: transform 0.14s var(--ease-out), background 0.14s ease, opacity 0.14s ease;
     }
 
-    .btn-split:active { background: var(--surface-sub); }
-    .btn-decline {
-      color: var(--text-secondary);
-      border-right: 1px solid var(--divider);
-      font-weight: 500;
+    .btn-split:active { transform: scale(0.975); }
+    .btn-decline { color: var(--text-secondary); }
+    .btn-accept {
+      background: var(--emerald-btn);
+      border-color: var(--emerald-btn);
+      color: var(--emerald-on-btn);
     }
-    .btn-accept { color: var(--accent); font-weight: 700; }
 
     .btn-primary {
       width: 100%;
       min-height: 50px;
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 16px;
-      padding: 14px 18px;
-      font-size: 16px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      padding: 13px 18px;
+      font-size: 15px;
       font-weight: 600;
       letter-spacing: -0.01em;
       font-family: inherit;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0)), var(--accent);
-      box-shadow: 0 6px 18px rgba(0, 122, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      color: #fff;
+      background: var(--emerald-btn);
+      color: var(--emerald-on-btn);
       cursor: pointer;
-      transition: transform 0.14s var(--ease-out), background 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.14s var(--ease-out), background 0.14s ease, opacity 0.14s ease;
     }
 
     .btn-primary:active {
-      transform: scale(0.972);
-      background: var(--accent-press);
-      box-shadow: 0 2px 8px rgba(0, 122, 255, 0.18);
+      transform: scale(0.975);
+      background: var(--emerald-btn-press);
     }
 
     .btn-primary:disabled {
@@ -449,13 +656,13 @@
     .btn-secondary {
       width: 100%;
       min-height: 46px;
-      margin-top: 10px;
+      margin-top: 8px;
       appearance: none;
       border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px 16px;
+      border-radius: 13px;
+      padding: 11px 16px;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 500;
       font-family: inherit;
       background: var(--surface-sub);
       color: var(--text-primary);
@@ -464,57 +671,141 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: transform 0.14s var(--ease-out), background 0.15s ease;
+      transition: transform 0.14s var(--ease-out), background 0.14s ease;
+    }
+
+    .btn-secondary:active { transform: scale(0.975); }
+
+    .sticky-offer-inner .btn-secondary {
+      margin-top: 0;
+    }
+
+    .btn-download-all {
+      margin-bottom: 0;
+    }
+
+    .btn-stack-secondary {
+      margin-top: 0;
+    }
+
+    /* Linear Progress Telemetry */
+    .telemetry-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 8px 0 12px;
+      text-align: left;
+    }
+
+    .ring-pct {
+      font-size: 40px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      color: var(--text-primary);
+    }
+
+    .ring-speed {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--emerald-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ring-wrap {
+      display: none;
+    }
+
+    .ring-svg { width: 1px; height: 1px; }
+    .ring-track { fill: none; stroke: transparent; }
+    .ring-fill { fill: none; stroke: var(--accent); stroke-dasharray: 301.59; stroke-dashoffset: 301.59; }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--surface-sub);
+      overflow: hidden;
+      margin: 0 auto 14px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.2s linear;
+    }
+
+    #progressDetail {
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stream-shimmer {
+      height: 2px;
+      border-radius: 999px;
+      margin: 8px auto 12px;
+      width: 100%;
+      background: linear-gradient(90deg, transparent, var(--emerald-soft), transparent);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s linear infinite;
+    }
+
+    @keyframes shimmer {
+      from { background-position: 200% 0; }
+      to { background-position: -200% 0; }
     }
 
     .dropzone {
-      border: 2px dashed rgba(0, 122, 255, 0.35);
-      border-radius: 20px;
-      padding: 24px 16px;
-      background: rgba(0, 122, 255, 0.05);
+      border: 1px dashed var(--emerald-border);
+      border-radius: 18px;
+      padding: 26px 16px;
+      background: var(--emerald-soft);
       cursor: pointer;
       margin-bottom: 16px;
-      transition: background 0.18s ease, border-color 0.18s ease;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s var(--ease-out);
     }
 
     .dropzone:active {
-      background: rgba(0, 122, 255, 0.12);
+      transform: scale(0.985);
       border-color: var(--accent);
     }
 
     .icon-circle {
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      background: rgba(0, 122, 255, 0.14);
-      color: var(--accent);
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--card-solid);
+      border: 1px solid var(--card-border);
+      color: var(--emerald-text);
       display: flex;
       align-items: center;
       justify-content: center;
       margin: 0 auto 10px;
-      font-size: 26px;
     }
 
     .tip-note {
-      margin-top: 14px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--text-secondary);
-      line-height: 1.45;
-      padding: 10px 12px;
+      line-height: 1.46;
+      padding: 11px 13px;
       border-radius: 14px;
       background: var(--surface-sub);
+      border: 1px solid var(--card-border);
       text-align: left;
     }
 
     .hidden { display: none !important; }
 
-    /* The device name field follows the card surface in both themes. */
+    /* Receive form contracts (16px vertical rhythm) */
     #deviceNameInput {
       flex: 1;
       min-width: 0;
       border: 1px solid var(--card-border);
       border-radius: 10px;
-      background: var(--surface-sub);
+      background: var(--card-solid);
       color: var(--text-primary);
       font: inherit;
       padding: 8px 10px;
@@ -525,10 +816,7 @@
     }
     #deviceNameInput:focus { border-color: var(--accent); }
 
-    /* Space between the picker button and the queue it fills. */
     #selectedFileList { margin: 0 0 16px; }
-
-    /* One row layout: the name shrinks, the size and the button never move. */
     #selectedFileList .file-name {
       flex: 1;
       min-width: 0;
@@ -545,16 +833,15 @@
     }
     #selectedFileList .file-remove { flex-shrink: 0; }
 
-    /* One vertical rhythm for the whole Receive form: 16 px between blocks. */
     #deviceNameRow { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
     #btnPickFiles { margin: 0 0 16px; }
     #iosTip, #generalTip { margin-top: 16px; }
 
     .file-remove {
       flex-shrink: 0;
-      width: 26px;
-      height: 26px;
-      border: none;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--card-border);
       border-radius: 50%;
       background: var(--surface-sub);
       color: var(--text-secondary);
@@ -565,190 +852,7 @@
       align-items: center;
       justify-content: center;
     }
-    .file-remove:active { opacity: 0.6; }
-
-    .pulse-radar {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      background: rgba(0, 122, 255, 0.16);
-      color: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 14px auto;
-      font-size: 28px;
-      animation: radarPulse 1.5s infinite ease-out;
-    }
-
-    @keyframes radarPulse {
-      0% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.45); }
-      100% { box-shadow: 0 0 0 28px rgba(0, 122, 255, 0); }
-    }
-
-    .check-done {
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      background: rgba(52, 199, 89, 0.16);
-      color: var(--green);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 12px auto 14px;
-      font-size: 36px;
-      font-weight: 700;
-    }
-    /* Ambient mesh that shifts with the session state. */
-    body { transition: background 0.6s ease; }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: -20%;
-      z-index: -1;
-      background:
-        radial-gradient(38% 34% at 20% 18%, var(--state-soft), transparent 70%),
-        radial-gradient(30% 30% at 84% 40%, var(--state-soft), transparent 70%),
-        radial-gradient(40% 36% at 50% 96%, rgba(100, 210, 255, 0.16), transparent 70%);
-      animation: breathe 9s ease-in-out infinite alternate;
-      pointer-events: none;
-    }
-    body[data-state="waiting"] { --state-soft: rgba(88, 86, 214, 0.18); }
-    body[data-state="transferring"] { --state-soft: rgba(0, 122, 255, 0.16); }
-    body[data-state="done"] { --state-soft: rgba(52, 199, 89, 0.18); }
-    body[data-state="error"] { --state-soft: rgba(255, 59, 48, 0.16); }
-    @keyframes breathe {
-      from { transform: scale(1) translateY(0); opacity: 0.85; }
-      to { transform: scale(1.08) translateY(-2%); opacity: 1; }
-    }
-
-    /* Tactile press on everything that acts. */
-    .btn-primary, .btn-secondary, .btn-split, .file-get, .dropzone {
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, opacity 0.15s ease;
-    }
-    .btn-primary:active, .btn-secondary:active, .btn-split:active, .file-get:active, .dropzone:active {
-      transform: scale(0.96);
-    }
-
-    /* A quiet streaming shimmer under the progress text. */
-    #progressDetail { overflow-wrap: anywhere; }
-    .stream-shimmer {
-      height: 4px;
-      border-radius: 999px;
-      margin: 10px auto 2px;
-      width: min(220px, 70%);
-      background: linear-gradient(90deg, transparent, var(--accent), transparent);
-      background-size: 200% 100%;
-      animation: shimmer 1.4s linear infinite;
-      opacity: 0.7;
-    }
-    @keyframes shimmer {
-      from { background-position: 200% 0; }
-      to { background-position: -200% 0; }
-    }
-
-    /* Staggered file rows. */
-    .file-row {
-      animation: fadeUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Floating toast pill. */
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 28px;
-      transform: translate(-50%, 24px);
-      opacity: 0;
-      pointer-events: none;
-      background: var(--card-bg);
-      color: var(--text-primary);
-      border: 1px solid var(--card-border);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 13px;
-      font-weight: 600;
-      box-shadow: var(--shadow);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-      z-index: 60;
-    }
-    .toast.show {
-      transform: translate(-50%, 0);
-      opacity: 1;
-    }
-
-    /* Apple Pay checkmark, drawn once. */
-    .pay-check { width: 74px; height: 74px; }
-    .pay-check circle, .pay-check path {
-      fill: none;
-      stroke: var(--green);
-      stroke-width: 3;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-dasharray: 170;
-      stroke-dashoffset: 170;
-      animation: draw 0.65s ease forwards;
-    }
-    .pay-check path { animation-delay: 0.35s; }
-    @keyframes draw { to { stroke-dashoffset: 0; } }
-
-    .icon-svg {
-      width: 26px;
-      height: 26px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .btn-icon-svg {
-      width: 17px;
-      height: 17px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.9;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      flex-shrink: 0;
-    }
-
-    .media-collage {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .media-tile {
-      position: relative;
-      border-radius: 16px;
-      overflow: hidden;
-      background: var(--surface-sub);
-      aspect-ratio: 4 / 3;
-    }
-    .media-tile img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .media-more {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.48);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      color: #ffffff;
-      font-size: 20px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+    .file-remove:active { opacity: 0.65; }
 
     .queue-thumb {
       width: 38px;
@@ -756,11 +860,12 @@
       border-radius: 9px;
       overflow: hidden;
       background: var(--surface-sub);
+      border: 1px solid var(--card-border);
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-secondary);
+      color: var(--text-muted);
     }
     .queue-thumb img {
       width: 100%;
@@ -768,6 +873,53 @@
       object-fit: cover;
       display: block;
     }
+
+    .pulse-radar {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px auto 16px;
+      animation: radarPulse 1.8s infinite ease-out;
+    }
+
+    @keyframes radarPulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.30); }
+      100% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+    }
+
+    .check-done {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: var(--emerald-soft);
+      color: var(--emerald-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px auto 14px;
+      font-size: 30px;
+      font-weight: 600;
+    }
+
+    .pay-check { width: 66px; height: 66px; }
+    .pay-check circle, .pay-check path {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 170;
+      stroke-dashoffset: 170;
+      animation: draw 0.55s var(--ease-out) forwards;
+    }
+    .pay-check path { animation-delay: 0.25s; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
 
     .done-stats {
       display: inline-flex;
@@ -777,197 +929,146 @@
       padding: 6px 12px;
       border-radius: 999px;
       background: var(--surface-sub);
+      border: 1px solid var(--card-border);
       color: var(--text-secondary);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Live Photo preview badges and video overlay */
-    .live-preview-video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Top floating toast pill (never overlaps bottom sticky bar or sheets) */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: max(14px, env(safe-area-inset-top));
+      transform: translate(-50%, -18px);
+      opacity: 0;
       pointer-events: none;
-      z-index: 2;
-      background: #000;
-    }
-    .live-pill {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      z-index: 3;
-      min-width: 44px;
-      min-height: 44px;
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.30);
+      background: var(--card-solid);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
       border-radius: 999px;
-      padding: 0 13px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      font-family: inherit;
-      background: rgba(18, 18, 22, 0.62);
-      color: #fff;
-      backdrop-filter: blur(16px) saturate(160%);
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      transition: transform 0.14s var(--ease-out), background 0.18s ease, border-color 0.18s ease;
+      padding: 9px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: transform 0.24s var(--ease-out), opacity 0.18s ease;
+      z-index: 90;
     }
-    .live-pill::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      border: 1.5px solid currentColor;
-      box-sizing: border-box;
+
+    .toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
     }
-    .live-pill.playing {
-      background: var(--emerald);
-      border-color: rgba(255, 255, 255, 0.50);
+
+    .icon-svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    .live-pill.playing::before {
-      background: currentColor;
-    }
-    .live-pill:active { transform: scale(0.95); }
-    .media-tile .live-pill {
-      top: 4px;
-      left: 4px;
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0 10px;
-      font-size: 10px;
-    }
-    .file-meta-line {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      min-width: 0;
-    }
-    .live-row-badge {
-      appearance: none;
-      border: none;
-      background: transparent;
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0;
-      margin: -11px -8px -11px -4px;
-      cursor: pointer;
+
+    .btn-icon-svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
       flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.14s var(--ease-out);
-    }
-    .live-row-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      padding: 2.5px 7px;
-      border-radius: 999px;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      font-family: inherit;
-      line-height: 1.25;
-      background: var(--emerald-soft);
-      color: var(--emerald-text);
-      border: 1px solid rgba(16, 190, 139, 0.30);
-      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-    }
-    .live-row-badge.playing .live-row-pill {
-      background: var(--emerald);
-      color: #fff;
-      border-color: var(--emerald);
-    }
-    .live-row-badge:active { transform: scale(0.92); }
-
-    /* Sleek linear progress bar synced with the radial transfer ring */
-    .progress-bar-track {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: var(--surface-sub);
-      overflow: hidden;
-      margin: 14px auto 4px;
-    }
-    .progress-bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--emerald), var(--accent));
-      transition: width 0.2s linear;
     }
 
-    /* Lightweight frosted modal for Apple Shortcut setup & >100 batch continuation */
+    /* iOS-Style Bottom Sheet Modal (drag handle + smooth slide-up) */
     .ab-modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 80;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
-      padding: 20px;
-      background: rgba(0, 0, 0, 0.44);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      padding: 0;
+      background: rgba(0, 0, 0, 0.50);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       animation: fadeInModal 0.18s ease;
     }
+
     @keyframes fadeInModal {
       from { opacity: 0; }
       to { opacity: 1; }
     }
+
+    @keyframes sheetSlideUp {
+      from { opacity: 0; transform: translateY(36px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     .ab-modal {
       width: 100%;
-      max-width: 356px;
-      border-radius: 28px;
-      background: var(--card-bg);
+      max-width: 440px;
+      border-radius: 26px 26px 0 0;
+      background: var(--sheet-bg);
       border: 1px solid var(--card-border);
-      backdrop-filter: blur(36px) saturate(190%);
-      -webkit-backdrop-filter: blur(36px) saturate(190%);
-      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-specular);
-      padding: 24px 20px 14px;
+      border-bottom: none;
+      padding: 10px 20px max(22px, env(safe-area-inset-bottom));
       text-align: center;
-      animation: popIn 0.26s var(--ease-out);
+      animation: sheetSlideUp 0.28s var(--ease-out);
     }
+
+    @media (min-width: 640px) {
+      .ab-modal {
+        border-radius: 24px;
+        border-bottom: 1px solid var(--card-border);
+        margin-bottom: 24px;
+        padding-bottom: 20px;
+      }
+    }
+
+    .ab-sheet-handle {
+      width: 36px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      margin: 0 auto 18px;
+    }
+
     .ab-modal-icon {
-      width: 52px;
-      height: 52px;
-      border-radius: 16px;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
       background: var(--emerald-soft);
       color: var(--emerald-text);
-      border: 1px solid rgba(16, 190, 139, 0.26);
+      border: 1px solid var(--emerald-border);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       margin: 0 auto 12px;
     }
+
     .ab-modal-title {
-      font-size: 19px;
-      font-weight: 700;
+      font-size: 18px;
+      font-weight: 600;
       letter-spacing: -0.02em;
-      margin: 0 0 8px;
-      line-height: 1.24;
+      margin: 0 0 6px;
+      line-height: 1.25;
     }
+
     .ab-modal-sub {
       font-size: 13.5px;
       color: var(--text-secondary);
       margin: 0 0 18px;
       line-height: 1.46;
     }
-    .ab-modal .btn-primary {
-      min-height: 48px;
-    }
-    .ab-modal .btn-secondary {
-      min-height: 46px;
-    }
+
     .ab-modal-cancel {
       width: 100%;
       min-height: 44px;
@@ -977,22 +1078,22 @@
       background: transparent;
       color: var(--text-secondary);
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 500;
       font-family: inherit;
       padding: 10px 12px;
       border-radius: 12px;
       cursor: pointer;
-      transition: background 0.14s ease, opacity 0.14s ease;
     }
+
     .ab-modal-cancel:active { background: var(--surface-sub); }
 
-    /* Semantic classes replacing inline style attributes (strict CSP) */
+    /* Semantic classes (zero inline style attributes) */
     .pin-input {
       width: 100%;
       min-height: 52px;
-      border: 1px solid var(--divider);
-      border-radius: 14px;
-      padding: 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 13px;
+      padding: 12px;
       font-size: 22px;
       font-variant-numeric: tabular-nums;
       text-align: center;
@@ -1007,20 +1108,15 @@
     }
     .preview-placeholder {
       padding: 20px;
+      text-align: center;
     }
     .preview-file-name {
-      font-weight: 600;
-      font-size: 14px;
+      font-weight: 500;
+      font-size: 13.5px;
       word-break: break-word;
     }
-    .btn-download-all {
-      margin-bottom: 8px;
-    }
-    .btn-stack-secondary {
-      margin-top: 10px;
-    }
     .sequential-box {
-      margin-top: 12px;
+      text-align: center;
     }
     .sequential-summary {
       cursor: pointer;
@@ -1038,16 +1134,17 @@
     }
     .device-name-label {
       flex-shrink: 0;
-      font-weight: 600;
+      font-weight: 500;
     }
     .dropzone-title {
-      font-weight: 700;
-      font-size: 16px;
-      margin-bottom: 4px;
-      letter-spacing: -0.01em;
+      font-weight: 600;
+      font-size: 15.5px;
+      margin-bottom: 3px;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
     }
     .dropzone-sub {
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--text-secondary);
     }
     .ios-done-tip {
@@ -1060,23 +1157,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(0, 122, 255, 0.14);
-      border: 3px dashed var(--accent);
-      border-radius: 24px;
+      background: var(--emerald-soft);
+      border: 2px dashed var(--accent);
+      border-radius: 20px;
       margin: 12px;
       pointer-events: none;
     }
     .drop-overlay-pill {
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--accent);
-      background: var(--card-bg);
-      padding: 18px 26px;
-      border-radius: 18px;
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid var(--card-border);
-      box-shadow: var(--shadow);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--emerald-text);
+      background: var(--card-solid);
+      padding: 14px 22px;
+      border-radius: 14px;
+      border: 1px solid var(--emerald-border);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1094,16 +1188,16 @@
     <span id="topStatusText" data-i18n="topStatus">Local Wi-Fi • No internet data used</span>
   </div>
 
-  <div class="airdrop-card" id="mainCard">
+  <div class="shell" id="mainCard">
     <!-- Loading State -->
-    <div id="viewLoading" class="card-body">
+    <div id="viewLoading" class="airdrop-card card-body">
       <div class="pulse-radar"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.5 16.5a6.4 6.4 0 0 1 0-9"/><path d="M16.5 7.5a6.4 6.4 0 0 1 0 9"/><path d="M4.5 19.5a10.6 10.6 0 0 1 0-15"/><path d="M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg></div>
       <h1 class="card-title" data-i18n="connectingTitle">Connecting AirBridge…</h1>
       <p class="card-subtitle" data-i18n="connectingSub">Opening a direct connection to the Android device.</p>
     </div>
 
     <!-- PIN GATE (only when the Android setting asks for one) -->
-    <div id="viewPin" class="hidden card-body">
+    <div id="viewPin" class="hidden airdrop-card card-body">
       <div class="airdrop-kicker" data-i18n="lockedKicker">Session Locked</div>
       <h1 class="card-title" data-i18n="pinTitle">Enter PIN</h1>
       <p class="card-subtitle" data-i18n="pinSub">The 4-digit PIN is shown on the Android screen, next to the QR code.</p>
@@ -1112,118 +1206,104 @@
       <p class="card-subtitle pin-error" id="pinError"></p>
     </div>
 
-    <!-- MODE 1: RECEIVE FROM ANDROID (Android -> iPhone) -->
-    <div id="viewReceiveOffer" class="hidden">
-      <div class="card-body">
-        <div class="airdrop-kicker">AirBridge</div>
-        <h1 class="card-title" id="offerTitle" data-i18n="offerTitleDefault">The Android device wants to share</h1>
-        <p class="card-subtitle" id="offerSubtitle" data-i18n="offerSubtitleDefault">1 file • Original resolution</p>
-
-        <div class="preview-box" id="previewBox">
-          <img id="previewImg" class="preview-img hidden" alt="Preview" data-i18n-alt="previewAlt" />
-          <video id="previewVideo" class="live-preview-video hidden" muted playsinline loop preload="none"></video>
-          <button type="button" id="btnPreviewLive" class="live-pill hidden" aria-pressed="false">LIVE</button>
-          <div id="previewPlaceholder" class="preview-placeholder">
-            <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
-            <div id="previewFileName" class="preview-file-name"></div>
-          </div>
-        </div>
-
-        <div class="badge-row">
-          <span class="chip" id="offerSizeChip">0 MB</span>
+    <!-- MODE 1: RECEIVE FROM ANDROID (Minimalist Glass Header + Refined File Rows) -->
+    <div id="viewReceiveOffer" class="hidden offer-stack">
+      <div class="session-header-card">
+        <div class="header-top-row">
+          <span class="brand-tag"><span class="dot-live"></span>AirBridge</span>
           <span class="chip green" data-i18n="zeroCompression">0% Compression • Original</span>
         </div>
-
-        <div class="media-collage hidden" id="offerMediaGrid"></div>
-        <button class="btn-primary hidden" id="btnIosZipPrimary" data-i18n="downloadAllZip">Download All (ZIP • 0% Compression)</button>
-        <div class="tip-note hidden" id="iosZipNote" data-i18n="iosZipNote">One Safari confirmation • original quality. When it's done, tap the .zip file in the Files app to extract it.</div>
-        <div class="file-list hidden" id="offerFileList"></div>
-        <button class="btn-primary btn-download-all hidden" id="btnDownloadAll" data-i18n="downloadAll">Download All</button>
-        <div class="tip-note hidden" id="multiDownloadNote"></div>
-        <button class="btn-secondary btn-stack-secondary hidden" id="btnZipDownload" data-i18n="downloadAsZip">
-          Download as ZIP (0% compression)
-        </button>
-        <button class="btn-secondary btn-stack-secondary hidden" id="btnDownloadSelected" data-i18n="downloadSelected">
-          Download Selected
-        </button>
-        <details class="sequential-box hidden" id="sequentialBox">
-          <summary class="sequential-summary" data-i18n="sequentialSummary">Download one at a time automatically</summary>
-          <p class="tip-note sequential-note" data-i18n="safariDownloadNote">Safari asks for a Download permission for each file.</p>
-          <button class="btn-secondary" id="btnDownloadSequential" data-i18n="downloadSequential">Download in Sequence</button>
-        </details>
+        <h1 class="card-title" id="offerTitle" data-i18n="offerTitleDefault">The Android device wants to share</h1>
+        <p class="card-subtitle" id="offerSubtitle" data-i18n="offerSubtitleDefault">1 file • Original resolution</p>
+        <div class="badge-row">
+          <span class="chip" id="offerSizeChip">0 MB</span>
+        </div>
       </div>
 
-      <div class="action-split">
-        <button class="btn-split btn-decline" id="btnDecline" data-i18n="close">Close</button>
-        <button class="btn-split btn-accept" id="btnAccept" data-i18n="accept">Accept</button>
+      <div class="preview-box" id="previewBox">
+        <img id="previewImg" class="preview-img hidden" alt="Preview" data-i18n-alt="previewAlt" />
+        <video id="previewVideo" class="live-preview-video hidden" muted playsinline loop preload="none"></video>
+        <button type="button" id="btnPreviewLive" class="live-pill hidden" aria-pressed="false">LIVE</button>
+        <div id="previewPlaceholder" class="preview-placeholder">
+          <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
+          <div id="previewFileName" class="preview-file-name"></div>
+        </div>
+      </div>
+
+      <div class="media-collage hidden" id="offerMediaGrid"></div>
+      <div class="tip-note hidden" id="iosZipNote" data-i18n="iosZipNote">One Safari confirmation • original quality. When it's done, tap the .zip file in the Files app to extract it.</div>
+      <div class="tip-note hidden" id="multiDownloadNote"></div>
+      <div class="file-list hidden" id="offerFileList"></div>
+      <details class="sequential-box hidden" id="sequentialBox">
+        <summary class="sequential-summary" data-i18n="sequentialSummary">Download one at a time automatically</summary>
+        <p class="tip-note sequential-note" data-i18n="safariDownloadNote">Safari asks for a Download permission for each file.</p>
+        <button class="btn-secondary" id="btnDownloadSequential" data-i18n="downloadSequential">Download in Sequence</button>
+      </details>
+    </div>
+
+    <!-- MODE 2: SEND TO ANDROID (Browser -> Android) -->
+    <div id="viewSendPicker" class="hidden airdrop-card card-body">
+      <div class="airdrop-kicker" data-i18n="sendKicker">Send to Android</div>
+      <h1 class="card-title" id="sendTargetTitle" data-i18n="sendTitle">Send to Android</h1>
+      <p class="card-subtitle" data-i18n="sendSub">Pick photos, videos, or documents from this device. They land in Android storage without compression.</p>
+
+      <div class="tip-note" id="deviceNameRow">
+        <span class="device-name-label" data-i18n="deviceName">Device name</span>
+        <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off" />
+      </div>
+
+      <input type="file" id="fileInputAny" multiple class="hidden" />
+      <input type="file" id="fileInputMedia" accept="image/*,video/*" multiple class="hidden" />
+
+      <div class="dropzone" id="dropzoneMedia">
+        <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></svg></div>
+        <div class="dropzone-title" data-i18n="pickMedia">Pick Photos &amp; Videos</div>
+        <div class="dropzone-sub" data-i18n="pickMediaSub">You can pick many at once</div>
+      </div>
+
+      <button class="btn-secondary" id="btnPickFiles">
+        <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span data-i18n="pickFiles">Pick Other Files (RAW / Documents)</span>
+      </button>
+
+      <div class="file-list hidden" id="selectedFileList"></div>
+
+      <button class="btn-primary hidden" id="btnStartUpload" data-i18n="sendNow">Send Now</button>
+
+      <div class="tip-note" id="iosTip">
+        <strong data-i18n="iosTipTitle">Full-resolution tip for iOS:</strong>
+        <span data-i18n="iosTipBody">In the iPhone photo picker, tap Options (bottom corner) then choose Current to send the raw HEIC/ProRAW format without Safari conversion.</span>
+      </div>
+      <div class="tip-note hidden" id="generalTip">
+        <strong data-i18n="storageTipTitle">Storage:</strong>
+        <span data-i18n="storageTipBody">Files you send go into Android storage. On a computer, you can also drag and drop files onto this page.</span>
       </div>
     </div>
 
-    <!-- MODE 2: SEND TO ANDROID (iPhone -> Android) -->
-    <div id="viewSendPicker" class="hidden">
-      <div class="card-body">
-        <div class="airdrop-kicker" data-i18n="sendKicker">Send to Android</div>
-        <h1 class="card-title" id="sendTargetTitle" data-i18n="sendTitle">Send to Android</h1>
-        <p class="card-subtitle" data-i18n="sendSub">Pick photos, videos, or documents from this device. They land in Android storage without compression.</p>
-
-        <div class="tip-note" id="deviceNameRow">
-          <span class="device-name-label" data-i18n="deviceName">Device name</span>
-          <input id="deviceNameInput" type="text" maxlength="32" autocomplete="off" />
-        </div>
-
-        <input type="file" id="fileInputAny" multiple class="hidden" />
-        <input type="file" id="fileInputMedia" accept="image/*,video/*" multiple class="hidden" />
-
-        <div class="dropzone" id="dropzoneMedia">
-          <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></svg></div>
-          <div class="dropzone-title" data-i18n="pickMedia">Pick Photos &amp; Videos</div>
-          <div class="dropzone-sub" data-i18n="pickMediaSub">You can pick many at once</div>
-        </div>
-
-        <button class="btn-secondary" id="btnPickFiles">
-          <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          <span data-i18n="pickFiles">Pick Other Files (RAW / Documents)</span>
-        </button>
-
-        <div class="file-list hidden" id="selectedFileList"></div>
-
-        <button class="btn-primary hidden" id="btnStartUpload" data-i18n="sendNow">Send Now</button>
-
-        <div class="tip-note" id="iosTip">
-          <strong data-i18n="iosTipTitle">Full-resolution tip for iOS:</strong>
-          <span data-i18n="iosTipBody">In the iPhone photo picker, tap Options (bottom corner) then choose Current to send the raw HEIC/ProRAW format without Safari conversion.</span>
-        </div>
-        <div class="tip-note hidden" id="generalTip">
-          <strong data-i18n="storageTipTitle">Storage:</strong>
-          <span data-i18n="storageTipBody">Files you send go into Android storage. On a computer, you can also drag and drop files onto this page.</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- WAITING APPROVAL (iPhone -> Android) -->
-    <div id="viewWaitingApproval" class="hidden card-body">
+    <!-- WAITING APPROVAL (Browser -> Android) -->
+    <div id="viewWaitingApproval" class="hidden airdrop-card card-body">
       <div class="airdrop-kicker" data-i18n="waitingKicker">Waiting for Approval</div>
       <div class="pulse-radar"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.5 16.5a6.4 6.4 0 0 1 0-9"/><path d="M16.5 7.5a6.4 6.4 0 0 1 0 9"/><path d="M4.5 19.5a10.6 10.6 0 0 1 0-15"/><path d="M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg></div>
       <h1 class="card-title" id="waitingTitle" data-i18n="waitingTitleDefault">Waiting for the device…</h1>
       <p class="card-subtitle" id="waitingSubtitle" data-i18n="waitingSubDefault">Tap "Accept" on the Android screen to start sending.</p>
     </div>
 
-    <!-- TRANSFERRING PROGRESS -->
-    <div id="viewProgress" class="hidden card-body">
+    <!-- TRANSFERRING PROGRESS (Linear Tabular Telemetry) -->
+    <div id="viewProgress" class="hidden airdrop-card card-body card-body-left">
       <div class="airdrop-kicker" id="progressKicker" data-i18n="progressKicker">Transferring Locally</div>
-      <div class="ring-wrap">
+      <div class="telemetry-head">
+        <div class="ring-pct" id="progressPct">0%</div>
+        <div class="ring-speed" id="progressSpeed">-- MB/s</div>
+      </div>
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="progressBarFill"></div></div>
+      <div class="ring-wrap" aria-hidden="true">
         <svg class="ring-svg" viewBox="0 0 116 116">
           <circle class="ring-track" cx="58" cy="58" r="48"></circle>
           <circle class="ring-fill" id="progressRing" cx="58" cy="58" r="48"></circle>
         </svg>
-        <div class="ring-center">
-          <div class="ring-pct" id="progressPct">0%</div>
-          <div class="ring-speed" id="progressSpeed">-- MB/s</div>
-        </div>
       </div>
       <h1 class="card-title" id="progressTitle" data-i18n="progressTitleDefault">Transferring…</h1>
       <p class="card-subtitle" id="progressDetail" data-i18n="progressDetailDefault">Keep the screen on while the transfer runs.</p>
-      <div class="progress-bar-track"><div class="progress-bar-fill" id="progressBarFill"></div></div>
       <div class="stream-shimmer"></div>
       <button class="btn-secondary hidden" id="btnRetryDownload" data-i18n="downloadAgain">Download Again</button>
       <button class="btn-secondary hidden" id="btnResumeUpload" data-i18n="resumeUpload">Resume Upload</button>
@@ -1231,13 +1311,27 @@
     </div>
 
     <!-- COMPLETED / DECLINED / ERROR -->
-    <div id="viewDone" class="hidden card-body">
+    <div id="viewDone" class="hidden airdrop-card card-body">
       <div class="check-done" id="doneIcon">✓</div>
       <h1 class="card-title" id="doneTitle" data-i18n="doneTitleDefault">Transfer Complete</h1>
       <p class="card-subtitle" id="doneSubtitle" data-i18n="doneSubDefault">The file is saved intact, with no quality loss.</p>
       <div class="done-stats hidden" id="doneStats"></div>
       <div class="tip-note ios-done-tip hidden" id="iosDoneTip"></div>
       <button class="btn-primary" id="btnReset" data-i18n="reset">Send / Check Again</button>
+    </div>
+  </div>
+
+  <!-- Sticky Floating Bottom Action Bar for Receive Offer -->
+  <div id="stickyOfferBar" class="sticky-offer-bar hidden">
+    <div class="sticky-offer-inner">
+      <button class="btn-primary hidden" id="btnIosZipPrimary" data-i18n="downloadAllZip">Download All (ZIP • 0% Compression)</button>
+      <button class="btn-primary btn-download-all hidden" id="btnDownloadAll" data-i18n="downloadAll">Download All</button>
+      <button class="btn-secondary btn-stack-secondary hidden" id="btnDownloadSelected" data-i18n="downloadSelected">Download Selected</button>
+      <button class="btn-secondary btn-stack-secondary hidden" id="btnZipDownload" data-i18n="downloadAsZip">Download as ZIP (0% compression)</button>
+      <div class="action-split">
+        <button class="btn-split btn-decline" id="btnDecline" data-i18n="close">Close</button>
+        <button class="btn-split btn-accept" id="btnAccept" data-i18n="accept">Accept</button>
+      </div>
     </div>
   </div>
 
@@ -1250,9 +1344,10 @@
 
   <div class="toast" id="toast"></div>
 
-  <!-- Apple Shortcut 1x setup modal (iOS Live Photos only) -->
+  <!-- iOS-Style Bottom Sheet: Apple Shortcut 1x setup modal (iOS Live Photos only) -->
   <div id="shortcutModal" class="ab-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
     <div class="ab-modal">
+      <div class="ab-sheet-handle" aria-hidden="true"></div>
       <div class="ab-modal-icon" aria-hidden="true">
         <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="9.6" stroke-dasharray="2.4 2.4"/></svg>
       </div>
@@ -1264,9 +1359,10 @@
     </div>
   </div>
 
-  <!-- Continuation modal when > 100 Live Photos are split across Shortcut batches -->
+  <!-- iOS-Style Bottom Sheet: continuation modal when > 100 Live Photos -->
   <div id="liveBatchModal" class="ab-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="liveBatchTitle">
     <div class="ab-modal">
+      <div class="ab-sheet-handle" aria-hidden="true"></div>
       <div class="ab-modal-icon" aria-hidden="true">
         <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4 7h11a3 3 0 0 1 3 3v8"/><path d="M14 14l4 4 4-4"/><rect x="3" y="13" width="8" height="7" rx="2"/></svg>
       </div>
@@ -1723,6 +1819,7 @@
     function stopAllLivePreviews() {
       document.querySelectorAll('.live-preview-video').forEach(video => {
         try { video.pause(); } catch (_) {}
+        video.classList.remove('playing-video');
         video.classList.add('hidden');
         if (video.getAttribute('src')) {
           video.removeAttribute('src');
@@ -1742,6 +1839,7 @@
       if (isPlaying) return;
       videoEl.src = liveMotionUrl(fileId, true);
       videoEl.classList.remove('hidden');
+      requestAnimationFrame(() => videoEl.classList.add('playing-video'));
       toggleBtn.classList.add('playing');
       toggleBtn.setAttribute('aria-pressed', 'true');
       const playPromise = videoEl.play();
@@ -1877,6 +1975,9 @@
     function showView(id) {
       stopAllLivePreviews();
       views.forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
+      const showSticky = id === 'viewReceiveOffer';
+      document.getElementById('stickyOfferBar')?.classList.toggle('hidden', !showSticky);
+      document.body.classList.toggle('has-sticky-bar', showSticky);
       document.body.dataset.state =
         id === 'viewProgress' ? 'transferring' :
         id === 'viewDone' ? 'done' : 'waiting';
@@ -2675,13 +2776,14 @@
       stopAllLivePreviews();
       if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
       // No active-looking button may survive the finished session.
-      ['btnDownloadAll', 'btnZipDownload', 'btnDownloadSelected', 'btnIosZipPrimary', 'sequentialBox']
+      ['btnDownloadAll', 'btnZipDownload', 'btnDownloadSelected', 'btnIosZipPrimary', 'sequentialBox', 'stickyOfferBar']
         .forEach(id => {
           const el = document.getElementById(id);
           if (!el) return;
           el.classList.add('hidden');
           if ('disabled' in el) el.disabled = true;
         });
+      document.body.classList.remove('has-sticky-bar');
       const n = offerRows().length;
       if (kind === 'done') {
         doneOpts = { sessionClosed: true, downloadKind: 'file' };

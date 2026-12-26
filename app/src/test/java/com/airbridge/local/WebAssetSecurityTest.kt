@@ -405,4 +405,28 @@ class WebAssetSecurityTest {
             assertTrue("missing key $key in id", dictionary.getJSONObject("id").has(key))
         }
     }
+
+    @Test
+    fun apple_linear_redesign_structure_and_tokens_are_present() {
+        listOf(
+            "id=\"stickyOfferBar\"",
+            "class=\"ab-sheet-handle\"",
+            "@keyframes sheetSlideUp",
+            "#09090B",
+            "#FAFAFA",
+            "#10B981",
+            "has-sticky-bar",
+            "playing-video"
+        ).forEach { token ->
+            assertTrue("missing redesign token $token in index.html", html.contains(token))
+        }
+        assertTrue(
+            Regex("\\.ring-pct\\s*\\{[^}]*font-variant-numeric: tabular-nums;", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(html)
+        )
+        assertTrue(
+            Regex("\\.ring-speed\\s*\\{[^}]*font-variant-numeric: tabular-nums;", RegexOption.DOT_MATCHES_ALL)
+                .containsMatchIn(html)
+        )
+    }
 }
