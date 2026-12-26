@@ -121,6 +121,8 @@ import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.server.SessionLifecycle
 import com.airbridge.local.service.TransferController
 import com.airbridge.local.storage.FileResolver
+import com.airbridge.local.ui.theme.AirBridgeEmerald
+import com.airbridge.local.ui.theme.AirBridgeEmeraldDark
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.AppleAmber
 import com.airbridge.local.ui.theme.AppleRed
@@ -384,13 +386,14 @@ private fun FileStack(files: List<SharedFileItem>) {
             .height(68.dp),
         contentAlignment = Alignment.Center
     ) {
-        shown.forEachIndexed { index, _ ->
+        shown.forEachIndexed { index, item ->
             val angle = when (shown.size) {
                 1 -> 0f
                 2 -> listOf(-8f, 8f)[index]
                 else -> listOf(-9f, 0f, 9f)[index]
             }
             val thumb = thumbnails.getOrNull(index)
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
             Box(
                 modifier = Modifier
                     .size(54.dp)
@@ -422,6 +425,25 @@ private fun FileStack(files: List<SharedFileItem>) {
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
+                }
+                if (item.isMotionPhoto) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = (if (dark) AirBridgeEmeraldDark else AirBridgeEmerald).copy(alpha = 0.94f),
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(3.dp)
+                    ) {
+                        Text(
+                            text = "LIVE",
+                            color = if (dark) Color(0xFF04261B) else Color.White,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.4.sp,
+                            lineHeight = 9.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
+                        )
+                    }
                 }
             }
         }
@@ -825,30 +847,44 @@ fun ActiveSessionPanel(
         ) {
         val pageUrl = state.serverUrl
         val showingQr = state.phase == TransferPhase.WAITING_CONNECTION && pageUrl != null && showQr
-        if (showingQr) {
-            CompactLiveHeader(
-                connected = state.peerConnected,
-                isUsingHotspot = state.isUsingHotspot,
-                band = state.activeHotspotBand,
-                statusMessage = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) }
-            )
-        } else {
-            AirDropRadarRing(
-                phase = state.phase,
-                progress = state.progressFraction,
-                speedBytesPerSec = state.speedBytesPerSec,
-                connected = state.peerConnected
-            )
+        AnimatedContent(
+            targetState = showingQr,
+            transitionSpec = {
+                (fadeIn(AirBridgeMotion.gentle()) + scaleIn(initialScale = 0.97f, animationSpec = AirBridgeMotion.gentle()))
+                    .togetherWith(fadeOut(tween(130)))
+            },
+            label = "qr-header-switch"
+        ) { compact ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (compact) {
+                    CompactLiveHeader(
+                        connected = state.peerConnected,
+                        isUsingHotspot = state.isUsingHotspot,
+                        band = state.activeHotspotBand,
+                        statusMessage = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) }
+                    )
+                } else {
+                    AirDropRadarRing(
+                        phase = state.phase,
+                        progress = state.progressFraction,
+                        speedBytesPerSec = state.speedBytesPerSec,
+                        connected = state.peerConnected
+                    )
 
-            Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(12.dp))
 
-            Text(
-                text = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+                    Text(
+                        text = state.statusMessage.ifBlank { stringResource(R.string.waiting_device) },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
         }
 
         if ((state.phase == TransferPhase.WAITING_CONNECTION || state.phase == TransferPhase.WAITING_APPROVAL) &&
@@ -1264,14 +1300,14 @@ private fun HotspotStepSwitcher(
                 )
                 TextButton(
                     onClick = onShowLink,
-                    modifier = Modifier.heightIn(min = 40.dp)
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Text(stringResource(R.string.already_connected), style = MaterialTheme.typography.labelSmall)
                 }
                 if (BandStrategy.shows24GhzLink(hotspotInfo.band)) {
                     TextButton(
                         onClick = onUse24Ghz,
-                        modifier = Modifier.heightIn(min = 40.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.use_24ghz),

@@ -208,6 +208,12 @@ class WebAssetSecurityTest {
     }
 
     @Test
+    fun there_are_no_inline_style_attributes() {
+        val styles = Regex("""\sstyle\s*=""").findAll(html).map { it.value }.toList()
+        assertTrue("inline style attributes left: $styles", styles.isEmpty())
+    }
+
+    @Test
     fun no_dynamic_inner_html_is_left() {
         // The one exception is the static Apple Pay SVG, which carries no data.
         val lines = html.lines().filter { it.contains("innerHTML") }

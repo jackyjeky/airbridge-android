@@ -10,16 +10,23 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,6 +145,8 @@ import com.airbridge.local.ui.components.NfcTapGlowOverlay
 import com.airbridge.local.ui.components.airDropCardBorder
 import com.airbridge.local.ui.components.appleGlassSurface
 import com.airbridge.local.ui.components.pressScale
+import com.airbridge.local.ui.theme.AirBridgeEmerald
+import com.airbridge.local.ui.theme.AirBridgeEmeraldDark
 import com.airbridge.local.ui.theme.AppleGreen
 import com.airbridge.local.ui.theme.successTextColor
 
@@ -255,6 +264,8 @@ fun MainScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
         // Header: emerald brand dot, editable device name, History & Settings icons
+        val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+        val brandEmerald = if (darkTheme) AirBridgeEmeraldDark else AirBridgeEmerald
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -264,11 +275,19 @@ fun MainScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(16.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF10BE8B))
-                    )
-                    Spacer(Modifier.width(8.dp))
+                            .background(brandEmerald.copy(alpha = 0.20f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(brandEmerald)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = "AirBridge",
                         style = MaterialTheme.typography.headlineSmall,
@@ -303,7 +322,7 @@ fun MainScreen(
                             renameText = state.deviceName
                             renameOpen = true
                         },
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
@@ -370,90 +389,115 @@ fun MainScreen(
                 },
                 onDismiss = { wifiWarning = false }
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
         }
 
-        if (isSessionActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(AirBridgeMotion.snappy())
-                    .appleGlassSurface(RoundedCornerShape(28.dp))
-            ) {
-                ActiveSessionPanel(
-                    state = state,
-                    onStop = onStopSession,
-                    onSwitchToHotspot = {
-                        val wifi = context.applicationContext
-                            .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
-                        if (wifi != null && !wifi.isWifiEnabled) {
-                            wifiWarning = true
-                        } else {
-                            onSwitchToHotspot()
-                        }
-                    },
-                    onSwitchToWifi = onSwitchToWifi,
-                    onUse24Ghz = onUse24Ghz,
-                    onRestartSession = onRestartSession,
-                    onGrantSenderApproval = onGrantSenderApproval,
-                    onDenySenderApproval = onDenySenderApproval,
-                    onOpenAppSettings = onOpenAppSettings,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
-                )
-            }
-        } else {
-            // Live network readiness + optional PIN chip
-            NetworkStatusRow(
-                isOnLocalWifi = isOnLocalWifi,
-                fiveGhzSupported = fiveGhzSupported,
-                requirePin = requirePin,
-                onPinClick = { settingsOpen = true }
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            // Segmented Control: Kirim vs Terima, with a sliding capsule.
-            AppleSegmentedControl(selectedTab) { selectedTab = it }
-
-            Spacer(Modifier.height(16.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(AirBridgeMotion.snappy())
-                    .appleGlassSurface(RoundedCornerShape(28.dp))
-            ) {
-                if (selectedTab == 0) {
-                    SendIdleCard(
-                        onPickMedia = onPickMedia,
-                        onPickFiles = onPickFiles
+        AnimatedContent(
+            targetState = isSessionActive,
+            transitionSpec = {
+                (fadeIn(AirBridgeMotion.gentle()) + scaleIn(initialScale = 0.98f, animationSpec = AirBridgeMotion.gentle()))
+                    .togetherWith(fadeOut(tween(140)))
+            },
+            label = "session-switch",
+            modifier = Modifier.fillMaxWidth()
+        ) { active ->
+            if (active) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(AirBridgeMotion.snappy())
+                        .appleGlassSurface(RoundedCornerShape(28.dp))
+                ) {
+                    ActiveSessionPanel(
+                        state = state,
+                        onStop = onStopSession,
+                        onSwitchToHotspot = {
+                            val wifi = context.applicationContext
+                                .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
+                            if (wifi != null && !wifi.isWifiEnabled) {
+                                wifiWarning = true
+                            } else {
+                                onSwitchToHotspot()
+                            }
+                        },
+                        onSwitchToWifi = onSwitchToWifi,
+                        onUse24Ghz = onUse24Ghz,
+                        onRestartSession = onRestartSession,
+                        onGrantSenderApproval = onGrantSenderApproval,
+                        onDenySenderApproval = onDenySenderApproval,
+                        onOpenAppSettings = onOpenAppSettings,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
                     )
-                } else {
-                    ReceiveIdleCard(onStartReceive = onStartReceive)
                 }
-            }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Live network readiness + optional PIN chip
+                    NetworkStatusRow(
+                        isOnLocalWifi = isOnLocalWifi,
+                        fiveGhzSupported = fiveGhzSupported,
+                        requirePin = requirePin,
+                        onPinClick = { settingsOpen = true }
+                    )
 
-            if (permissionsDenied) {
-                Spacer(Modifier.height(14.dp))
-                PermissionCard(onOpenAppSettings)
-            }
-
-            AnimatedVisibility(visible = showStabilityTip) {
-                Column {
                     Spacer(Modifier.height(14.dp))
-                    StabilityTipCard(
-                        onOpen = onOpenBatterySettings,
-                        onDismiss = onDismissStabilityTip
-                    )
-                }
-            }
 
-            history.firstOrNull()?.let { latest ->
-                Spacer(Modifier.height(14.dp))
-                RecentTransferStrip(
-                    record = latest,
-                    onClick = onOpenHistory
-                )
+                    // Segmented Control: Kirim vs Terima, with a sliding capsule.
+                    AppleSegmentedControl(selectedTab) { selectedTab = it }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(AirBridgeMotion.snappy())
+                            .appleGlassSurface(RoundedCornerShape(28.dp))
+                    ) {
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                val direction = if (targetState > initialState) 1 else -1
+                                (fadeIn(tween(180)) + slideInHorizontally(AirBridgeMotion.snappy()) { direction * (it / 8) })
+                                    .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(AirBridgeMotion.snappy()) { -direction * (it / 8) })
+                            },
+                            label = "tab-switch"
+                        ) { tab ->
+                            if (tab == 0) {
+                                SendIdleCard(
+                                    onPickMedia = onPickMedia,
+                                    onPickFiles = onPickFiles
+                                )
+                            } else {
+                                ReceiveIdleCard(onStartReceive = onStartReceive)
+                            }
+                        }
+                    }
+
+                    if (permissionsDenied) {
+                        Spacer(Modifier.height(14.dp))
+                        PermissionCard(onOpenAppSettings)
+                    }
+
+                    AnimatedVisibility(visible = showStabilityTip) {
+                        Column {
+                            Spacer(Modifier.height(14.dp))
+                            StabilityTipCard(
+                                onOpen = onOpenBatterySettings,
+                                onDismiss = onDismissStabilityTip
+                            )
+                        }
+                    }
+
+                    history.firstOrNull()?.let { latest ->
+                        Spacer(Modifier.height(14.dp))
+                        RecentTransferStrip(
+                            record = latest,
+                            onClick = onOpenHistory
+                        )
+                    }
+                }
             }
         }
     }
@@ -597,6 +641,7 @@ fun MainScreen(
 @Composable
 private fun AmbientBackground(phase: TransferPhase, peerConnected: Boolean) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val emerald = if (dark) AirBridgeEmeraldDark else AirBridgeEmerald
     val accent = when {
         peerConnected || phase == TransferPhase.COMPLETED -> Color(0xFF34C759)
         phase == TransferPhase.WAITING_APPROVAL -> Color(0xFFFF9500)
@@ -617,18 +662,20 @@ private fun AmbientBackground(phase: TransferPhase, peerConnected: Boolean) {
             .fillMaxSize()
             .drawBehind {
                 drawRect(if (dark) Color.Black else Color(0xFFF2F2F7))
+                val isCalm = phase == TransferPhase.IDLE || peerConnected || phase == TransferPhase.COMPLETED
                 val orbs = listOf(
-                    Triple(0.18f, 0.12f, 0.62f + 0.05f * breath),
-                    Triple(0.86f, 0.34f, 0.50f - 0.04f * breath),
-                    Triple(0.50f, 0.96f, 0.58f + 0.03f * breath)
+                    Triple(0.18f, 0.12f, 0.62f + 0.05f * breath) to (if (isCalm) emerald else wash),
+                    Triple(0.86f, 0.34f, 0.50f - 0.04f * breath) to wash,
+                    Triple(0.50f, 0.96f, 0.58f + 0.03f * breath) to (if (isCalm) emerald else wash)
                 )
-                for ((fx, fy, fr) in orbs) {
+                for ((geom, orbColor) in orbs) {
+                    val (fx, fy, fr) = geom
                     val center = Offset(size.width * fx, size.height * fy)
                     val radius = size.minDimension * fr
-                    val alpha = if (dark) 0.16f else 0.20f
+                    val alpha = if (dark) 0.14f else 0.17f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(wash.copy(alpha = alpha), Color.Transparent),
+                            colors = listOf(orbColor.copy(alpha = alpha), Color.Transparent),
                             center = center,
                             radius = radius
                         ),
@@ -962,18 +1009,28 @@ private fun RecentTransferStrip(
 
 @Composable
 private fun HaloHeroIcon(icon: ImageVector, tint: Color) {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val outerRing = Brush.verticalGradient(
+        colors = if (dark) {
+            listOf(Color.White.copy(alpha = 0.22f), tint.copy(alpha = 0.08f))
+        } else {
+            listOf(Color.White.copy(alpha = 0.85f), tint.copy(alpha = 0.14f))
+        }
+    )
     Box(
         modifier = Modifier
-            .size(76.dp)
+            .size(78.dp)
             .clip(CircleShape)
-            .background(tint.copy(alpha = 0.10f)),
+            .background(tint.copy(alpha = if (dark) 0.12f else 0.09f))
+            .border(0.9.dp, outerRing, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(tint.copy(alpha = 0.16f)),
+                .background(tint.copy(alpha = if (dark) 0.20f else 0.15f))
+                .border(0.75.dp, tint.copy(alpha = 0.22f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,6 +29,11 @@ object AirBridgeMotion {
     fun <T> snappy() = spring<T>(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessMedium
+    )
+
+    fun <T> gentle() = spring<T>(
+        dampingRatio = 0.88f,
+        stiffness = Spring.StiffnessMediumLow
     )
 }
 
@@ -59,7 +65,7 @@ fun Modifier.pressScale(
 }
 
 /**
- * The frosted card of the AirDrop look: a translucent fill and a hairline.
+ * The frosted card of the AirDrop look: a translucent fill and a specular hairline.
  * The blur stays on the decorative ambient layer behind it (a radial wash),
  * which costs nothing and is safe on every API level; content, and above all
  * the QR code, is always drawn on an opaque surface.
@@ -73,17 +79,27 @@ fun Modifier.appleGlassSurface(
     val fill = when {
         tint != Color.Unspecified -> tint
         dark -> Color(0xFF1C1C1E).copy(alpha = 0.82f)
-        else -> Color.White.copy(alpha = 0.82f)
+        else -> Color.White.copy(alpha = 0.84f)
     }
-    val hairline = if (dark) {
-        Color.White.copy(alpha = 0.16f)
+    val hairlineBrush = if (dark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.08f)
+            )
+        )
     } else {
-        Color(0xFF3C3C43).copy(alpha = 0.10f)
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.92f),
+                Color(0xFF3C3C43).copy(alpha = 0.12f)
+            )
+        )
     }
     return this
         .clip(shape)
         .background(fill, shape)
-        .border(0.8.dp, hairline, shape)
+        .border(0.9.dp, hairlineBrush, shape)
 }
 
 /** The thin card outline of the iOS grouped look, for surfaces drawn by Material. */

@@ -3,13 +3,19 @@ package com.airbridge.local.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
-// iOS system colours: the AirDrop look in Light, the same names in Dark.
+// AirBridge brand emerald + iOS system colours: the AirDrop look in Light & Dark.
+val AirBridgeEmerald = Color(0xFF10BE8B)
+val AirBridgeEmeraldDark = Color(0xFF16D69E)
 val AppleBlue = Color(0xFF007AFF)
 val AppleBlueDark = Color(0xFF0A84FF)
 val AppleGreen = Color(0xFF34C759)
@@ -18,6 +24,52 @@ val AppleAmber = Color(0xFFFF9500)
 val AppleAmberDark = Color(0xFFFF9F0A)
 val AppleRed = Color(0xFFFF3B30)
 val AppleRedDark = Color(0xFFFF453A)
+
+/** Optical tracking and balanced line heights aligned with Apple HIG / Material 3. */
+private val AirBridgeTypography = Typography(
+    headlineSmall = TextStyle(
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp
+    ),
+    titleLarge = TextStyle(
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp
+    ),
+    titleMedium = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 23.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.3).sp
+    ),
+    titleSmall = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.15).sp
+    ),
+    bodySmall = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = (-0.05).sp
+    ),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.1).sp
+    ),
+    labelSmall = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.sp
+    )
+)
 
 /** The grouped background, card, hairline and text of the iOS look. */
 object ApplePalette {
@@ -72,7 +124,7 @@ fun AirBridgeTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
-    MaterialTheme(colorScheme = colorScheme) {
+    MaterialTheme(colorScheme = colorScheme, typography = AirBridgeTypography) {
         // Text and icons outside a Surface would fall back to black: give the
         // whole tree the readable colour of the background instead.
         CompositionLocalProvider(
