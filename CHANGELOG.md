@@ -2,6 +2,18 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.1.0] - 2026-12-26
+
+### Added
+- **Android Motion Photo → iOS Live Photo** transfer support at 100% original resolution without installing a third-party transfer app on iPhone (uses the 1-tap `AirBridgeLivePhoto` Apple Shortcut at `https://www.icloud.com/shortcuts/ef6c93d19e8247d5b` after a 1-time setup; runs 100% offline afterward).
+- Zero-copy `MotionPhotoParser` supporting XMP V2 (`Container:Directory` `Item:Semantic="MotionPhoto"` + `Item:Length`, including trailing Ultra HDR `GainMap` offset handling), XMP V1 (`GCamera:MicroVideoOffset`), and a bounded 15 MB streaming ISO BMFF (`ftyp` + next box) tail-scan fallback with Samsung `MotionPhoto_Data` marker stripping and anti-corruption guards (`imageByteLength > 1024`, `videoByteLength > 0`).
+- Token-scoped zero-copy Ktor CIO slice endpoints (`GET`/`HEAD` `/s/{token}/live/{fileId}/still.jpg` and `/s/{token}/live/{fileId}/motion.mp4`) with exact `Content-Length`, `Accept-Ranges: bytes`, HTTP `Range` (`206 Partial Content`) support for Safari preview playback, and `isMotionPhoto` exposed in `/api/info`.
+- iOS Safari Live Photo UX while preserving the exact single-list, single-primary-button layout: subtle `LIVE` badge & inline `<video muted playsinline loop>` preview toggle, per-item **`Save Live`** action, automatic **mixed-batch** separation on the top primary button (regular files download normally first, then after `300 ms` opens `AirBridgeLivePhoto` with JSON batches chunked per 100 items and a continuation modal if > 100), smart `localStorage` (`ab_sc_ready`) 1-time setup modal, and a `1500 ms` fallback redirect timer.
+- JVM unit tests (`MotionPhotoParserTest`, `LivePhotoRouteTest`, and expanded `WebAssetSecurityTest`).
+
+### Security
+- Extended `SessionPaths.requiresPin(...)` so `/s/{token}/live/*` enforces the same session token, `Host` header, sender approval, and optional 4-digit PIN rules as `/api/*`, with zero inline event handlers and per-request CSP nonces preserved.
+
 ## [2.0.13] - 2026-12-24
 
 ### Fixed
@@ -195,6 +207,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.1.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.13...v2.1.0
 [2.0.13]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.12...v2.0.13
 [2.0.12]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.11...v2.0.12
 [2.0.11]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.10...v2.0.11

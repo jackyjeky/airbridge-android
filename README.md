@@ -40,8 +40,9 @@ If your phone already has AirDrop in Quick Share, the built-in feature is still 
 2. **Connect.** Scan the QR (or tap the phone with NFC). On the same Wi-Fi there is one QR; without a router AirBridge starts its own offline hotspot and shows a Wi-Fi QR first.
 3. **Transfer.** The browser opens the AirBridge page by itself. Download the originals, or choose files to send back to Android. The session is one-shot and closes when it is done.
 
-## Features (v2.0.13)
+## Features (v2.1.0)
 
+- **Android Motion Photo → iOS Live Photo (100% original quality).** Detects Motion Photos (including XMP V2 Ultra HDR `GainMap` offsets, V1 `GCamera:MicroVideoOffset`, and ISO BMFF tail-scan fallback with anti-corruption guards) and streams still JPEG + embedded MP4 slices zero-copy under `/s/{token}/live/{fileId}/...` with HTTP `Range` support. On iPhone Safari, AirBridge keeps the same single file list and top button: regular files download normally first, then a 1-tap Apple Shortcut ([`AirBridgeLivePhoto`](https://www.icloud.com/shortcuts/ef6c93d19e8247d5b), 1-time setup, 100% offline afterward) saves all Live Photos into Apple Photos—with optional inline `LIVE` video preview and automatic 100-item batch splitting.
 - **Same Network (Wi-Fi LAN) is the default.** Both devices on one router or Personal Hotspot: one QR, no setup.
 - **Offline mode, automatic band.** `LocalOnlyHotspot` asks for `5 GHz` first (`setBand(BAND_5GHZ)` through a guarded `SoftApConfiguration` reflection), falls back once to the standard hotspot if the device or OS refuses, and keeps a small **2.4 GHz escape link** under QR 1 (highlighted after 15 s without a connected device) for 2.4 GHz-only receivers.
 - **Optional NFC HCE.** Tap the top of the Android phone to open the same session link on an iPhone or another Android; the QR stays as backup. Type 4 Tag v1.0 and v2.0.
@@ -73,7 +74,7 @@ Between two Android phones, Quick Share is still quicker. AirBridge is for the c
 
 | Channel | What you get | Use it when |
 |---|---|---|
-| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.0.13`) | Daily use |
+| **Standard (`Latest`)** | The stable APK from [Releases → Latest](https://github.com/jackyjeky/airbridge-android/releases/latest) (`v2.1.0`) | Daily use |
 | **Experimental (`Pre-release`)** | The newest Pre-release, clearly marked experimental | You want to try an experiment and will report back |
 
 **Requirements:** the sending/hosting side runs Android 8.0+ (`minSdk = 26`). The receiving side needs any modern browser: Safari on iPhone/iPad/Mac, Chrome/Edge on Windows/Linux/ChromeOS, or another Android browser. iOS is supported as a receiver; an iOS sender is a roadmap exploration, not a shipped feature.
@@ -111,16 +112,20 @@ These branches stay archived as Pre-releases; they are not merged into `main`.
 
 - **Speeds differ by phone, OS and band.** 5 GHz is faster but needs OS support; 2.4 GHz is the compatible fallback. There is no absolute guarantee on any device.
 - **Internet-sharing mode needs Wi-Fi on.** The offline hotspot needs the Wi-Fi radio; mobile data can stay off.
-- **Motion Photos / Live Photos across Android ↔ iPhone.** AirBridge sends files byte-for-byte (Android → Android preserves Motion Photos intact), but because the iPhone side uses Safari with no installed app, Apple Photos treats Android Motion Photos as full-quality still photos (it cannot pair them into Apple Live Photos without native `PhotoKit`). In reverse (iPhone Safari → Android), Safari's file picker only exposes the still image of a Live Photo, not its `.MOV` clip.
+- **Motion Photos / Live Photos across Android ↔ iPhone.**
+  - **Android → iOS:** Supported at 100% original resolution (including Ultra HDR `GainMap` offset handling) via the 1-tap [`AirBridgeLivePhoto`](https://www.icloud.com/shortcuts/ef6c93d19e8247d5b) Apple Shortcut (1-time setup, 100% offline afterward); without the Shortcut, Safari still downloads the untouched original `.jpg` as a still photo.
+  - **Android → Android:** Preserves Motion Photos byte-for-byte directly with no Shortcut needed.
+  - **iPhone Safari → Android:** Safari's web photo picker still exposes only the still image of an iOS Live Photo, not its paired `.MOV` clip (an iOS WebKit picker limit).
 - **iOS Safari photo picker conversion.** When uploading from the iPhone Photo Library in Safari, iOS defaults to *Most Compatible* and may convert `HEIC` to `JPG` before the file reaches AirBridge; choose **Options → Format: Current** or upload from the **Files** app for untouched originals.
 - **App & browser boundaries (not OS-level AirDrop / Quick Share).** As a standard user-space Android app paired with a browser, AirBridge cannot use Apple AWDL or system-level background wake-up, and non-Apple video containers (`MKV`, `WEBM`) arrive intact in iPhone Files but need a third-party player such as VLC to play on iOS.
 - **mDNS/SSDP `SocketException` messages** can appear when Wi-Fi STA is off; they do not affect the QR or NFC flow.
 - **Android below 8.0** is not supported.
 
 <details>
-<summary>Why does an Android Motion Photo / Live Photo become a still photo on iPhone?</summary>
+<summary>How do Motion Photos / Live Photos work across Android ↔ iPhone?</summary>
 
-Android Motion Photos embed the short `.mp4` clip at the tail of a single `.jpg`/`.heic` file, while Apple Live Photos require a paired still + `.mov` imported through native iOS `PhotoKit` (which Safari cannot call). AirBridge never strips or re-encodes the file, so the full original arrives byte-for-byte (and still plays with motion when sent to another Android phone), but iOS Photos displays only the still frame.
+- **Android → iOS:** Android Motion Photos embed the short `.mp4` clip at the tail of a single `.jpg` file, while Apple Photos requires a paired still + video imported through `PhotoKit` (which Safari itself cannot call). Starting in `v2.1.0`, AirBridge parses the Motion Photo bounds zero-copy and streams `/live/{fileId}/still.jpg` and `/live/{fileId}/motion.mp4` to the 1-tap [`AirBridgeLivePhoto`](https://www.icloud.com/shortcuts/ef6c93d19e8247d5b) Apple Shortcut (1-time setup, 100% offline afterward) to save real Live Photos into Apple Photos at full quality. If you skip the Shortcut, you still get the untouched original `.jpg` (still frame on iPhone, full motion on Android).
+- **iPhone Safari → Android:** iOS Safari's file picker strips the `.MOV` sidecar from Live Photos and exposes only the still image to web pages, so AirBridge cannot receive the motion clip directly from Safari.
 </details>
 
 <details>
