@@ -2,6 +2,20 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.4.0] - 2026-12-26
+
+### Changed
+- **Complete Visual Rebuild (Native Apple iOS — AirDrop, Control Center iOS 18 & Apple Wallet):**
+  - Removed all `BorderStroke` / rigid `1.dp` box borders and `OutlinedButton` usages across Android Compose (`Theme.kt`, `AirBridgeMotion.kt`, `NfcTapGlowOverlay.kt`, `MainScreen.kt`, `AirDropComponents.kt`, `TileOptionsActivity.kt`, `ShareActivity.kt`, `FeatureTour.kt`) in favor of pure tonal elevation: **`#1C1C1E` on `#000000`** (OLED Dark) and **`#FFFFFF` on `#F2F2F7`** (Grouped Light), generous `26.dp` squircle corners, and vibrant **`#10B981`** / **`#30D158`** accents.
+  - **Android `HomeScreen` (`MainScreen.kt`):** rebuilt into a balanced 3-section layout — minimal `AirBridge` header with `38.dp` circular History & Settings buttons; concentric pulsing `#30D158` **AirDrop Radar Hero** with centered device medallion, editable device name, and single live status line (`Wi-Fi LAN • NFC Ready`); symmetric 2-column **`Send` / `Receive` Bento Grid** (`140.dp` height, zero truncation) where `Send` opens a native iOS-style Modal Bottom Sheet (`Photos & Videos` / `Browse Files`); and a single bottom inset history pill (`title` + tabular `MB/s` + chevron).
+  - **QR & Active Transfer (`AirDropComponents.kt`):** Apple Wallet Pass borderless QR card, crisp white `22.dp` QR pad, native borderless **iOS Segmented Control** (`1 · Wi-Fi | 2 · Browser`), `6.dp` `#30D158` transfer progress bar, bold `44.sp` tabular `%`, and borderless `38.dp` thumbnails.
+  - **Safari Web Receiver (`index.html`):** aligned CSS palette strictly to `#000000`/`#1C1C1E` (Dark) and `#F2F2F7`/`#FFFFFF` (Light), removed rigid card/pill/button borders, updated squircle radii (`26px`/`22px`), and retained the Sticky Floating Bottom Action Bar, `LIVE` preview, iOS Bottom Sheet modals (`AirBridgeLivePhoto`), strict CSP nonces, zero inline `style="..."`, and zero inline `on*=` handlers.
+  - Added 15 paired EN/ID strings (`bento_*`, `send_sheet_*`, `status_*_ready`).
+- Rebuilt `docs/assets/architecture.svg`, `docs/assets/feature-showcase.png`, `docs/assets/demo.gif`, and `scripts/render_docs_assets.py` for the borderless OLED black Apple iOS design system.
+
+### Tested
+- Updated `WebAssetSecurityTest.kt` to assert native Apple iOS palette tokens; zero `BorderStroke` / `OutlinedButton` / inline `style=` / inline `on*=` across the codebase.
+
 ## [2.3.0] - 2026-12-26
 
 ### Changed
@@ -235,6 +249,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.4.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.13...v2.1.0

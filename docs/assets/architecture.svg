@@ -1,131 +1,131 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="AirBridge v2.3.0 architecture diagram">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="AirBridge v2.4.0 Apple iOS architecture diagram">
   <defs>
     <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#A1A1AA"/>
+      <path d="M0 0 L10 5 L0 10 z" fill="#8E8E93"/>
     </marker>
     <marker id="arrowEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#10B981"/>
+      <path d="M0 0 L10 5 L0 10 z" fill="#30D158"/>
     </marker>
   </defs>
 
-  <!-- Obsidian Zinc Canvas (zero rainbow/neon blobs) -->
-  <rect width="1200" height="640" fill="#09090B"/>
+  <!-- Pure OLED Black iOS Canvas (zero borders, zero ambient orbs) -->
+  <rect width="1200" height="640" fill="#000000"/>
 
-  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, SF Pro Display, Inter, Segoe UI, Roboto, sans-serif">
+  <g font-family="-apple-system, BlinkMacSystemFont, SF Pro Display, Inter, Segoe UI, Roboto, sans-serif">
     <!-- Header -->
-    <circle cx="56" cy="48" r="5" fill="#10B981"/>
-    <circle cx="56" cy="48" r="10" fill="#10B981" opacity="0.16"/>
-    <text x="76" y="54" fill="#FAFAFA" font-size="25" font-weight="600" letter-spacing="-0.6">AirBridge architecture</text>
-    <text x="48" y="82" fill="#A1A1AA" font-size="13.5">Android serves · Safari &amp; any browser receive · zero cloud, zero compression</text>
+    <circle cx="56" cy="48" r="5" fill="#30D158"/>
+    <circle cx="56" cy="48" r="11" fill="#30D158" opacity="0.18"/>
+    <text x="76" y="54" fill="#FFFFFF" font-size="25" font-weight="700" letter-spacing="-0.6">AirBridge architecture</text>
+    <text x="48" y="82" fill="#8E8E93" font-size="13.5">Android serves · Safari &amp; any browser receive · zero cloud, zero compression</text>
 
-    <rect x="954" y="34" width="198" height="28" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <circle cx="972" cy="48" r="3.5" fill="#10B981"/>
-    <text x="984" y="52" text-anchor="start" fill="#FAFAFA" font-size="10.5" font-weight="600" letter-spacing="0.4">OFFLINE · LOSSLESS · v2.3.0</text>
+    <rect x="954" y="34" width="198" height="28" rx="14" fill="#1C1C1E"/>
+    <circle cx="972" cy="48" r="3.5" fill="#30D158"/>
+    <text x="984" y="52" text-anchor="start" fill="#FFFFFF" font-size="10.5" font-weight="600" letter-spacing="0.4">OFFLINE · LOSSLESS · v2.4.0</text>
 
-    <!-- Android Panel -->
-    <rect x="48" y="114" width="564" height="444" rx="22" fill="#111113" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-    <rect x="74" y="138" width="166" height="24" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="157" y="154" text-anchor="middle" fill="#A1A1AA" font-size="10.5" font-weight="600" letter-spacing="0.5">ANDROID · COMPOSE</text>
+    <!-- Android Panel (borderless #1C1C1E squircle) -->
+    <rect x="48" y="114" width="564" height="444" rx="26" fill="#1C1C1E"/>
+    <rect x="74" y="138" width="166" height="24" rx="12" fill="#2C2C2E"/>
+    <text x="157" y="154" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="600" letter-spacing="0.5">ANDROID · COMPOSE</text>
 
     <!-- Row 1: NFC & Hotspot -->
-    <rect x="74" y="178" width="248" height="72" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="92" y="204" fill="#FAFAFA" font-size="13.5" font-weight="600">NFC HCE</text>
-    <text x="92" y="224" fill="#A1A1AA" font-size="11.5">Type 4 Tag v1.0 / v2.0</text>
-    <text x="92" y="240" fill="#71717A" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">AID D2760000850101 · 0100</text>
+    <rect x="74" y="178" width="248" height="72" rx="18" fill="#2C2C2E"/>
+    <text x="92" y="204" fill="#FFFFFF" font-size="13.5" font-weight="700">NFC HCE</text>
+    <text x="92" y="224" fill="#8E8E93" font-size="11.5">Type 4 Tag v1.0 / v2.0</text>
+    <text x="92" y="240" fill="#636366" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">AID D2760000850101 · 0100</text>
 
-    <rect x="336" y="178" width="250" height="72" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="354" y="204" fill="#FAFAFA" font-size="13.5" font-weight="600">Hotspot / Shared Wi-Fi</text>
-    <text x="354" y="224" fill="#A1A1AA" font-size="11.5">LocalOnlyHotspot 5 / 2.4 GHz</text>
-    <text x="354" y="240" fill="#71717A" font-size="10.5">1 · Wi-Fi → 2 · Browser stepper</text>
+    <rect x="336" y="178" width="250" height="72" rx="18" fill="#2C2C2E"/>
+    <text x="354" y="204" fill="#FFFFFF" font-size="13.5" font-weight="700">Hotspot / Shared Wi-Fi</text>
+    <text x="354" y="224" fill="#8E8E93" font-size="11.5">LocalOnlyHotspot 5 / 2.4 GHz</text>
+    <text x="354" y="240" fill="#636366" font-size="10.5">Wallet QR · iOS Segmented Tab</text>
 
     <!-- Row 2: Ktor CIO -->
-    <rect x="74" y="264" width="512" height="48" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="92" y="293" fill="#FAFAFA" font-size="14" font-weight="600">Ktor CIO HTTP Server</text>
-    <text x="568" y="293" text-anchor="end" fill="#A1A1AA" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:8080 – 8090 · /s/{token}</text>
+    <rect x="74" y="264" width="512" height="48" rx="16" fill="#2C2C2E"/>
+    <text x="92" y="293" fill="#FFFFFF" font-size="14" font-weight="700">Ktor CIO HTTP Server</text>
+    <text x="568" y="293" text-anchor="end" fill="#8E8E93" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">:8080 – 8090 · /s/{token}</text>
 
     <!-- Row 3: MotionPhotoParser -->
-    <rect x="74" y="326" width="512" height="58" rx="14" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.28)"/>
-    <rect x="90" y="342" width="42" height="18" rx="9" fill="rgba(16,185,129,0.18)" stroke="rgba(16,185,129,0.40)"/>
-    <text x="111" y="354.5" text-anchor="middle" fill="#34D399" font-size="9" font-weight="700" letter-spacing="0.5">LIVE</text>
-    <text x="142" y="355" fill="#FAFAFA" font-size="13.5" font-weight="600">MotionPhotoParser (zero-copy)</text>
-    <text x="142" y="373" fill="#A1A1AA" font-size="11">XMP V2 / GainMap / V1 · 15 MB tail ftyp scan → byte offsets</text>
+    <rect x="74" y="326" width="512" height="58" rx="18" fill="rgba(48,209,88,0.14)"/>
+    <rect x="90" y="343" width="42" height="18" rx="9" fill="#30D158"/>
+    <text x="111" y="355.5" text-anchor="middle" fill="#000000" font-size="9" font-weight="800" letter-spacing="0.5">LIVE</text>
+    <text x="142" y="355" fill="#FFFFFF" font-size="13.5" font-weight="700">MotionPhotoParser (zero-copy)</text>
+    <text x="142" y="373" fill="#AEAEB2" font-size="11">XMP V2 / GainMap / V1 · 15 MB tail ftyp scan → byte offsets</text>
 
     <!-- Row 4: Endpoints & Security -->
-    <rect x="74" y="398" width="250" height="54" rx="13" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="90" y="421" fill="#34D399" font-size="11" font-weight="600" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">/live/{id}/still.jpg + mp4</text>
-    <text x="90" y="439" fill="#71717A" font-size="10.5">Range 206 · exact Content-Length</text>
+    <rect x="74" y="398" width="250" height="54" rx="16" fill="#2C2C2E"/>
+    <text x="90" y="421" fill="#30D158" font-size="11" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">/live/{id}/still.jpg + mp4</text>
+    <text x="90" y="439" fill="#8E8E93" font-size="10.5">Range 206 · exact Content-Length</text>
 
-    <rect x="336" y="398" width="250" height="54" rx="13" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="352" y="421" fill="#FAFAFA" font-size="11.5" font-weight="600">PIN + HostGuard + CSP nonce</text>
-    <text x="352" y="439" fill="#71717A" font-size="10.5">zero inline JS · zero inline style attrs</text>
+    <rect x="336" y="398" width="250" height="54" rx="16" fill="#2C2C2E"/>
+    <text x="352" y="421" fill="#FFFFFF" font-size="11.5" font-weight="700">PIN + HostGuard + CSP nonce</text>
+    <text x="352" y="439" fill="#8E8E93" font-size="10.5">zero inline JS · zero inline style attrs</text>
 
     <!-- Row 5: Gate / Ledger / ZIP -->
-    <rect x="74" y="466" width="162" height="46" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="155" y="487" text-anchor="middle" fill="#FAFAFA" font-size="11.5" font-weight="600">UploadGate</text>
-    <text x="155" y="502" text-anchor="middle" fill="#71717A" font-size="10">403 / 409 approval</text>
+    <rect x="74" y="466" width="162" height="46" rx="14" fill="#2C2C2E"/>
+    <text x="155" y="487" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">UploadGate</text>
+    <text x="155" y="502" text-anchor="middle" fill="#8E8E93" font-size="10">403 / 409 approval</text>
 
-    <rect x="248" y="466" width="164" height="46" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="330" y="487" text-anchor="middle" fill="#FAFAFA" font-size="11.5" font-weight="600">DownloadLedger</text>
-    <text x="330" y="502" text-anchor="middle" fill="#71717A" font-size="10">parallel Range 206</text>
+    <rect x="248" y="466" width="164" height="46" rx="14" fill="#2C2C2E"/>
+    <text x="330" y="487" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">DownloadLedger</text>
+    <text x="330" y="502" text-anchor="middle" fill="#8E8E93" font-size="10">parallel Range 206</text>
 
-    <rect x="424" y="466" width="162" height="46" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="505" y="487" text-anchor="middle" fill="#FAFAFA" font-size="11.5" font-weight="600">ZIP STORED</text>
-    <text x="505" y="502" text-anchor="middle" fill="#71717A" font-size="10">0% compression · 2-pass</text>
+    <rect x="424" y="466" width="162" height="46" rx="14" fill="#2C2C2E"/>
+    <text x="505" y="487" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">ZIP STORED</text>
+    <text x="505" y="502" text-anchor="middle" fill="#8E8E93" font-size="10">0% compression · 2-pass</text>
 
-    <text x="74" y="538" fill="#71717A" font-size="11">WebLanguage EN / ID from <tspan fill="#A1A1AA" font-weight="600">Accept-Language</tspan> q-values · tabular telemetry</text>
+    <text x="74" y="538" fill="#8E8E93" font-size="11">AirDrop Radar Home · symmetric Send / Receive Bento · borderless iOS sheets</text>
 
-    <!-- Browser Panel -->
-    <rect x="702" y="114" width="450" height="444" rx="22" fill="#111113" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-    <rect x="728" y="138" width="196" height="24" rx="12" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="826" y="154" text-anchor="middle" fill="#34D399" font-size="10.5" font-weight="600" letter-spacing="0.5">SAFARI · iOS &amp; DESKTOP</text>
+    <!-- Browser Panel (borderless #1C1C1E squircle) -->
+    <rect x="702" y="114" width="450" height="444" rx="26" fill="#1C1C1E"/>
+    <rect x="728" y="138" width="196" height="24" rx="12" fill="#2C2C2E"/>
+    <text x="826" y="154" text-anchor="middle" fill="#30D158" font-size="10.5" font-weight="700" letter-spacing="0.5">SAFARI · iOS &amp; DESKTOP</text>
 
-    <rect x="728" y="178" width="398" height="68" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="746" y="206" fill="#FAFAFA" font-size="14" font-weight="600">Minimalist Glass UI (index.html)</text>
-    <text x="746" y="227" fill="#A1A1AA" font-size="11.5">Obsidian Zinc &amp; Alabaster · 1px hairlines · 44px+ hit targets</text>
+    <rect x="728" y="178" width="398" height="68" rx="18" fill="#2C2C2E"/>
+    <text x="746" y="206" fill="#FFFFFF" font-size="14" font-weight="700">Native Apple iOS Web UI (index.html)</text>
+    <text x="746" y="227" fill="#8E8E93" font-size="11.5">#000000 / #1C1C1E &amp; #F2F2F7 / #FFFFFF · zero rigid borders</text>
 
-    <rect x="728" y="262" width="398" height="68" rx="14" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.28)"/>
-    <text x="746" y="290" fill="#FAFAFA" font-size="14" font-weight="600">AirBridgeLivePhoto Shortcut Bridge</text>
-    <text x="746" y="311" fill="#A1A1AA" font-size="11.5">iOS Bottom Sheet setup · mixed batch → native Live Photo</text>
+    <rect x="728" y="262" width="398" height="68" rx="18" fill="rgba(48,209,88,0.14)"/>
+    <text x="746" y="290" fill="#FFFFFF" font-size="14" font-weight="700">AirBridgeLivePhoto Shortcut Bridge</text>
+    <text x="746" y="311" fill="#AEAEB2" font-size="11.5">iOS Bottom Sheet setup · mixed batch → native Live Photo</text>
 
-    <rect x="728" y="346" width="192" height="64" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="824" y="374" text-anchor="middle" fill="#FAFAFA" font-size="13" font-weight="600">QR scan</text>
-    <text x="824" y="393" text-anchor="middle" fill="#71717A" font-size="11">Camera / Google Lens</text>
+    <rect x="728" y="346" width="192" height="64" rx="18" fill="#2C2C2E"/>
+    <text x="824" y="374" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">QR scan</text>
+    <text x="824" y="393" text-anchor="middle" fill="#8E8E93" font-size="11">Camera / Google Lens</text>
 
-    <rect x="934" y="346" width="192" height="64" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="1030" y="374" text-anchor="middle" fill="#FAFAFA" font-size="13" font-weight="600">NFC tap</text>
-    <text x="1030" y="393" text-anchor="middle" fill="#71717A" font-size="11">top edge of phone</text>
+    <rect x="934" y="346" width="192" height="64" rx="18" fill="#2C2C2E"/>
+    <text x="1030" y="374" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">NFC tap</text>
+    <text x="1030" y="393" text-anchor="middle" fill="#8E8E93" font-size="11">top edge of phone</text>
 
-    <rect x="728" y="426" width="398" height="60" rx="14" fill="#18181B" stroke="rgba(255,255,255,0.08)"/>
-    <text x="746" y="451" fill="#FAFAFA" font-size="12.5" font-weight="600">Sticky Floating Bottom Action Bar</text>
-    <text x="746" y="470" fill="#71717A" font-size="11">One-hand Safari reach · smooth LIVE opacity fade · one-shot close</text>
+    <rect x="728" y="426" width="398" height="60" rx="18" fill="#2C2C2E"/>
+    <text x="746" y="451" fill="#FFFFFF" font-size="12.5" font-weight="700">Sticky Floating Bottom Action Bar</text>
+    <text x="746" y="470" fill="#8E8E93" font-size="11">One-hand Safari reach · smooth LIVE opacity fade · one-shot close</text>
 
-    <rect x="728" y="502" width="398" height="34" rx="10" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.22)"/>
-    <text x="927" y="523" text-anchor="middle" fill="#34D399" font-size="11" font-weight="600">No cloud · no external CDN · 0 MB app install</text>
+    <rect x="728" y="502" width="398" height="34" rx="12" fill="rgba(16,185,129,0.16)"/>
+    <text x="927" y="523" text-anchor="middle" fill="#30D158" font-size="11" font-weight="700">No cloud · no external CDN · 0 MB app install</text>
 
     <!-- Arrows -->
-    <g stroke="#A1A1AA" stroke-width="1.5" fill="none" marker-end="url(#arrowMuted)">
+    <g stroke="#8E8E93" stroke-width="1.5" fill="none" marker-end="url(#arrowMuted)">
       <path d="M614 214 L700 214"/>
       <path d="M700 290 L614 290" opacity="0.65"/>
     </g>
-    <text x="657" y="203" text-anchor="middle" fill="#A1A1AA" font-size="10" font-weight="600" letter-spacing="0.4">HTTP LAN</text>
-    <text x="657" y="280" text-anchor="middle" fill="#71717A" font-size="10">upload</text>
+    <text x="657" y="203" text-anchor="middle" fill="#8E8E93" font-size="10" font-weight="600" letter-spacing="0.4">HTTP LAN</text>
+    <text x="657" y="280" text-anchor="middle" fill="#636366" font-size="10">upload</text>
 
-    <g stroke="#10B981" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowEmerald)">
+    <g stroke="#30D158" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowEmerald)">
       <path d="M614 356 L700 302"/>
     </g>
-    <rect x="625" y="319" width="64" height="19" rx="9.5" fill="#09090B" stroke="rgba(16,185,129,0.34)"/>
-    <text x="657" y="332" text-anchor="middle" fill="#34D399" font-size="9.5" font-weight="600">still + mp4</text>
+    <rect x="625" y="319" width="64" height="19" rx="9.5" fill="#000000"/>
+    <text x="657" y="332" text-anchor="middle" fill="#30D158" font-size="9.5" font-weight="700">still + mp4</text>
 
-    <g stroke="#10B981" stroke-width="1.4" fill="none" stroke-dasharray="4 5" opacity="0.72">
+    <g stroke="#30D158" stroke-width="1.4" fill="none" stroke-dasharray="4 5" opacity="0.72">
       <path d="M614 426 L700 382"/>
     </g>
-    <rect x="629" y="395" width="56" height="19" rx="9.5" fill="#09090B" stroke="rgba(255,255,255,0.12)"/>
-    <text x="657" y="408" text-anchor="middle" fill="#A1A1AA" font-size="9.5" font-weight="600">NFC URL</text>
+    <rect x="629" y="395" width="56" height="19" rx="9.5" fill="#000000"/>
+    <text x="657" y="408" text-anchor="middle" fill="#8E8E93" font-size="9.5" font-weight="600">NFC URL</text>
 
-    <!-- Hairline Footer Rule -->
-    <rect x="48" y="582" width="1104" height="1" fill="rgba(255,255,255,0.08)"/>
-    <rect x="48" y="582" width="240" height="1.5" fill="#10B981"/>
-    <text x="48" y="611" fill="#71717A" font-size="11.5">Every request: Host guard · same-origin check · token compare · security headers · per-page CSP nonce (zero inline JS / style attrs).</text>
-    <text x="1152" y="611" text-anchor="end" fill="#71717A" font-size="11.5">AirBridge v2.3.0 · MIT</text>
+    <!-- Subtle Separator Rule -->
+    <rect x="48" y="582" width="1104" height="1" fill="rgba(84,84,88,0.36)"/>
+    <rect x="48" y="582" width="240" height="2" rx="1" fill="#30D158"/>
+    <text x="48" y="611" fill="#8E8E93" font-size="11.5">Every request: Host guard · same-origin check · token compare · security headers · per-page CSP nonce (zero inline JS / style attrs).</text>
+    <text x="1152" y="611" text-anchor="end" fill="#8E8E93" font-size="11.5">AirBridge v2.4.0 · MIT</text>
   </g>
 </svg>
