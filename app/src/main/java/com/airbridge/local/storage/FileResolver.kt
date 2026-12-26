@@ -39,6 +39,11 @@ object FileResolver {
                 }
                 val mime = resolver.getType(uri) ?: guessMimeFromName(name)
                 val hasThumb = mime.startsWith("image/") || mime.startsWith("video/")
+                val motion = if (size > MotionPhotoParser.MIN_IMAGE_BYTES && MotionPhotoParser.isJpegCandidate(name, mime)) {
+                    MotionPhotoParser.parse(context, uri, size)
+                } else {
+                    MotionPhotoMetadata.NONE
+                }
 
                 SharedFileItem(
                     id = UUID.randomUUID().toString().take(8),
@@ -46,7 +51,11 @@ object FileResolver {
                     name = name,
                     size = size,
                     mimeType = mime,
-                    hasThumb = hasThumb
+                    hasThumb = hasThumb,
+                    isMotionPhoto = motion.isMotionPhoto,
+                    imageByteLength = motion.imageByteLength,
+                    videoOffset = motion.videoOffset,
+                    videoByteLength = motion.videoByteLength
                 )
             } catch (_: Exception) {
                 null

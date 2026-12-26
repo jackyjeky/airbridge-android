@@ -34,7 +34,11 @@ data class SharedFileItem(
     val name: String,
     val size: Long,
     val mimeType: String,
-    val hasThumb: Boolean
+    val hasThumb: Boolean,
+    val isMotionPhoto: Boolean = false,
+    val imageByteLength: Long = 0L,
+    val videoOffset: Long = 0L,
+    val videoByteLength: Long = 0L
 )
 
 data class IncomingFileMeta(

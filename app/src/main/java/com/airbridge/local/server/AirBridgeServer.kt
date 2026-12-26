@@ -364,6 +364,89 @@ class AirBridgeServer(
         })
     }
 
+    /**
+     * Streams a validated byte slice of a Motion Photo directly from the source
+     * descriptor with exact Content-Length and HTTP Range support (zero-copy).
+     */
+    private suspend fun streamSlice(
+        call: ApplicationCall,
+        item: SharedFileItem,
+        slice: ByteSlice,
+        contentType: ContentType,
+        etagSuffix: String
+    ) {
+        if (sourceState(item) != SourceState.OK) {
+            callbacks.onSourceMissing(item.name)
+            return call.respond(HttpStatusCode.Gone, sourceGone(call))
+        }
+        callbacks.onPeerConnected(peerLabel(call))
+        val sliceSize = slice.length
+        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+        call.response.header(HttpHeaders.ETag, "\"${item.id}-$etagSuffix-$sliceSize\"")
+        call.response.header("X-AirBridge-Bytes", sliceSize.toString())
+
+        val range = when (
+            val asked = Resumable.parseRange(
+                call.request.headers[HttpHeaders.Range],
+                sliceSize
+            )
+        ) {
+            is RangeRequest.Partial -> asked.range
+            RangeRequest.Unsatisfiable -> {
+                call.response.header(HttpHeaders.ContentRange, "bytes */$sliceSize")
+                return call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+            }
+            RangeRequest.None -> null
+        }
+        val relStart = range?.start ?: 0L
+        val length = range?.length ?: sliceSize
+        if (range != null) {
+            call.response.header(
+                HttpHeaders.ContentRange,
+                "bytes ${range.start}-${range.end}/$sliceSize"
+            )
+        }
+        call.respond(object : OutgoingContent.WriteChannelContent() {
+            override val status: HttpStatusCode? =
+                if (range != null) HttpStatusCode.PartialContent else null
+            override val contentType: ContentType = contentType
+            override val contentLength: Long? = length
+
+            override suspend fun writeTo(channel: ByteWriteChannel) {
+                try {
+                    withContext(Dispatchers.IO) {
+                        streamFrom(item, slice.offset + relStart, length, channel) {}
+                    }
+                } finally {
+                    runCatching { channel.flush() }
+                }
+            }
+        })
+    }
+
+    /** HEAD counterpart for Motion Photo slices: headers only, no side effects. */
+    private suspend fun respondSliceHeaders(
+        call: ApplicationCall,
+        item: SharedFileItem,
+        slice: ByteSlice,
+        responseContentType: ContentType,
+        etagSuffix: String
+    ) {
+        if (sourceState(item) != SourceState.OK) {
+            callbacks.onSourceMissing(item.name)
+            return call.respond(HttpStatusCode.Gone, sourceGone(call))
+        }
+        val sliceSize = slice.length
+        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+        call.response.header(HttpHeaders.ETag, "\"${item.id}-$etagSuffix-$sliceSize\"")
+        call.response.header("X-AirBridge-Bytes", sliceSize.toString())
+        call.respond(object : OutgoingContent.NoContent() {
+            override val status: HttpStatusCode = HttpStatusCode.OK
+            override val contentType: ContentType = responseContentType
+            override val contentLength: Long = sliceSize
+        })
+    }
+
     fun start(): Int {
         stop()
         // Old, abandoned partial uploads go at every start.
@@ -438,9 +521,7 @@ class AirBridgeServer(
                             finish()
                             return@intercept
                         }
-                        val api = path.removePrefix("/s/$sessionToken").let {
-                            it.startsWith("/api/") || it == "/finish"
-                        }
+                        val api = SessionPaths.requiresPin(path.removePrefix("/s/$sessionToken"))
                         if (api) {
                             when (pinFailure(call)) {
                                 HttpStatusCode.Unauthorized -> {
@@ -537,6 +618,7 @@ class AirBridgeServer(
                                         put("size", f.size)
                                         put("mime", f.mimeType)
                                         put("hasThumb", f.hasThumb)
+                                        put("isMotionPhoto", f.isMotionPhoto)
                                     })
                                 }
                                 put("files", arr)
@@ -626,6 +708,76 @@ class AirBridgeServer(
                             val item = DownloadSelection.fileAt(callbacks.getCurrentState().filesToSend, index)
                                 ?: return@head call.respond(HttpStatusCode.BadRequest, msg(call, "File index out of range", "Indeks file di luar jangkauan"))
                             respondFileHeaders(call, item)
+                        }
+
+                        // 5c. Motion Photo zero-copy slices (still JPEG + embedded MP4).
+                        get("/live/{fileId}/still.jpg") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
+                            }
+                            val fileId = call.parameters["fileId"]
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == fileId }
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val slice = LivePhotoSlices.stillSlice(
+                                item.isMotionPhoto,
+                                item.imageByteLength,
+                                item.videoOffset,
+                                item.videoByteLength,
+                                item.size
+                            ) ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File is not a Motion Photo", "File bukan Motion Photo"))
+                            streamSlice(call, item, slice, ContentType.Image.JPEG, "still")
+                        }
+                        head("/live/{fileId}/still.jpg") {
+                            if (senderBlocked()) {
+                                return@head call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
+                            }
+                            val fileId = call.parameters["fileId"]
+                                ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == fileId }
+                                ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val slice = LivePhotoSlices.stillSlice(
+                                item.isMotionPhoto,
+                                item.imageByteLength,
+                                item.videoOffset,
+                                item.videoByteLength,
+                                item.size
+                            ) ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File is not a Motion Photo", "File bukan Motion Photo"))
+                            respondSliceHeaders(call, item, slice, ContentType.Image.JPEG, "still")
+                        }
+                        get("/live/{fileId}/motion.mp4") {
+                            if (senderBlocked()) {
+                                return@get call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
+                            }
+                            val fileId = call.parameters["fileId"]
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == fileId }
+                                ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val slice = LivePhotoSlices.motionSlice(
+                                item.isMotionPhoto,
+                                item.imageByteLength,
+                                item.videoOffset,
+                                item.videoByteLength,
+                                item.size
+                            ) ?: return@get call.respond(HttpStatusCode.NotFound, msg(call, "File is not a Motion Photo", "File bukan Motion Photo"))
+                            streamSlice(call, item, slice, ContentType.Video.MP4, "motion")
+                        }
+                        head("/live/{fileId}/motion.mp4") {
+                            if (senderBlocked()) {
+                                return@head call.respond(HttpStatusCode.Forbidden, msg(call, "Waiting for the sender's approval", "Menunggu persetujuan pengirim"))
+                            }
+                            val fileId = call.parameters["fileId"]
+                                ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val item = callbacks.getCurrentState().filesToSend.firstOrNull { it.id == fileId }
+                                ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File not found", "File tidak ditemukan"))
+                            val slice = LivePhotoSlices.motionSlice(
+                                item.isMotionPhoto,
+                                item.imageByteLength,
+                                item.videoOffset,
+                                item.videoByteLength,
+                                item.size
+                            ) ?: return@head call.respond(HttpStatusCode.NotFound, msg(call, "File is not a Motion Photo", "File bukan Motion Photo"))
+                            respondSliceHeaders(call, item, slice, ContentType.Video.MP4, "motion")
                         }
 
                         // 5b. Opsi ZIP tanpa kompresi: entri STORED (0%), bukan DEFLATE.

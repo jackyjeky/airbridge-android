@@ -357,4 +357,46 @@ class WebAssetSecurityTest {
             assertTrue("missing key $key in id", dictionary.getJSONObject("id").has(key))
         }
     }
+
+    @Test
+    fun live_photo_shortcut_bridge_and_keys_are_present() {
+        listOf(
+            "AIRBRIDGE_SHORTCUT_URL",
+            "https://www.icloud.com/shortcuts/ef6c93d19e8247d5b",
+            "ab_sc_ready",
+            "AirBridgeLivePhoto",
+            "LIVE_BATCH_SIZE = 100",
+            "/live/",
+            "/still.jpg",
+            "/motion.mp4",
+            "id=\"shortcutModal\"",
+            "id=\"liveBatchModal\"",
+            "id=\"btnPreviewLive\"",
+            "300",
+            "1500"
+        ).forEach { token ->
+            assertTrue("missing token $token in index.html", html.contains(token))
+        }
+        listOf(
+            "saveLive",
+            "saveAllLive",
+            "saveAllMixed",
+            "iosLiveNote",
+            "iosMixedNote",
+            "downloadSelectedLiveCount",
+            "downloadSelectedMixedCount",
+            "shortcutModalTitle",
+            "shortcutModalSub",
+            "shortcutInstallBtn",
+            "shortcutRunNowBtn",
+            "shortcutOpening",
+            "shortcutBatchTitle",
+            "shortcutBatchSub",
+            "shortcutBatchNext",
+            "livePreviewToggle"
+        ).forEach { key ->
+            assertTrue("missing key $key in en", dictionary.getJSONObject("en").has(key))
+            assertTrue("missing key $key in id", dictionary.getJSONObject("id").has(key))
+        }
+    }
 }

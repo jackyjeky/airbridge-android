@@ -224,6 +224,7 @@
       font-variant-numeric: tabular-nums;
     }
     .file-thumb {
+      position: relative;
       width: 40px;
       height: 40px;
       border-radius: 10px;
@@ -736,6 +737,149 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Live Photo preview badges and video overlay */
+    .live-preview-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 2;
+      background: #000;
+    }
+    .live-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 3;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-family: inherit;
+      background: rgba(20, 20, 24, 0.62);
+      color: #fff;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .live-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      box-sizing: border-box;
+    }
+    .live-pill.playing {
+      background: var(--accent);
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+    .live-pill.playing::before {
+      background: currentColor;
+    }
+    .live-pill:active { transform: scale(0.94); }
+    .media-tile .live-pill {
+      top: 7px;
+      left: 7px;
+      padding: 3px 7px;
+      font-size: 10px;
+    }
+    .file-meta-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .live-row-badge {
+      appearance: none;
+      border: 1px solid rgba(0, 122, 255, 0.25);
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      font-family: inherit;
+      line-height: 1.3;
+      background: rgba(0, 122, 255, 0.12);
+      color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .live-row-badge.playing {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .live-row-badge:active { transform: scale(0.94); }
+
+    /* Lightweight frosted modal for Apple Shortcut setup & >100 batch continuation */
+    .ab-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.40);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      animation: fadeInModal 0.18s ease;
+    }
+    @keyframes fadeInModal {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .ab-modal {
+      width: 100%;
+      max-width: 350px;
+      border-radius: 26px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      padding: 22px 20px 16px;
+      text-align: center;
+      animation: popIn 0.24s cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+    .ab-modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      line-height: 1.25;
+    }
+    .ab-modal-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0 0 16px;
+      line-height: 1.45;
+    }
+    .ab-modal-cancel {
+      width: 100%;
+      margin-top: 8px;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .ab-modal-cancel:active { opacity: 0.6; }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -780,6 +924,8 @@
 
         <div class="preview-box" id="previewBox">
           <img id="previewImg" class="preview-img hidden" alt="Preview" data-i18n-alt="previewAlt" />
+          <video id="previewVideo" class="live-preview-video hidden" muted playsinline loop preload="none"></video>
+          <button type="button" id="btnPreviewLive" class="live-pill hidden" aria-pressed="false">LIVE</button>
           <div id="previewPlaceholder" style="padding: 20px;">
             <div class="icon-circle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
             <div id="previewFileName" style="font-weight: 600; font-size: 14px; word-break: break-word;"></div>
@@ -909,6 +1055,27 @@
 
   <div class="toast" id="toast"></div>
 
+  <!-- Apple Shortcut 1x setup modal (iOS Live Photos only) -->
+  <div id="shortcutModal" class="ab-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
+    <div class="ab-modal">
+      <h2 class="ab-modal-title" id="shortcutModalTitle" data-i18n="shortcutModalTitle">Save Live Photos on iPhone</h2>
+      <p class="ab-modal-sub" data-i18n="shortcutModalSub">iOS Safari needs the free AirBridge Shortcut (1-time setup) to save Motion Photos directly into Apple Photos.</p>
+      <button type="button" class="btn-primary" id="btnShortcutInstall" data-i18n="shortcutInstallBtn">1. Install Shortcut (1x Setup)</button>
+      <button type="button" class="btn-secondary" id="btnShortcutRunNow" data-i18n="shortcutRunNowBtn">2. Already Installed → Save Now</button>
+      <button type="button" class="ab-modal-cancel" id="btnShortcutClose" data-i18n="cancelTransfer">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Continuation modal when > 100 Live Photos are split across Shortcut batches -->
+  <div id="liveBatchModal" class="ab-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="liveBatchTitle">
+    <div class="ab-modal">
+      <h2 class="ab-modal-title" id="liveBatchTitle" data-i18n="shortcutBatchTitle">Next Live Photo Batch</h2>
+      <p class="ab-modal-sub" id="liveBatchSub"></p>
+      <button type="button" class="btn-primary" id="btnLiveBatchNext"></button>
+      <button type="button" class="ab-modal-cancel" id="btnLiveBatchClose" data-i18n="cancelTransfer">Cancel</button>
+    </div>
+  </div>
+
   <!-- The page text, in both languages. The server sets <html lang> and the
        script below picks the matching half; nothing is fetched or eval'd. -->
   <script type="application/json" id="i18n">
@@ -1036,7 +1203,23 @@
       "subsetZipDone": "{n} selected files downloaded as ZIP.",
       "doneStatsSummary": "{size} in {time} • {speed}/s",
       "durationSeconds": "{s}s",
-      "durationMinutes": "{m}m {s}s"
+      "durationMinutes": "{m}m {s}s",
+      "saveLive": "Save Live",
+      "saveAllLive": "Save All Live Photos ({n})",
+      "saveAllMixed": "Save All ({n} files • {live} Live)",
+      "iosLiveNote": "Saves original-resolution Live Photos to Apple Photos via AirBridge Shortcut.",
+      "iosMixedNote": "Saves {regular} regular file(s) first, then opens AirBridge Shortcut for {live} Live Photo(s).",
+      "downloadSelectedLiveCount": "Save Selected Live ({n})",
+      "downloadSelectedMixedCount": "Save Selected ({n} • {live} Live)",
+      "shortcutModalTitle": "Save Live Photos on iPhone",
+      "shortcutModalSub": "iOS Safari needs the free AirBridge Shortcut (1-time setup) to save Motion Photos directly into Apple Photos.",
+      "shortcutInstallBtn": "1. Install Shortcut (1x Setup)",
+      "shortcutRunNowBtn": "2. Already Installed → Save Now",
+      "shortcutOpening": "Opening Apple Shortcuts…",
+      "shortcutBatchTitle": "Next Live Photo Batch",
+      "shortcutBatchSub": "Batch {done} of {total} sent to Shortcuts. Tap below to send the next {count} Live Photos.",
+      "shortcutBatchNext": "Send Next {count} Live Photos",
+      "livePreviewToggle": "Toggle Live preview"
     },
     "id": {
       "pageTitle": "AirBridge • Transfer Lokal",
@@ -1161,7 +1344,23 @@
       "subsetZipDone": "{n} file pilihan diunduh sebagai ZIP.",
       "doneStatsSummary": "{size} dalam {time} • {speed}/s",
       "durationSeconds": "{s} dtk",
-      "durationMinutes": "{m} mnt {s} dtk"
+      "durationMinutes": "{m} mnt {s} dtk",
+      "saveLive": "Simpan Live",
+      "saveAllLive": "Simpan Semua Live Photo ({n})",
+      "saveAllMixed": "Simpan Semua ({n} file • {live} Live)",
+      "iosLiveNote": "Menyimpan Live Photo resolusi asli ke Apple Photos lewat Shortcut AirBridge.",
+      "iosMixedNote": "Mengunduh {regular} file biasa dulu, lalu membuka Shortcut AirBridge untuk {live} Live Photo.",
+      "downloadSelectedLiveCount": "Simpan Live Pilihan ({n})",
+      "downloadSelectedMixedCount": "Simpan Pilihan ({n} • {live} Live)",
+      "shortcutModalTitle": "Simpan Live Photo di iPhone",
+      "shortcutModalSub": "Safari iOS perlu Shortcut AirBridge (setup 1x) agar Motion Photo tersimpan langsung ke Apple Photos.",
+      "shortcutInstallBtn": "1. Pasang Shortcut (Setup 1x)",
+      "shortcutRunNowBtn": "2. Sudah Terpasang → Simpan Sekarang",
+      "shortcutOpening": "Membuka Apple Shortcuts…",
+      "shortcutBatchTitle": "Batch Live Photo Berikutnya",
+      "shortcutBatchSub": "Batch {done} dari {total} dikirim ke Shortcuts. Ketuk di bawah untuk kirim {count} Live Photo berikutnya.",
+      "shortcutBatchNext": "Kirim {count} Live Photo Berikutnya",
+      "livePreviewToggle": "Putar pratinjau Live"
     }
   }
   </script>
@@ -1262,6 +1461,194 @@
     const CLIENT_DEVICE = detectClientDevice();
     const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const AIRBRIDGE_SHORTCUT_URL = "https://www.icloud.com/shortcuts/ef6c93d19e8247d5b";
+    const SHORTCUT_NAME = "AirBridgeLivePhoto";
+    const SHORTCUT_READY_KEY = "ab_sc_ready";
+    const LIVE_BATCH_SIZE = 100;
+    let pendingShortcutAction = null;
+    let shortcutFallbackTimer = null;
+    let pendingLiveBatches = [];
+    let totalLiveBatches = 0;
+
+    function isShortcutReady() {
+      try {
+        return localStorage.getItem(SHORTCUT_READY_KEY) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function markShortcutReady() {
+      try {
+        localStorage.setItem(SHORTCUT_READY_KEY, '1');
+      } catch (_) {}
+    }
+
+    function clearShortcutFallback() {
+      if (shortcutFallbackTimer) {
+        clearTimeout(shortcutFallbackTimer);
+        shortcutFallbackTimer = null;
+      }
+    }
+
+    function partitionIosFiles(files) {
+      const list = Array.isArray(files) ? files : [];
+      return {
+        regular: list.filter(f => !f.isMotionPhoto),
+        live: list.filter(f => !!f.isMotionPhoto)
+      };
+    }
+
+    function liveStillUrl(fileId) {
+      return location.origin + withPin(API + '/live/' + encodeURIComponent(fileId) + '/still.jpg');
+    }
+
+    function liveMotionUrl(fileId, preview) {
+      const path = withPin(API + '/live/' + encodeURIComponent(fileId) + '/motion.mp4' + (preview ? '?preview=1' : ''));
+      return preview ? path : (location.origin + path);
+    }
+
+    function chunkLiveItems(liveFiles) {
+      const batches = [];
+      for (let i = 0; i < liveFiles.length; i += LIVE_BATCH_SIZE) {
+        batches.push(liveFiles.slice(i, i + LIVE_BATCH_SIZE).map(f => ({
+          img: liveStillUrl(f.id),
+          vid: liveMotionUrl(f.id, false)
+        })));
+      }
+      return batches;
+    }
+
+    function stopAllLivePreviews() {
+      document.querySelectorAll('.live-preview-video').forEach(video => {
+        try { video.pause(); } catch (_) {}
+        video.classList.add('hidden');
+        if (video.getAttribute('src')) {
+          video.removeAttribute('src');
+          try { video.load(); } catch (_) {}
+        }
+      });
+      document.querySelectorAll('.live-pill.playing, .live-row-badge.playing').forEach(btn => {
+        btn.classList.remove('playing');
+        btn.setAttribute('aria-pressed', 'false');
+      });
+    }
+
+    function toggleLivePreview(videoEl, toggleBtn, fileId) {
+      if (!videoEl || !toggleBtn || !fileId) return;
+      const isPlaying = toggleBtn.classList.contains('playing');
+      stopAllLivePreviews();
+      if (isPlaying) return;
+      videoEl.src = liveMotionUrl(fileId, true);
+      videoEl.classList.remove('hidden');
+      toggleBtn.classList.add('playing');
+      toggleBtn.setAttribute('aria-pressed', 'true');
+      const playPromise = videoEl.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          stopAllLivePreviews();
+        });
+      }
+    }
+
+    function openShortcutModal(action) {
+      pendingShortcutAction = action;
+      document.getElementById('shortcutModal')?.classList.remove('hidden');
+    }
+
+    function closeShortcutModal() {
+      pendingShortcutAction = null;
+      document.getElementById('shortcutModal')?.classList.add('hidden');
+    }
+
+    function triggerShortcutBatch(batchItems) {
+      clearShortcutFallback();
+      const payload = JSON.stringify({ items: batchItems });
+      const url = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME) +
+        '&input=text&text=' + encodeURIComponent(payload);
+      activeDirection = 'download';
+      shortcutFallbackTimer = setTimeout(() => {
+        shortcutFallbackTimer = null;
+        if (!document.hidden) {
+          window.location.href = AIRBRIDGE_SHORTCUT_URL;
+        }
+      }, 1500);
+      toast(t('shortcutOpening'));
+      window.location.href = url;
+    }
+
+    function dispatchLiveFiles(liveFiles) {
+      const batches = chunkLiveItems(liveFiles);
+      if (batches.length === 0) return;
+      totalLiveBatches = batches.length;
+      pendingLiveBatches = batches.slice(1);
+      triggerShortcutBatch(batches[0]);
+    }
+
+    function showNextLiveBatchModalIfPending() {
+      if (!pendingLiveBatches.length) return;
+      const next = pendingLiveBatches[0];
+      const doneCount = totalLiveBatches - pendingLiveBatches.length;
+      const subEl = document.getElementById('liveBatchSub');
+      const btnEl = document.getElementById('btnLiveBatchNext');
+      if (subEl) {
+        subEl.textContent = t('shortcutBatchSub', {
+          done: doneCount,
+          total: totalLiveBatches,
+          count: next.length
+        });
+      }
+      if (btnEl) {
+        btnEl.textContent = t('shortcutBatchNext', { count: next.length });
+      }
+      document.getElementById('liveBatchModal')?.classList.remove('hidden');
+    }
+
+    function startSingleRegularDownload(file) {
+      const row = offerRows().find(r => r.dataset.fileId === file.id);
+      const href = row
+        ? row.querySelector('a.file-get')?.href
+        : withPin(API + '/api/download/' + encodeURIComponent(file.id));
+      if (!href) return;
+      activeDirection = 'download';
+      lastDownloadHref = href;
+      triggerDownload(href);
+      if (row) {
+        row.dataset.attempted = '1';
+        setRowStatus(row, t('downloading'), 'downloading');
+        startOfferStatusPolling();
+      }
+      toast(t('downloadingFile'));
+    }
+
+    function executeSmartIosTransfer(regularFiles, liveFiles) {
+      const reg = Array.isArray(regularFiles) ? regularFiles : [];
+      const live = Array.isArray(liveFiles) ? liveFiles : [];
+      const allFiles = sessionInfo?.files || [];
+      if (live.length === 0) {
+        if (reg.length === 1) {
+          startSingleRegularDownload(reg[0]);
+        } else if (reg.length > 1) {
+          startZipDownload(reg.length < allFiles.length ? reg.map(f => f.id) : null);
+        }
+        return;
+      }
+      if (!isShortcutReady()) {
+        openShortcutModal(() => executeSmartIosTransfer(reg, live));
+        return;
+      }
+      if (reg.length === 0) {
+        dispatchLiveFiles(live);
+        return;
+      }
+      // Mixed batch: start regular file downloads first, then open Shortcut after 300ms.
+      if (reg.length === 1) {
+        startSingleRegularDownload(reg[0]);
+      } else {
+        startZipDownload(reg.map(f => f.id));
+      }
+      setTimeout(() => dispatchLiveFiles(live), 300);
+    }
 
     const deviceNameInput = document.getElementById('deviceNameInput');
     if (deviceNameInput) {
@@ -1287,6 +1674,7 @@
     ];
 
     function showView(id) {
+      stopAllLivePreviews();
       views.forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
       document.body.dataset.state =
         id === 'viewProgress' ? 'transferring' :
@@ -1431,9 +1819,12 @@
 
     // Coming back to the tab during a transfer takes the lock again and clears suspended watch failures.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
+      if (document.hidden) {
+        clearShortcutFallback();
+      } else if (document.visibilityState === 'visible') {
         sessionWatchFailures = 0;
         if (pollTimer) acquireWakeLock();
+        showNextLiveBatchModalIfPending();
       }
     });
 
@@ -1485,10 +1876,12 @@
 
     function renderReceiveOffer(dev, info) {
       // A fresh offer starts clean: a previous finished run must not block polling.
+      stopAllLivePreviews();
       offerComplete = false;
       finishConfirmArmed = false;
       if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
       const files = info.files || [];
+      const { regular: regularFiles, live: liveFiles } = partitionIosFiles(files);
       document.getElementById('offerTitle').textContent = t('shareTitle', { device: dev });
       const countLabel = files.length === 1
         ? files[0].name
@@ -1497,22 +1890,34 @@
       document.getElementById('offerSizeChip').textContent = formatBytes(info.totalSize);
       const accept = document.getElementById('btnAccept');
       accept.textContent = files.length <= 1 ? t('download') : t('done');
+      if (IS_IOS && files.length === 1 && files[0].isMotionPhoto) {
+        accept.textContent = t('saveLive');
+      }
 
       const previewImg = document.getElementById('previewImg');
       const placeholder = document.getElementById('previewPlaceholder');
+      const previewLiveBtn = document.getElementById('btnPreviewLive');
       const firstThumb = files.find(f => f.hasThumb);
 
       if (files.length > 1) {
         // Several files: the compact summary and the list come first, no big preview.
         document.getElementById('previewBox').classList.add('hidden');
+        previewLiveBtn?.classList.add('hidden');
       } else if (firstThumb) {
         document.getElementById('previewBox').classList.remove('hidden');
         previewImg.src = withPin(API + '/api/thumb/' + encodeURIComponent(firstThumb.id) + '?t=' + Date.now());
         previewImg.classList.remove('hidden');
         placeholder.classList.add('hidden');
+        if (previewLiveBtn) {
+          const showLive = IS_IOS && files.length === 1 && !!files[0].isMotionPhoto;
+          previewLiveBtn.classList.toggle('hidden', !showLive);
+          previewLiveBtn.dataset.fileId = showLive ? files[0].id : '';
+          previewLiveBtn.setAttribute('aria-label', t('livePreviewToggle'));
+        }
       } else {
         document.getElementById('previewBox').classList.remove('hidden');
         previewImg.classList.add('hidden');
+        previewLiveBtn?.classList.add('hidden');
         placeholder.classList.remove('hidden');
         document.getElementById('previewFileName').textContent = countLabel;
       }
@@ -1547,6 +1952,25 @@
               tile.append(fileIcon());
             });
             tile.append(img);
+            if (IS_IOS && f.isMotionPhoto && !(idx === 3 && thumbFiles.length > 4)) {
+              const video = document.createElement('video');
+              video.className = 'live-preview-video hidden';
+              video.muted = true;
+              video.playsInline = true;
+              video.loop = true;
+              video.preload = 'none';
+              const pill = document.createElement('button');
+              pill.type = 'button';
+              pill.className = 'live-pill';
+              pill.textContent = 'LIVE';
+              pill.setAttribute('aria-pressed', 'false');
+              pill.setAttribute('aria-label', t('livePreviewToggle'));
+              pill.addEventListener('click', (event) => {
+                event.stopPropagation();
+                toggleLivePreview(video, pill, f.id);
+              });
+              tile.append(video, pill);
+            }
             if (idx === 3 && thumbFiles.length > 4) {
               const more = document.createElement('div');
               more.className = 'media-more';
@@ -1566,7 +1990,17 @@
         updateSelectedButton();
         updateSequentialButton();
         if (IS_IOS) {
-          // One Safari confirmation for everything; the file list stays secondary.
+          // One primary top button for everything; the file list stays unified below.
+          if (liveFiles.length === 0) {
+            iosZipPrimary.textContent = t('downloadAllZip');
+            iosZipNote.textContent = t('iosZipNote');
+          } else if (regularFiles.length === 0) {
+            iosZipPrimary.textContent = t('saveAllLive', { n: liveFiles.length });
+            iosZipNote.textContent = t('iosLiveNote');
+          } else {
+            iosZipPrimary.textContent = t('saveAllMixed', { n: files.length, live: liveFiles.length });
+            iosZipNote.textContent = t('iosMixedNote', { regular: regularFiles.length, live: liveFiles.length });
+          }
           iosZipPrimary.classList.remove('hidden');
           iosZipNote.classList.remove('hidden');
           sequentialBox.classList.remove('hidden');
@@ -1598,6 +2032,7 @@
       row.className = 'file-row';
       row.dataset.fileId = f.id;
       row.dataset.index = String(index);
+      if (f.isMotionPhoto) row.dataset.isMotionPhoto = '1';
       row.style.animationDelay = (index * 35) + 'ms';
 
       const pick = document.createElement('input');
@@ -1628,24 +2063,59 @@
       const name = document.createElement('span');
       name.className = 'file-name';
       name.textContent = f.name;
+      const metaLine = document.createElement('div');
+      metaLine.className = 'file-meta-line';
       const meta = document.createElement('span');
       meta.className = 'file-meta';
       meta.textContent = formatBytes(f.size) + ' • ' + fileKind(f.name, f.mime);
-      main.append(name, meta);
+      metaLine.append(meta);
+      if (IS_IOS && f.isMotionPhoto) {
+        const liveVideo = document.createElement('video');
+        liveVideo.className = 'live-preview-video hidden';
+        liveVideo.muted = true;
+        liveVideo.playsInline = true;
+        liveVideo.loop = true;
+        liveVideo.preload = 'none';
+        thumb.append(liveVideo);
+
+        const liveBadge = document.createElement('button');
+        liveBadge.type = 'button';
+        liveBadge.className = 'live-row-badge';
+        liveBadge.textContent = 'LIVE';
+        liveBadge.setAttribute('aria-pressed', 'false');
+        liveBadge.setAttribute('aria-label', t('livePreviewToggle'));
+        liveBadge.addEventListener('click', (event) => {
+          event.stopPropagation();
+          toggleLivePreview(liveVideo, liveBadge, f.id);
+        });
+        metaLine.append(liveBadge);
+      }
+      main.append(name, metaLine);
 
       const status = document.createElement('span');
       status.className = 'file-status';
 
       const link = document.createElement('a');
       link.className = 'file-get';
-      link.href = withPin(API + '/api/file/' + index + '?batch=1');
-      link.download = f.name;
-      link.textContent = t('download');
-      link.addEventListener('click', () => {
-        row.dataset.attempted = '1';
-        setRowStatus(row, t('downloading'), 'downloading');
-        startOfferStatusPolling();
-      });
+      if (IS_IOS && f.isMotionPhoto) {
+        link.href = '#';
+        link.dataset.live = '1';
+        link.textContent = t('saveLive');
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          executeSmartIosTransfer([], [f]);
+        });
+      } else {
+        link.href = withPin(API + '/api/file/' + index + '?batch=1');
+        link.download = f.name;
+        link.textContent = t('download');
+        link.addEventListener('click', () => {
+          row.dataset.attempted = '1';
+          setRowStatus(row, t('downloading'), 'downloading');
+          startOfferStatusPolling();
+        });
+      }
 
       row.append(pick, thumb, main, status, link);
       return row;
@@ -1713,11 +2183,23 @@
 
     function updateSelectedButton() {
       const rows = Array.from(document.querySelectorAll('#offerFileList .file-row'));
-      const chosen = rows.filter(r => r.querySelector('.file-pick')?.checked).length;
+      const chosenRows = rows.filter(r => r.querySelector('.file-pick')?.checked);
+      const chosen = chosenRows.length;
       const btn = document.getElementById('btnDownloadSelected');
       btn.classList.toggle('hidden', chosen === 0 || rows.length < 2);
       if (chosen > 0) {
-        btn.textContent = t(IS_IOS ? 'downloadSelectedZipCount' : 'downloadSelectedCount', { n: chosen });
+        if (IS_IOS) {
+          const liveCount = chosenRows.filter(r => r.dataset.isMotionPhoto === '1').length;
+          if (liveCount === 0) {
+            btn.textContent = t('downloadSelectedZipCount', { n: chosen });
+          } else if (liveCount === chosen) {
+            btn.textContent = t('downloadSelectedLiveCount', { n: chosen });
+          } else {
+            btn.textContent = t('downloadSelectedMixedCount', { n: chosen, live: liveCount });
+          }
+        } else {
+          btn.textContent = t('downloadSelectedCount', { n: chosen });
+        }
       }
     }
 
@@ -1984,6 +2466,7 @@
     function finishOffer(kind) {
       if (offerComplete) return;
       offerComplete = true;
+      stopAllLivePreviews();
       if (offerStatusTimer) { clearInterval(offerStatusTimer); offerStatusTimer = null; }
       // No active-looking button may survive the finished session.
       ['btnDownloadAll', 'btnZipDownload', 'btnDownloadSelected', 'btnIosZipPrimary', 'sequentialBox']
@@ -2076,6 +2559,10 @@
         showDone('✓', t('done'), t('sessionDoneSub'), false);
         return;
       }
+      if (IS_IOS && files.length === 1 && files[0].isMotionPhoto) {
+        executeSmartIosTransfer([], [files[0]]);
+        return;
+      }
       const href = withPin(API + '/api/download/' + encodeURIComponent(files[0].id));
       activeDirection = 'download';
       lastDownloadHref = href;
@@ -2100,8 +2587,14 @@
       const selectedRows = Array.from(document.querySelectorAll('#offerFileList .file-row'))
         .filter(r => r.querySelector('.file-pick')?.checked);
       if (IS_IOS) {
-        const selectedIds = selectedRows.map(r => r.dataset.fileId).filter(Boolean);
-        if (selectedIds.length > 0) startZipDownload(selectedIds);
+        const selectedIds = new Set(selectedRows.map(r => r.dataset.fileId).filter(Boolean));
+        const selectedFiles = (sessionInfo?.files || []).filter(f => selectedIds.has(f.id));
+        const { regular, live } = partitionIosFiles(selectedFiles);
+        if (live.length === 0) {
+          if (selectedIds.size > 0) startZipDownload(Array.from(selectedIds));
+          return;
+        }
+        executeSmartIosTransfer(regular, live);
         return;
       }
       downloadRows(selectedRows);
@@ -2138,7 +2631,14 @@
     }
 
     document.getElementById('btnZipDownload').addEventListener('click', () => startZipDownload(null));
-    document.getElementById('btnIosZipPrimary').addEventListener('click', () => startZipDownload(null));
+    document.getElementById('btnIosZipPrimary').addEventListener('click', () => {
+      const { regular, live } = partitionIosFiles(sessionInfo?.files || []);
+      if (live.length === 0) {
+        startZipDownload(null);
+        return;
+      }
+      executeSmartIosTransfer(regular, live);
+    });
     document.getElementById('btnDownloadSequential').addEventListener('click', () => {
       if (IS_IOS) {
         const rows = offerRows();
@@ -2440,6 +2940,7 @@
     // a page going into the back/forward cache (persisted) is not a cancel.
     // On iOS Safari native downloads run outside the tab, so never cancel them on pagehide.
     window.addEventListener('pagehide', (event) => {
+      clearShortcutFallback();
       if (!event.persisted && transferActive && !(IS_IOS && activeDirection === 'download')) postCancel();
     });
 
@@ -2527,7 +3028,45 @@
     });
 
     document.getElementById('offerFileList').addEventListener('click', (event) => {
-      if (event.target.closest('a.file-get')) toast(t('downloadingFile'));
+      const link = event.target.closest('a.file-get');
+      if (link && link.dataset.live !== '1') toast(t('downloadingFile'));
+    });
+
+    document.getElementById('btnPreviewLive')?.addEventListener('click', (event) => {
+      const btn = event.currentTarget;
+      const video = document.getElementById('previewVideo');
+      toggleLivePreview(video, btn, btn.dataset.fileId);
+    });
+
+    document.getElementById('btnShortcutInstall')?.addEventListener('click', () => {
+      markShortcutReady();
+      closeShortcutModal();
+      const win = window.open(AIRBRIDGE_SHORTCUT_URL, '_blank', 'noopener');
+      if (!win) window.location.href = AIRBRIDGE_SHORTCUT_URL;
+    });
+
+    document.getElementById('btnShortcutRunNow')?.addEventListener('click', () => {
+      const action = pendingShortcutAction;
+      markShortcutReady();
+      closeShortcutModal();
+      if (action) action();
+    });
+
+    document.getElementById('btnShortcutClose')?.addEventListener('click', closeShortcutModal);
+    document.getElementById('shortcutModal')?.addEventListener('click', (event) => {
+      if (event.target.id === 'shortcutModal') closeShortcutModal();
+    });
+
+    document.getElementById('btnLiveBatchNext')?.addEventListener('click', () => {
+      const next = pendingLiveBatches.shift();
+      document.getElementById('liveBatchModal')?.classList.add('hidden');
+      if (next && next.length > 0) triggerShortcutBatch(next);
+    });
+
+    document.getElementById('btnLiveBatchClose')?.addEventListener('click', () => {
+      pendingLiveBatches = [];
+      totalLiveBatches = 0;
+      document.getElementById('liveBatchModal')?.classList.add('hidden');
     });
 
     // Desktop only, and only while the Android side is receiving: dropped
