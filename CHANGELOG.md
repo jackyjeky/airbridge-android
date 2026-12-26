@@ -2,6 +2,21 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.2.0] - 2026-12-26
+
+### Added
+- Reproducible offline asset generator (`scripts/render_docs_assets.py`) using headless Playwright + FFmpeg with embedded `logo.png` and zero external URLs or fonts.
+- `LIVE` emerald micro-badge overlay on Motion Photo thumbnails inside Android `FileStack`.
+- Dual radial + linear transfer progress bar (`#progressBarFill`) in the browser receiver UI and emerald-glass icon headers inside the `AirBridgeLivePhoto` setup and batch modals.
+
+### Changed
+- **Web receiver Liquid Glass polish (`index.html`):** upgraded Light/Dark CSS tokens, specular hairlines, higher-contrast secondary text, `:focus-visible` outlines, smooth active-press states, and ensured `44px × 44px` minimum hit targets across primary controls, `Save Live` / `Download` buttons, and `LIVE` preview badges (wrapped with compact `.live-row-pill` styling) while keeping the unified single-list, single-top-button layout.
+- **Android Compose Material 3 polish:** explicit transparent `SystemBarStyle.auto(...)` edge-to-edge system bars (`MainActivity`), `AirBridgeEmerald` / `AirBridgeEmeraldDark` brand tokens and optical `AirBridgeTypography` scale (`Theme`), `AirBridgeMotion.gentle()` spring preset and vertical specular hairline border on `appleGlassSurface`, emerald brand glow halo and `44.dp` rename button (`MainScreen`), `AnimatedContent` transitions between Idle/Active session, Send/Receive tabs, and QR/Radar headers, subtle emerald ambient orb tints, specular rings in `HaloHeroIcon`, and `44.dp` minimum height on QR helper buttons.
+- Refreshed `docs/assets/demo.gif`, `docs/assets/feature-showcase.png`, and `docs/assets/architecture.svg` to reflect the Liquid Glass / Material 3 UI and **Android Motion Photo → iOS Live Photo** workflow with an honest HTTP LAN indicator.
+
+### Security
+- Removed all 16 legacy inline `style="..."` attributes from `index.html`, replacing them with semantic CSS classes inside the nonce-protected `<style nonce="...">` block, and added `there_are_no_inline_style_attributes()` in `WebAssetSecurityTest`.
+
 ## [2.1.0] - 2026-12-26
 
 ### Added
@@ -207,6 +222,7 @@ All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachange
 ## [1.16.0]
 - AirDrop-style UI polish, single auto-advancing QR card.
 
+[2.2.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.13...v2.1.0
 [2.0.13]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.12...v2.0.13
 [2.0.12]: https://github.com/jackyjeky/airbridge-android/compare/v2.0.11...v2.0.12
