@@ -324,4 +324,19 @@
     <string name="transfer_status_received">Diterima</string>
     <string name="test_nfc_animation">Uji Animasi NFC</string>
     <string name="transfer_complete_title">Transfer Selesai</string>
+    <string name="pin_code_header">KODE PIN</string>
+    <string name="transfer_minimize_desc">Kecilkan transfer</string>
+    <string name="mini_transfer_expand_desc">Buka transfer aktif</string>
+    <string name="approval_connect_subtitle">%1$s ingin terhubung · %2$s</string>
+    <string name="approval_share_subtitle">%1$s ingin berbagi · %2$s</string>
+    <string name="approval_count_photo_one">1 foto</string>
+    <string name="approval_count_photos">%1$d foto</string>
+    <string name="approval_count_video_one">1 video</string>
+    <string name="approval_count_videos">%1$d video</string>
+    <string name="approval_count_file_one">1 file</string>
+    <string name="approval_count_files">%1$d file</string>
+    <string name="mini_transfer_sending_speed">Mengirim ke %1$s · %2$s</string>
+    <string name="mini_transfer_receiving_speed">Menerima dari %1$s · %2$s</string>
+    <string name="mini_transfer_sending_pct">Mengirim ke %1$s · %2$d%%</string>
+    <string name="mini_transfer_receiving_pct">Menerima dari %1$s · %2$d%%</string>
 </resources>

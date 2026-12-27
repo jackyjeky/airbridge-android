@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.airbridge.local.ui.theme.AbTheme
 import com.airbridge.local.ui.theme.IosPalette
 import kotlinx.coroutines.coroutineScope
@@ -82,7 +83,7 @@ private const val REDUCE_MOTION_DURATION_MS = 380
 private const val AURORA_CYCLE_MS = 2800
 
 /**
- * Slim bezel-hugging specular aurora rendered along the top 80dp edge while pairing
+ * Slim bezel-hugging specular aurora rendered along the top 96dp edge while pairing
  * is waiting for an NFC tap (API 33+ AGSL shader with Canvas fallback below API 33).
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -107,15 +108,15 @@ private object Api33StandbyAuroraShader {
             float wave = 0.5 + 0.5 * (0.62 * sin(nx * 5.0 + angle) + 0.38 * sin(nx * 9.0 - angle * 2.0));
             float breath = 0.72 + 0.28 * (0.5 + 0.5 * sin(angle));
 
-            // Layer 1: soft ambient mint-emerald aurora hugging top-center bezel (~80dp)
+            // Layer 1: soft ambient mint-emerald aurora hugging top-center bezel (~96dp)
             float yDip = ny * (1.0 - 0.14 * wave * horiz);
-            float auroraBody = exp(-yDip * 2.85) * (1.0 - smoothstep(0.62, 1.0, ny));
+            float auroraBody = exp(-yDip * 2.2) * (1.0 - smoothstep(0.58, 1.0, ny));
             float aurora = auroraBody * horiz * (0.78 + 0.22 * wave) * breath;
 
-            // Layer 2: luminous mint-white rim across y = 0..24dp + crisp top-edge gleam
+            // Layer 2: luminous mint-white rim spilling visibly below camera cutout (y = 0..44dp)
             float yDp = fragCoord.y / max(iDensity, 0.5);
-            float rimBand = exp(-(yDp * yDp) / 180.0) * exp(-(dx * dx) * 1.35) * (0.80 + 0.20 * wave) * breath;
-            float rimEdge = exp(-(yDp * yDp) / 18.0) * exp(-(dx * dx) * 1.15) * (0.82 + 0.18 * wave) * breath;
+            float rimBand = exp(-(yDp * yDp) / 480.0) * exp(-(dx * dx) * 1.35) * (0.80 + 0.20 * wave) * breath;
+            float rimEdge = exp(-(yDp * yDp) / 22.0) * exp(-(dx * dx) * 1.15) * (0.82 + 0.18 * wave) * breath;
 
             float3 cIceWhite = float3(0.910, 1.0, 0.965);
             float3 cMint     = float3(0.239, 0.863, 0.592);
@@ -129,7 +130,7 @@ private object Api33StandbyAuroraShader {
             }
 
             float darkScale = (iIsDark > 0.5) ? 1.0 : 0.82;
-            float alpha = clamp((aurora * 0.28 + rimBand * 0.22 + rimEdge * 0.16) * darkScale, 0.0, 0.48);
+            float alpha = clamp((aurora * 0.34 + rimBand * 0.28 + rimEdge * 0.16) * darkScale, 0.0, 0.54);
             float3 rgb = clamp(auroraCol * (0.95 + 0.15 * rimBand), 0.0, 1.0);
             return half4(half3(rgb * alpha), half(alpha));
         }
@@ -148,9 +149,11 @@ private object Api33StandbyAuroraShader {
         modifier: Modifier = Modifier
     ) {
         Canvas(modifier = modifier) {
-            if (size.width <= 0f || size.height <= 0f) return@Canvas
+            if (!size.width.isFinite() || !size.height.isFinite() || size.width <= 0f || size.height <= 0f) return@Canvas
+            if (!density.isFinite() || density <= 0f) return@Canvas
+            val safePhase = if (phase.isFinite()) phase else 0f
             shader.setFloatUniform("iResolution", size.width, size.height)
-            shader.setFloatUniform("iPhase", phase)
+            shader.setFloatUniform("iPhase", safePhase)
             shader.setFloatUniform("iDensity", density)
             shader.setFloatUniform("iIsDark", if (isDark) 1f else 0f)
             drawRect(brush = ShaderBrush(shader))
@@ -337,21 +340,23 @@ private fun StandbyAuroraCanvas(
     val mint = Color(0xFF3DDC97)
     val deep = Color(0xFF00A878)
     Canvas(modifier = modifier) {
-        if (size.width <= 0f || size.height <= 0f) return@Canvas
-        val angle = (phase * 2.0 * PI).toFloat()
+        if (!size.width.isFinite() || !size.height.isFinite() || size.width <= 0f || size.height <= 0f) return@Canvas
+        if (!density.isFinite() || density <= 0f) return@Canvas
+        val safePhase = if (phase.isFinite()) phase else 0f
+        val angle = (safePhase * 2.0 * PI).toFloat()
         val driftX = size.width * (0.5f + 0.045f * sin(angle))
         val breath = 0.72f + 0.28f * (0.5f + 0.5f * sin(angle))
-        val scale = if (isDark) 1f else 0.78f
+        val scale = if (isDark) 1f else 0.82f
 
-        // Layer 1: soft ambient mint-emerald aurora hugging top-center bezel (~80dp)
+        // Layer 1: soft ambient mint-emerald aurora hugging top-center bezel (~96dp)
         val bodyH = size.height * 0.96f
         val bodyW = size.width * 0.88f
         drawOval(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to ice.copy(alpha = 0.28f * breath * scale),
-                    0.34f to mint.copy(alpha = 0.24f * breath * scale),
-                    0.72f to deep.copy(alpha = 0.10f * breath * scale),
+                    0f to ice.copy(alpha = 0.34f * breath * scale),
+                    0.34f to mint.copy(alpha = 0.28f * breath * scale),
+                    0.72f to deep.copy(alpha = 0.12f * breath * scale),
                     1f to Color.Transparent
                 ),
                 center = Offset(driftX, 0f),
@@ -361,14 +366,14 @@ private fun StandbyAuroraCanvas(
             size = Size(bodyW, bodyH * 1.44f)
         )
 
-        // Layer 2: soft luminous mint-white band across y = 0..24dp
-        val bandW = size.width * 0.72f
-        val bandH = 24.dp.toPx().coerceAtMost(size.height * 0.45f)
+        // Layer 2: soft luminous mint-white band spilling visibly below camera cutout (y = 0..34dp)
+        val bandW = size.width * 0.74f
+        val bandH = 34.dp.toPx().coerceAtMost(size.height * 0.52f)
         drawOval(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to ice.copy(alpha = 0.44f * breath * scale),
-                    0.45f to mint.copy(alpha = 0.30f * breath * scale),
+                    0f to ice.copy(alpha = 0.48f * breath * scale),
+                    0.45f to mint.copy(alpha = 0.34f * breath * scale),
                     1f to Color.Transparent
                 ),
                 center = Offset(driftX, 0f),
@@ -650,8 +655,12 @@ fun NameDropOpticalContainer(
                         shader != null &&
                         progress > 0f &&
                         progress < 1f &&
+                        size.width.isFinite() &&
+                        size.height.isFinite() &&
                         size.width > 0f &&
-                        size.height > 0f
+                        size.height > 0f &&
+                        density.isFinite() &&
+                        density > 0f
                     ) {
                         Api33NameDropRenderEffect.createEffect(
                             shader = shader,
@@ -668,14 +677,15 @@ fun NameDropOpticalContainer(
             content = content
         )
 
-        // Standby slim specular aurora hugging top-center bezel (zero full-screen shader cost)
+        // Standby slim specular aurora rendered above Connect scrim/shadow (zero full-screen shader cost)
         if (standbyAurora && progress == 0f) {
             StandbySpecularAurora(
                 reduceMotion = reduceMotion,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(80.dp)
+                    .height(96.dp)
                     .align(Alignment.TopCenter)
+                    .zIndex(50f)
             )
         }
 
@@ -732,8 +742,9 @@ fun NameDropEruptionOverlay(
                 reduceMotion = reduceMotion,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(80.dp)
+                    .height(96.dp)
                     .align(Alignment.TopCenter)
+                    .zIndex(50f)
             )
         }
         if (t > 0f) {

@@ -75,6 +75,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -101,6 +102,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -113,7 +115,9 @@ import com.airbridge.local.model.DeviceName
 import com.airbridge.local.model.FileNameFormat
 import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.NetworkChoice
+import com.airbridge.local.model.PairingSheetGeometry
 import com.airbridge.local.model.TransferMetrics
+import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
@@ -136,9 +140,10 @@ import com.airbridge.local.ui.components.AbInsetGroupedCard
 import com.airbridge.local.ui.components.AbRadius
 import com.airbridge.local.ui.components.AbScrollEdgeFade
 import com.airbridge.local.ui.components.AirBridgeMotion
+import com.airbridge.local.ui.components.AirDropApprovalCapsule
 import com.airbridge.local.ui.components.AirDropDeviceBeacon
 import com.airbridge.local.ui.components.DeadCenterDeviceNameRow
-import com.airbridge.local.ui.components.IncomingApprovalDialog
+import com.airbridge.local.ui.components.MiniTransferCapsule
 import com.airbridge.local.ui.components.NameDropOpticalContainer
 import com.airbridge.local.ui.components.PairingDetent
 import com.airbridge.local.ui.components.PairingInsetSheet
@@ -146,10 +151,12 @@ import com.airbridge.local.ui.components.SquircleShape
 import com.airbridge.local.ui.components.TransferFullView
 import com.airbridge.local.ui.components.abGlassSurface
 import com.airbridge.local.ui.components.abTonalSurface
+import com.airbridge.local.ui.components.formatApprovalCountLabel
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AbTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -221,7 +228,9 @@ fun MainScreen(
     var pairingDetent by remember { mutableStateOf(PairingDetent.HALF) }
 
     var nfcEruptionTrigger by remember { mutableLongStateOf(0L) }
-    var nfcConfirmed by remember { mutableStateOf(false) }
+    val nfcConfirmed by ActiveNfcSession.nfcConfirmed.collectAsState()
+    var testNfcJob by remember { mutableStateOf<Job?>(null) }
+    var transferMinimized by remember { mutableStateOf(false) }
 
     val isPairingPhase = state.phase == TransferPhase.STARTING ||
         state.phase == TransferPhase.WAITING_CONNECTION ||
@@ -233,29 +242,47 @@ fun MainScreen(
         state.phase == TransferPhase.CANCELLED ||
         state.phase == TransferPhase.TIMEOUT
 
-    LaunchedEffect(isPairingPhase) {
+    val sendApprovalVisible = state.mode == TransferMode.SEND && state.phase == TransferPhase.WAITING_APPROVAL
+    val receiveApproval = state.pendingApproval
+    val approvalVisible = receiveApproval != null || sendApprovalVisible
+
+    LaunchedEffect(isPairingPhase, state.sessionToken) {
+        testNfcJob?.cancel()
+        testNfcJob = null
+        ActiveNfcSession.resetConfirmation()
         if (isPairingPhase) {
             pairingDetent = PairingDetent.HALF
-            nfcConfirmed = false
         }
     }
 
-    LaunchedEffect(reduceMotion) {
+    LaunchedEffect(state.phase, state.sessionToken) {
+        if (state.phase != TransferPhase.TRANSFERRING) {
+            transferMinimized = false
+        }
+    }
+
+    LaunchedEffect(reduceMotion, isPairingPhase) {
         ActiveNfcSession.feedbackEvents.collect { event ->
             when (event) {
                 is ActiveNfcSession.NfcFeedbackEvent.TapStarted -> {
+                    testNfcJob?.cancel()
+                    testNfcJob = null
                     nfcEruptionTrigger = event.atMs
-                    nfcConfirmed = false
+                    ActiveNfcSession.resetConfirmation()
                     AbHaptics.nfcCrescendo(context, view)
-                    if (event.isTest) {
-                        scope.launch {
+                    if (event.isTest && isPairingPhase) {
+                        testNfcJob = scope.launch {
                             delay(550)
-                            nfcConfirmed = true
+                            ActiveNfcSession.markConfirmed()
+                            delay(700)
+                            ActiveNfcSession.resetConfirmation()
                         }
                     }
                 }
                 is ActiveNfcSession.NfcFeedbackEvent.PayloadServed -> {
-                    nfcConfirmed = true
+                    testNfcJob?.cancel()
+                    testNfcJob = null
+                    ActiveNfcSession.markConfirmed()
                     if (event.atMs - nfcEruptionTrigger > 1500L) {
                         nfcEruptionTrigger = event.atMs
                         AbHaptics.nfcCrescendo(context, view)
@@ -315,20 +342,13 @@ fun MainScreen(
         animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.86f, stiffness = 380f),
         label = "home-bg-scale"
     )
-    val scrimAlpha by animateFloatAsState(
+    val rawScrimAlpha by animateFloatAsState(
         targetValue = if (isPairingPhase) 1f else 0f,
         animationSpec = AirBridgeMotion.smooth(reduceMotion),
         label = "pairing-scrim"
     )
-
-    state.pendingApproval?.let { req ->
-        IncomingApprovalDialog(
-            request = req,
-            hazeState = if (state.phase != TransferPhase.TRANSFERRING) hazeState else null,
-            onDecline = { onRespondApproval(req.transferId, false) },
-            onAccept = { onRespondApproval(req.transferId, true) }
-        )
-    }
+    val scrimAlpha = PairingSheetGeometry.clampAlpha(rawScrimAlpha)
+    val safeHomeScale = if (homeScale.isFinite()) homeScale.coerceIn(0.85f, 1.05f) else 1f
 
     if (historyOpen) {
         HistorySheet(
@@ -355,39 +375,46 @@ fun MainScreen(
         )
     }
 
-    NameDropOpticalContainer(
-        eruptionTrigger = nfcEruptionTrigger,
-        standbyAurora = isPairingPhase && nfcReady &&
-            state.phase == TransferPhase.WAITING_CONNECTION &&
-            !state.peerConnected,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bg)
-    ) {
-        if (isTransferPhase) {
-            // Active transfer / completed / error: zero blur overhead.
-            TransferFullView(
-                state = state,
-                onRequestCancel = { stopTransferConfirm = true },
-                onStop = onStopSession,
-                onRestartSession = onRestartSession,
-                onOpenAppSettings = onOpenAppSettings
-            )
-        } else {
-            // --- Home layer (scaled behind Pairing half-sheet) ---
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = homeScale
-                        scaleY = homeScale
-                        if (isPairingPhase) {
-                            clip = true
-                            shape = SquircleShape(28.dp)
-                        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        NameDropOpticalContainer(
+            eruptionTrigger = nfcEruptionTrigger,
+            standbyAurora = isPairingPhase && nfcReady &&
+                state.phase == TransferPhase.WAITING_CONNECTION &&
+                !state.peerConnected &&
+                !approvalVisible,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.bg)
+        ) {
+            if (isTransferPhase && !transferMinimized) {
+                // Active transfer / completed / error: zero blur overhead.
+                TransferFullView(
+                    state = state,
+                    onRequestCancel = { stopTransferConfirm = true },
+                    onStop = onStopSession,
+                    onRestartSession = onRestartSession,
+                    onOpenAppSettings = onOpenAppSettings,
+                    onMinimize = if (state.phase == TransferPhase.TRANSFERRING) {
+                        { transferMinimized = true }
+                    } else {
+                        null
                     }
-                    .background(colors.bg)
-            ) {
+                )
+            } else {
+                // --- Home layer (scaled behind Pairing half-sheet) ---
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = safeHomeScale
+                            scaleY = safeHomeScale
+                            if (isPairingPhase) {
+                                clip = true
+                                shape = SquircleShape(28.dp)
+                            }
+                        }
+                        .background(colors.bg)
+                ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -559,7 +586,11 @@ fun MainScreen(
                                 withSpecularRim = false,
                                 onClick = {
                                     AbHaptics.press(view)
-                                    sendSheetOpen = true
+                                    if (transferMinimized && state.phase == TransferPhase.TRANSFERRING) {
+                                        transferMinimized = false
+                                    } else {
+                                        sendSheetOpen = true
+                                    }
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -571,7 +602,11 @@ fun MainScreen(
                                 withSpecularRim = true,
                                 onClick = {
                                     AbHaptics.press(view)
-                                    onStartReceive()
+                                    if (transferMinimized && state.phase == TransferPhase.TRANSFERRING) {
+                                        transferMinimized = false
+                                    } else {
+                                        onStartReceive()
+                                    }
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -665,7 +700,68 @@ fun MainScreen(
                     onOpenAppSettings = onOpenAppSettings,
                     nfcConfirmed = nfcConfirmed
                 )
+                }
             }
+        }
+
+        // Top-edge Dynamic Island overlays above NameDropOpticalContainer
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .align(Alignment.TopCenter)
+                .zIndex(80f)
+        ) {
+            val approvalSubtitle = when {
+                receiveApproval != null -> {
+                    val countLabel = formatApprovalCountLabel(
+                        count = receiveApproval.files.size,
+                        mimeTypes = receiveApproval.files.map { it.mimeType }
+                    )
+                    stringResource(R.string.approval_share_subtitle, receiveApproval.senderName, countLabel)
+                }
+                sendApprovalVisible -> {
+                    val countLabel = formatApprovalCountLabel(
+                        count = state.filesToSend.size,
+                        mimeTypes = state.filesToSend.map { it.mimeType }
+                    )
+                    stringResource(R.string.approval_connect_subtitle, state.peerDeviceName, countLabel)
+                }
+                else -> ""
+            }
+            AirDropApprovalCapsule(
+                visible = approvalVisible,
+                subtitle = approvalSubtitle,
+                previewFile = if (receiveApproval == null && sendApprovalVisible) {
+                    state.filesToSend.firstOrNull()
+                } else {
+                    null
+                },
+                fallbackMimeType = receiveApproval?.files?.firstOrNull()?.mimeType
+                    ?: state.filesToSend.firstOrNull()?.mimeType,
+                onDecline = {
+                    if (receiveApproval != null) {
+                        onRespondApproval(receiveApproval.transferId, false)
+                    } else if (sendApprovalVisible) {
+                        onDenySenderApproval()
+                    }
+                },
+                onAccept = {
+                    if (receiveApproval != null) {
+                        onRespondApproval(receiveApproval.transferId, true)
+                    } else if (sendApprovalVisible) {
+                        onGrantSenderApproval()
+                    }
+                },
+                modifier = Modifier.zIndex(80f)
+            )
+            MiniTransferCapsule(
+                visible = state.phase == TransferPhase.TRANSFERRING && transferMinimized && !approvalVisible,
+                state = state,
+                onExpand = { transferMinimized = false },
+                onRequestCancel = { stopTransferConfirm = true },
+                modifier = Modifier.zIndex(75f)
+            )
         }
     }
 

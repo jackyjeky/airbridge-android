@@ -324,4 +324,19 @@
     <string name="transfer_status_received">Received</string>
     <string name="test_nfc_animation">Test NFC Animation</string>
     <string name="transfer_complete_title">Transfer Complete</string>
+    <string name="pin_code_header">PIN CODE</string>
+    <string name="transfer_minimize_desc">Minimize transfer</string>
+    <string name="mini_transfer_expand_desc">Open active transfer</string>
+    <string name="approval_connect_subtitle">%1$s wants to connect · %2$s</string>
+    <string name="approval_share_subtitle">%1$s wants to share · %2$s</string>
+    <string name="approval_count_photo_one">1 photo</string>
+    <string name="approval_count_photos">%1$d photos</string>
+    <string name="approval_count_video_one">1 video</string>
+    <string name="approval_count_videos">%1$d videos</string>
+    <string name="approval_count_file_one">1 file</string>
+    <string name="approval_count_files">%1$d files</string>
+    <string name="mini_transfer_sending_speed">Sending to %1$s · %2$s</string>
+    <string name="mini_transfer_receiving_speed">Receiving from %1$s · %2$s</string>
+    <string name="mini_transfer_sending_pct">Sending to %1$s · %2$d%%</string>
+    <string name="mini_transfer_receiving_pct">Receiving from %1$s · %2$d%%</string>
 </resources>

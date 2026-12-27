@@ -6,6 +6,7 @@ import android.view.View
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -108,6 +110,7 @@ import com.airbridge.local.model.HotspotBandPreference
 import com.airbridge.local.model.HotspotInfo
 import com.airbridge.local.model.HotspotNudge
 import com.airbridge.local.model.IncomingTransferRequest
+import com.airbridge.local.model.PairingSheetGeometry
 import com.airbridge.local.model.QrStage
 import com.airbridge.local.model.QrStageMachine
 import com.airbridge.local.model.SharedFileItem
@@ -136,7 +139,7 @@ import java.util.Locale
 enum class PairingDetent { HALF, FULL }
 
 /** Splits decimal transfer speed (1 MB = 1,000,000 B) into hero number + unit label. */
-private fun speedParts(bytesPerSec: Long, locale: Locale = Locale.getDefault()): Pair<String, String> {
+internal fun speedParts(bytesPerSec: Long, locale: Locale = Locale.getDefault()): Pair<String, String> {
     if (bytesPerSec <= 0L) {
         val zero = if (locale.language == "in" || locale.language == "id") "0,0" else "0.0"
         return zero to "MB/s"
@@ -176,13 +179,16 @@ fun PairingInsetSheet(
     val density = LocalDensity.current
     var dragAccumPx by remember { mutableFloatStateOf(0f) }
 
-    // 0f = Half, 1f = Full
+    // 0f = Half, 1f = Full (critically damped so inset/radius never overshoot negative)
     val expandProgress by animateFloatAsState(
         targetValue = if (detent == PairingDetent.FULL) 1f else 0f,
         animationSpec = if (reduceMotion) {
             androidx.compose.animation.core.snap()
         } else {
-            androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 380f)
+            androidx.compose.animation.core.spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 380f
+            )
         },
         label = "sheet-expand"
     )
@@ -192,9 +198,10 @@ fun PairingInsetSheet(
         label = "sheet-drag"
     )
 
-    val outerInset = (10f * (1f - expandProgress)).dp
-    val topRadius = (36f - 12f * expandProgress).dp
-    val bottomRadius = (36f * (1f - expandProgress)).dp
+    val metrics = PairingSheetGeometry.compute(expandProgress)
+    val outerInset = metrics.outerInsetDp.dp
+    val topRadius = metrics.topRadiusDp.dp
+    val bottomRadius = metrics.bottomRadiusDp.dp
     val sheetShape = remember(topRadius, bottomRadius) {
         SquircleShape(
             topStart = topRadius,
@@ -262,7 +269,7 @@ fun PairingInsetSheet(
                 .padding(horizontal = outerInset)
                 .padding(bottom = outerInset)
                 .then(if (detent == PairingDetent.HALF) Modifier.navigationBarsPadding() else Modifier)
-                .offset(y = dragOffsetDp)
+                .offset(y = dragOffsetDp.coerceAtLeast(0.dp))
                 .then(shadowMod)
                 .abTonalSurface(shape = sheetShape, fill = colors.surface)
         ) {
@@ -391,6 +398,7 @@ fun TransferFullView(
     onStop: () -> Unit,
     onRestartSession: () -> Unit,
     onOpenAppSettings: (() -> Unit)? = null,
+    onMinimize: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = AbTheme.colors
@@ -450,7 +458,43 @@ fun TransferFullView(
                 .height(48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Spacer(Modifier.size(48.dp))
+            if (state.phase == TransferPhase.TRANSFERRING && onMinimize != null) {
+                val minimizeDesc = stringResource(R.string.transfer_minimize_desc)
+                val minimizeInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .semantics { contentDescription = minimizeDesc }
+                        .pressScale(minimizeInteraction, pressedScale = 0.90f)
+                        .clickable(
+                            interactionSource = minimizeInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = {
+                                AbHaptics.press(view)
+                                onMinimize()
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(colors.fill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = colors.label,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.size(48.dp))
+            }
             if (headerTitle.isNotEmpty()) {
                 Text(
                     text = headerTitle,
@@ -1341,12 +1385,12 @@ fun ActiveSessionPanel(
     val nfcAdapter = remember(context) { NfcSupport.adapter(context) }
     val nfcReady = nfcAdapter?.isEnabled == true
     var tapTrigger by remember { mutableLongStateOf(0L) }
-    var localNfcConfirmed by remember { mutableStateOf(false) }
-    var nfcMessage by remember { mutableStateOf<String?>(null) }
-    var nfcLinkSent by remember { mutableStateOf(false) }
+    var localNfcConfirmed by remember(state.sessionToken) { mutableStateOf(false) }
+    var nfcMessage by remember(state.sessionToken) { mutableStateOf<String?>(null) }
+    var nfcLinkSent by remember(state.sessionToken) { mutableStateOf(false) }
     val nfcSentText = stringResource(R.string.nfc_link_sent)
     val nfcNotOpenedText = stringResource(R.string.nfc_link_not_opened)
-    val effectiveNfcConfirmed = nfcConfirmed || localNfcConfirmed
+    val effectiveNfcConfirmed = if (embedInPairingSheet) nfcConfirmed else (nfcConfirmed || localNfcConfirmed)
     val bumpScale = remember { Animatable(1f) }
     var copiedFeedback by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(copiedFeedback) {
@@ -1363,6 +1407,7 @@ fun ActiveSessionPanel(
         ActiveNfcSession.feedbackEvents.collect { event ->
             when (event) {
                 is ActiveNfcSession.NfcFeedbackEvent.TapStarted -> {
+                    localNfcConfirmed = false
                     if (!embedInPairingSheet) {
                         tapTrigger = event.atMs
                         AbHaptics.nfcCrescendo(context, view)
@@ -1414,7 +1459,7 @@ fun ActiveSessionPanel(
                     scaleX = bumpScale.value
                     scaleY = bumpScale.value
                 }
-                .animateContentSize(AirBridgeMotion.snappy(reduceMotion)),
+                .animateContentSize(AirBridgeMotion.smooth(reduceMotion)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val pageUrl = state.serverUrl
@@ -1507,8 +1552,8 @@ fun ActiveSessionPanel(
                 Spacer(Modifier.height(12.dp))
             }
 
-            // Sender approval on shared Wi-Fi
-            if (state.mode == TransferMode.SEND && state.phase == TransferPhase.WAITING_APPROVAL) {
+            // Sender approval on shared Wi-Fi (MainScreen renders the top-edge AirDropApprovalCapsule)
+            if (!embedInPairingSheet && state.mode == TransferMode.SEND && state.phase == TransferPhase.WAITING_APPROVAL) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1600,27 +1645,36 @@ fun ActiveSessionPanel(
                 Spacer(Modifier.height(12.dp))
             }
 
-            // PIN badge
+            // AirDrop-style PIN code typography block above QR
             if (state.phase == TransferPhase.WAITING_CONNECTION &&
                 state.pinRequired && state.sessionPin.isNotBlank()
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.accentSoft)
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = stringResource(R.string.pin_label, state.sessionPin),
-                        style = AbTheme.type.subhead.copy(
+                        text = stringResource(R.string.pin_code_header),
+                        style = AbTheme.type.caption2.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                            letterSpacing = 1.6.sp
+                            letterSpacing = 1.4.sp
                         ),
-                        color = colors.accent
+                        color = colors.label2,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = state.sessionPin,
+                        style = AbTheme.type.title1.copy(
+                            fontSize = 26.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            letterSpacing = 8.sp
+                        ),
+                        color = colors.label,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
 
             // QR content (no double-boxing, no ticket notches)
@@ -2070,7 +2124,8 @@ private fun StepSegmentedTab(
             .clip(SquircleShape(AbRadius.sm))
             .background(colors.fill)
     ) {
-        val thumbWidth = (maxWidth - 6.dp) / 2
+        val thumbWidth = ((maxWidth - 6.dp) / 2).coerceAtLeast(0.dp)
+        val thumbHeight = (maxHeight - 6.dp).coerceAtLeast(0.dp)
         val offset by animateDpAsState(
             targetValue = if (stage == QrStage.WIFI) 3.dp else 3.dp + thumbWidth,
             animationSpec = AirBridgeMotion.snappy(reduceMotion),
@@ -2078,9 +2133,9 @@ private fun StepSegmentedTab(
         )
         Box(
             modifier = Modifier
-                .offset(x = offset, y = 3.dp)
+                .offset(x = offset.coerceAtLeast(0.dp), y = 3.dp)
                 .width(thumbWidth)
-                .height(maxHeight - 6.dp)
+                .height(thumbHeight)
                 .clip(SquircleShape(AbRadius.concentric(AbRadius.sm, 3.dp)))
                 .background(colors.surface)
         )

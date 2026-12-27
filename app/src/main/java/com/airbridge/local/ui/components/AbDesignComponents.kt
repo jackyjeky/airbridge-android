@@ -115,14 +115,18 @@ class SquircleShape(
         layoutDirection: LayoutDirection,
         density: Density
     ): Outline {
-        if (size.width <= 0f || size.height <= 0f) {
+        if (!size.width.isFinite() || !size.height.isFinite() || size.width <= 0f || size.height <= 0f) {
             return Outline.Rectangle(androidx.compose.ui.geometry.Rect.Zero)
         }
         val maxR = min(size.width, size.height) / 2f
-        val tl = with(density) { topStart.toPx() }.coerceIn(0f, maxR)
-        val tr = with(density) { topEnd.toPx() }.coerceIn(0f, maxR)
-        val br = with(density) { bottomEnd.toPx() }.coerceIn(0f, maxR)
-        val bl = with(density) { bottomStart.toPx() }.coerceIn(0f, maxR)
+        val tl = with(density) { topStart.toPx() }.let { if (it.isFinite()) it.coerceIn(0f, maxR) else 0f }
+        val tr = with(density) { topEnd.toPx() }.let { if (it.isFinite()) it.coerceIn(0f, maxR) else 0f }
+        val br = with(density) { bottomEnd.toPx() }.let { if (it.isFinite()) it.coerceIn(0f, maxR) else 0f }
+        val bl = with(density) { bottomStart.toPx() }.let { if (it.isFinite()) it.coerceIn(0f, maxR) else 0f }
+
+        if (tl <= 0f && tr <= 0f && br <= 0f && bl <= 0f) {
+            return Outline.Rectangle(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+        }
 
         val vertices = floatArrayOf(
             0f, 0f,
@@ -136,10 +140,25 @@ class SquircleShape(
             CornerRounding(br, smoothing = if (br > 0f) smoothing else 0f),
             CornerRounding(bl, smoothing = if (bl > 0f) smoothing else 0f)
         )
-        val path = RoundedPolygon(vertices = vertices, perVertexRounding = roundings)
-            .toPath()
-            .asComposePath()
-        return Outline.Generic(path)
+        return runCatching {
+            val path = RoundedPolygon(vertices = vertices, perVertexRounding = roundings)
+                .toPath()
+                .asComposePath()
+            Outline.Generic(path)
+        }.getOrElse {
+            Outline.Rounded(
+                androidx.compose.ui.geometry.RoundRect(
+                    left = 0f,
+                    top = 0f,
+                    right = size.width,
+                    bottom = size.height,
+                    topLeftCornerRadius = CornerRadius(tl),
+                    topRightCornerRadius = CornerRadius(tr),
+                    bottomRightCornerRadius = CornerRadius(br),
+                    bottomLeftCornerRadius = CornerRadius(bl)
+                )
+            )
+        }
     }
 
     override fun equals(other: Any?): Boolean {

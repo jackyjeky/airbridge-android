@@ -238,4 +238,27 @@ class Type4TagSessionTest {
         session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x00), url)
         assertEquals(2, completed)
     }
+
+    @Test
+    fun nfc_confirmation_resets_across_session_lifecycle() {
+        ActiveNfcSession.clear()
+        assertEquals(false, ActiveNfcSession.nfcConfirmed.value)
+
+        ActiveNfcSession.markConfirmed()
+        assertEquals(true, ActiveNfcSession.nfcConfirmed.value)
+        ActiveNfcSession.resetConfirmation()
+        assertEquals(false, ActiveNfcSession.nfcConfirmed.value)
+
+        ActiveNfcSession.markConfirmed()
+        ActiveNfcSession.setUrl(url)
+        assertEquals(false, ActiveNfcSession.nfcConfirmed.value)
+
+        ActiveNfcSession.markConfirmed()
+        ActiveNfcSession.clear()
+        assertEquals(false, ActiveNfcSession.nfcConfirmed.value)
+
+        ActiveNfcSession.markConfirmed()
+        ActiveNfcSession.triggerTestAnimation()
+        assertEquals(false, ActiveNfcSession.nfcConfirmed.value)
+    }
 }
