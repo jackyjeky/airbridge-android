@@ -10,9 +10,13 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,7 +45,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -78,6 +82,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,6 +128,7 @@ import com.airbridge.local.nfc.IosCoreNfcSimulator
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.nfc.SimulationResult
 import com.airbridge.local.storage.TransferRecord
+import com.airbridge.local.ui.components.AbArrowIcon
 import com.airbridge.local.ui.components.AbCloseButton
 import com.airbridge.local.ui.components.AbGlassAlertDialog
 import com.airbridge.local.ui.components.AbGlassCircleIconButton
@@ -132,17 +138,23 @@ import com.airbridge.local.ui.components.AbInsetGroupedCard
 import com.airbridge.local.ui.components.AbRadius
 import com.airbridge.local.ui.components.AbScrollEdgeFade
 import com.airbridge.local.ui.components.AirBridgeMotion
+import com.airbridge.local.ui.components.AirDropDeviceBeacon
+import com.airbridge.local.ui.components.DeadCenterDeviceNameRow
 import com.airbridge.local.ui.components.IncomingApprovalDialog
-import com.airbridge.local.ui.components.NfcTapGlowOverlay
+import com.airbridge.local.ui.components.NameDropEruptionOverlay
 import com.airbridge.local.ui.components.PairingDetent
 import com.airbridge.local.ui.components.PairingInsetSheet
 import com.airbridge.local.ui.components.SquircleShape
+import com.airbridge.local.ui.components.StaggeredNfcWaveIcon
 import com.airbridge.local.ui.components.TransferFullView
 import com.airbridge.local.ui.components.abGlassSurface
+import com.airbridge.local.ui.components.abTonalSurface
 import com.airbridge.local.ui.components.pressScale
 import com.airbridge.local.ui.theme.AbTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(
@@ -193,6 +205,7 @@ fun MainScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val colors = AbTheme.colors
+    val scope = rememberCoroutineScope()
     val fiveGhzSupported = remember {
         (context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager)
             ?.is5GHzBandSupported == true
@@ -210,6 +223,10 @@ fun MainScreen(
     var renameText by remember { mutableStateOf("") }
     var pairingDetent by remember { mutableStateOf(PairingDetent.HALF) }
 
+    var nfcEruptionTrigger by remember { mutableLongStateOf(0L) }
+    var nfcConfirmed by remember { mutableStateOf(false) }
+    val nfcMicroPulse = remember { Animatable(1f) }
+
     val isPairingPhase = state.phase == TransferPhase.STARTING ||
         state.phase == TransferPhase.WAITING_CONNECTION ||
         state.phase == TransferPhase.WAITING_APPROVAL
@@ -221,7 +238,45 @@ fun MainScreen(
         state.phase == TransferPhase.TIMEOUT
 
     LaunchedEffect(isPairingPhase) {
-        if (isPairingPhase) pairingDetent = PairingDetent.HALF
+        if (isPairingPhase) {
+            pairingDetent = PairingDetent.HALF
+            nfcConfirmed = false
+        }
+    }
+
+    LaunchedEffect(reduceMotion) {
+        ActiveNfcSession.feedbackEvents.collect { event ->
+            when (event) {
+                is ActiveNfcSession.NfcFeedbackEvent.TapStarted -> {
+                    nfcEruptionTrigger = event.atMs
+                    nfcConfirmed = false
+                    AbHaptics.nfcCrescendo(context, view)
+                    if (!reduceMotion) {
+                        scope.launch {
+                            nfcMicroPulse.snapTo(1f)
+                            nfcMicroPulse.animateTo(1.015f, tween(durationMillis = 110))
+                            nfcMicroPulse.animateTo(
+                                targetValue = 1f,
+                                animationSpec = spring(dampingRatio = 0.75f, stiffness = 380f)
+                            )
+                        }
+                    }
+                    if (event.isTest) {
+                        scope.launch {
+                            delay(550)
+                            nfcConfirmed = true
+                        }
+                    }
+                }
+                is ActiveNfcSession.NfcFeedbackEvent.PayloadServed -> {
+                    nfcConfirmed = true
+                    if (event.atMs - nfcEruptionTrigger > 1500L) {
+                        nfcEruptionTrigger = event.atMs
+                        AbHaptics.nfcCrescendo(context, view)
+                    }
+                }
+            }
+        }
     }
 
     var isOnLocalWifi by remember(context) {
@@ -267,11 +322,11 @@ fun MainScreen(
     val homeTargetScale = when {
         reduceMotion || !isPairingPhase -> 1f
         pairingDetent == PairingDetent.FULL -> 0.91f
-        else -> 0.935f
+        else -> 0.93f
     }
     val homeScale by animateFloatAsState(
         targetValue = homeTargetScale,
-        animationSpec = AirBridgeMotion.sheet(reduceMotion),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.86f, stiffness = 380f),
         label = "home-bg-scale"
     )
     val scrimAlpha by animateFloatAsState(
@@ -318,6 +373,10 @@ fun MainScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
+            .graphicsLayer {
+                scaleX = nfcMicroPulse.value
+                scaleY = nfcMicroPulse.value
+            }
     ) {
         if (isTransferPhase) {
             // Active transfer / completed / error: zero blur overhead.
@@ -347,202 +406,194 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .hazeSource(hazeState)
-                        .verticalScroll(scrollState)
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 56.dp, bottom = 32.dp)
                 ) {
-                    // Collapsing Large Title
-                    Text(
-                        text = "AirBridge",
-                        style = AbTheme.type.largeTitle,
-                        color = colors.label,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .alpha((1f - collapseFraction).coerceIn(0f, 1f))
-                    )
-
-                    if (updateInfo != null) {
-                        Spacer(Modifier.height(12.dp))
-                        UpdateBanner(
-                            info = updateInfo,
-                            onDownload = { onDownloadUpdate(updateInfo) },
-                            onDismiss = onDismissUpdate
-                        )
-                    }
-
-                    if (wifiWarning) {
-                        Spacer(Modifier.height(12.dp))
-                        WifiOffCard(
-                            onOpenSettings = {
-                                wifiWarning = false
-                                onOpenWifiSettings()
-                            },
-                            onContinue = {
-                                wifiWarning = false
-                                onSwitchToHotspot()
-                            },
-                            onDismiss = { wifiWarning = false }
-                        )
-                    }
-
-                    Spacer(Modifier.height(32.dp))
-
-                    // Calm concentric device emblem + Device name (tap 5x = Diagnostics) + Status Pill
+                    // Reserve space for pinned collapsing top bar
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 56.dp)
                     ) {
-                        CalmDeviceEmblem()
+                        Text(
+                            text = "AirBridge",
+                            style = AbTheme.type.largeTitle,
+                            color = colors.label,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .alpha((1f - collapseFraction).coerceIn(0f, 1f))
+                        )
 
-                        Spacer(Modifier.height(18.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = state.deviceName,
-                                style = AbTheme.type.title1,
-                                color = colors.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .clip(SquircleShape(AbRadius.sm))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = handleSecretTap
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    .weight(1f, fill = false)
+                        if (updateInfo != null) {
+                            Spacer(Modifier.height(10.dp))
+                            UpdateBanner(
+                                info = updateInfo,
+                                onDownload = { onDownloadUpdate(updateInfo) },
+                                onDismiss = onDismissUpdate
                             )
-                            IconButton(
-                                onClick = {
-                                    AbHaptics.press(view)
-                                    renameText = state.deviceName
-                                    renameOpen = true
+                        }
+
+                        if (wifiWarning) {
+                            Spacer(Modifier.height(10.dp))
+                            WifiOffCard(
+                                onOpenSettings = {
+                                    wifiWarning = false
+                                    onOpenWifiSettings()
                                 },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = stringResource(R.string.edit_device_name_desc),
-                                    tint = colors.label2,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-
-                        ModeStatusGlassPill(
-                            hazeState = hazeState,
-                            selectedMode = state.preferredNetworkChoice,
-                            isOnLocalWifi = isOnLocalWifi,
-                            requirePin = requirePin,
-                            onSelectMode = { choice ->
-                                AbHaptics.tick(view)
-                                onSelectPreferredNetwork(choice)
-                            },
-                            onOpenPinSettings = { settingsOpen = true }
-                        )
-                    }
-
-                    Spacer(Modifier.height(32.dp))
-
-                    // Two 52dp r-full horizontal capsule CTAs (no glow)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        PrimaryCapsuleButton(
-                            label = stringResource(R.string.bento_send_title),
-                            icon = Icons.Rounded.ArrowUpward,
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent,
-                            onClick = {
-                                AbHaptics.press(view)
-                                sendSheetOpen = true
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        PrimaryCapsuleButton(
-                            label = stringResource(R.string.bento_receive_title),
-                            icon = Icons.Rounded.ArrowDownward,
-                            containerColor = colors.surface,
-                            contentColor = colors.label,
-                            onClick = {
-                                AbHaptics.press(view)
-                                onStartReceive()
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    if (permissionsDenied) {
-                        Spacer(Modifier.height(16.dp))
-                        PermissionCard(onOpenAppSettings)
-                    }
-
-                    AnimatedVisibility(visible = showStabilityTip) {
-                        Column {
-                            Spacer(Modifier.height(16.dp))
-                            StabilityTipCard(
-                                onOpen = onOpenBatterySettings,
-                                onDismiss = onDismissStabilityTip
+                                onContinue = {
+                                    wifiWarning = false
+                                    onSwitchToHotspot()
+                                },
+                                onDismiss = { wifiWarning = false }
                             )
                         }
+
+                        if (permissionsDenied) {
+                            Spacer(Modifier.height(10.dp))
+                            PermissionCard(onOpenAppSettings)
+                        }
                     }
 
-                    // Recent Transfers inset grouped card
-                    if (history.isNotEmpty()) {
-                        Spacer(Modifier.height(32.dp))
-                        Row(
+                    // Optical-center AirDrop hero fills all remaining vertical space
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .verticalScroll(scrollState)
+                                .offset(y = (-16).dp)
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = stringResource(R.string.recent_transfers_header),
-                                style = AbTheme.type.footnote.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = 0.4.sp
-                                ),
-                                color = colors.label2
+                            AirDropDeviceBeacon()
+
+                            Spacer(Modifier.height(4.dp))
+
+                            DeadCenterDeviceNameRow(
+                                deviceName = state.deviceName,
+                                editContentDescription = stringResource(R.string.edit_device_name_desc),
+                                onSecretTap = handleSecretTap,
+                                onEditClick = {
+                                    renameText = state.deviceName
+                                    renameOpen = true
+                                }
                             )
-                            TextButton(
-                                onClick = onOpenHistory,
-                                modifier = Modifier.heightIn(min = 44.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.see_all),
-                                    style = AbTheme.type.subhead,
-                                    color = colors.accent
-                                )
-                            }
-                        }
-                        AbInsetGroupedCard {
-                            history.take(3).forEachIndexed { index, record ->
-                                HomeHistoryRow(
-                                    record = record,
-                                    onClick = onOpenHistory
-                                )
-                                if (index < minOf(history.size, 3) - 1) {
-                                    AbInsetDivider(startPadding = 64.dp)
+
+                            Spacer(Modifier.height(8.dp))
+
+                            ModeStatusGlassPill(
+                                selectedMode = state.preferredNetworkChoice,
+                                isOnLocalWifi = isOnLocalWifi,
+                                requirePin = requirePin,
+                                onSelectMode = { choice ->
+                                    AbHaptics.tick(view)
+                                    onSelectPreferredNetwork(choice)
+                                },
+                                onOpenPinSettings = { settingsOpen = true }
+                            )
+
+                            AnimatedVisibility(visible = showStabilityTip) {
+                                Column {
+                                    Spacer(Modifier.height(16.dp))
+                                    StabilityTipCard(
+                                        onOpen = onOpenBatterySettings,
+                                        onDismiss = onDismissStabilityTip
+                                    )
                                 }
                             }
                         }
                     }
+
+                    // Thumb-zone anchored dock: compact recent transfers + Send / Receive capsules
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 20.dp)
+                    ) {
+                        if (history.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.recent_transfers_header),
+                                    style = AbTheme.type.footnote.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 0.4.sp
+                                    ),
+                                    color = colors.label2
+                                )
+                                TextButton(
+                                    onClick = onOpenHistory,
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.see_all),
+                                        style = AbTheme.type.subhead,
+                                        color = colors.accent
+                                    )
+                                }
+                            }
+                            AbInsetGroupedCard {
+                                history.take(2).forEachIndexed { index, record ->
+                                    HomeHistoryRow(
+                                        record = record,
+                                        onClick = onOpenHistory
+                                    )
+                                    if (index < minOf(history.size, 2) - 1) {
+                                        AbInsetDivider(startPadding = 64.dp)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                        }
+
+                        // Two 54dp r-full horizontal capsule CTAs anchored in thumb zone (zero glow)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            PrimaryCapsuleButton(
+                                label = stringResource(R.string.bento_send_title),
+                                isUpArrow = true,
+                                containerColor = colors.accent,
+                                contentColor = colors.onAccent,
+                                withSpecularRim = false,
+                                onClick = {
+                                    AbHaptics.press(view)
+                                    sendSheetOpen = true
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            PrimaryCapsuleButton(
+                                label = stringResource(R.string.bento_receive_title),
+                                isUpArrow = false,
+                                containerColor = colors.surface,
+                                contentColor = colors.label,
+                                withSpecularRim = true,
+                                onClick = {
+                                    AbHaptics.press(view)
+                                    onStartReceive()
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
 
-                // Scroll Edge Effect + Pinned L2 glass collapsing top bar
+                // Scroll Edge Effect + Pinned collapsing top bar
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
@@ -625,10 +676,20 @@ fun MainScreen(
                     onRestartSession = onRestartSession,
                     onGrantSenderApproval = onGrantSenderApproval,
                     onDenySenderApproval = onDenySenderApproval,
-                    onOpenAppSettings = onOpenAppSettings
+                    onOpenAppSettings = onOpenAppSettings,
+                    nfcConfirmed = nfcConfirmed
                 )
             }
         }
+
+        // Fullscreen non-intercepting NameDrop top-edge light eruption overlay
+        NameDropEruptionOverlay(
+            eruptionTrigger = nfcEruptionTrigger,
+            nfcReady = isPairingPhase && nfcReady &&
+                state.phase == TransferPhase.WAITING_CONNECTION &&
+                !state.peerConnected,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 
     val backAction = BackNavigator.resolve(
@@ -775,39 +836,9 @@ fun MainScreen(
     }
 }
 
-/** Calm concentric device emblem: solid surface + surface2 + 0.5dp separator (no neon/radar). */
-@Composable
-private fun CalmDeviceEmblem() {
-    val colors = AbTheme.colors
-    Box(
-        modifier = Modifier
-            .size(96.dp)
-            .clip(CircleShape)
-            .background(colors.surface)
-            .border(0.5.dp, colors.separator, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(colors.surface2),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Smartphone,
-                contentDescription = null,
-                tint = colors.label,
-                modifier = Modifier.size(34.dp)
-            )
-        }
-    }
-}
-
-/** L2 glass status pill opening a clean pull-down menu to choose Same Network vs Offline 5 GHz. */
+/** Filled tonal status pill opening a clean pull-down menu to choose Same Network vs Offline 5 GHz. */
 @Composable
 private fun ModeStatusGlassPill(
-    hazeState: HazeState,
     selectedMode: NetworkChoice,
     isOnLocalWifi: Boolean,
     requirePin: Boolean,
@@ -815,6 +846,7 @@ private fun ModeStatusGlassPill(
     onOpenPinSettings: () -> Unit
 ) {
     val colors = AbTheme.colors
+    val reduceMotion = AbTheme.accessibility.reduceMotion
     var expanded by remember { mutableStateOf(false) }
     val statusText = when {
         selectedMode == NetworkChoice.FORCE_HOTSPOT -> stringResource(R.string.pill_ready_offline_5g)
@@ -827,7 +859,10 @@ private fun ModeStatusGlassPill(
             Row(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
-                    .abGlassSurface(hazeState = hazeState, shape = CircleShape)
+                    .abTonalSurface(shape = CircleShape, fill = colors.surface)
+                    .animateContentSize(
+                        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 420f)
+                    )
                     .clickable(role = Role.DropdownList) { expanded = true }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -939,23 +974,28 @@ private fun ModeStatusGlassPill(
     }
 }
 
-/** Horizontal 52dp r-full capsule CTA (no glow). */
+/** Horizontal 54dp r-full capsule CTA (zero neon glow, optional 0.5dp specular rim). */
 @Composable
 private fun PrimaryCapsuleButton(
     label: String,
-    icon: ImageVector,
+    isUpArrow: Boolean,
     containerColor: Color,
     contentColor: Color,
+    withSpecularRim: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val surfaceMod = if (withSpecularRim) {
+        Modifier.abTonalSurface(shape = CircleShape, fill = containerColor)
+    } else {
+        Modifier.clip(CircleShape).background(containerColor)
+    }
     Row(
         modifier = modifier
-            .height(52.dp)
+            .height(54.dp)
             .pressScale(interaction, pressedScale = 0.96f)
-            .clip(CircleShape)
-            .background(containerColor)
+            .then(surfaceMod)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -965,12 +1005,7 @@ private fun PrimaryCapsuleButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(20.dp)
-        )
+        AbArrowIcon(up = isUpArrow, tint = contentColor)
         Spacer(Modifier.width(8.dp))
         Text(
             text = label,
@@ -1762,7 +1797,9 @@ private fun DiagnosticsSheet(
     var events by remember { mutableStateOf(InMemoryNfcDiagnostics.snapshot()) }
     var previewTrigger by remember { mutableLongStateOf(0L) }
     var previewVisible by remember { mutableStateOf(false) }
+    var previewConfirmed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    val diagScope = rememberCoroutineScope()
 
     val hotspotRows = listOf(
         "Hotspot band" to bandLabel(hotspotBand),
@@ -1853,6 +1890,25 @@ private fun DiagnosticsSheet(
             ) {
                 Text("Simulate iPhone Tap (Self-Test)", style = AbTheme.type.subhead)
             }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    previewVisible = true
+                    previewConfirmed = false
+                    previewTrigger = SystemClock.elapsedRealtime()
+                    ActiveNfcSession.triggerTestAnimation()
+                    diagScope.launch {
+                        delay(550)
+                        previewConfirmed = true
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = CircleShape,
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surface2, contentColor = colors.label)
+            ) {
+                Text(stringResource(R.string.test_nfc_animation), style = AbTheme.type.subhead)
+            }
 
             simulation?.let { result ->
                 Spacer(Modifier.height(10.dp))
@@ -1890,20 +1946,6 @@ private fun DiagnosticsSheet(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        previewVisible = true
-                        previewTrigger = SystemClock.elapsedRealtime()
-                        AbHaptics.confirm(view)
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = CircleShape,
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.surface2, contentColor = colors.label)
-                ) {
-                    Text("Preview NFC animation", style = AbTheme.type.subhead)
-                }
             }
 
             if (previewVisible) {
@@ -1911,15 +1953,39 @@ private fun DiagnosticsSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(120.dp)
+                        .height(132.dp)
                         .clip(SquircleShape(AbRadius.md))
-                        .background(colors.surface2)
+                        .background(colors.bg)
                 ) {
-                    NfcTapGlowOverlay(
-                        tapTrigger = previewTrigger,
+                    NameDropEruptionOverlay(
+                        eruptionTrigger = previewTrigger,
                         nfcReady = true,
                         modifier = Modifier.matchParentSize()
                     )
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp, start = 12.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StaggeredNfcWaveIcon(
+                            active = true,
+                            confirmed = previewConfirmed,
+                            size = 20.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (previewConfirmed) {
+                                stringResource(R.string.nfc_iphone_detected)
+                            } else {
+                                stringResource(R.string.pairing_nfc_hint)
+                            },
+                            style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium),
+                            color = if (previewConfirmed) colors.accent else colors.label2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 

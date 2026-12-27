@@ -1,7 +1,14 @@
 package com.airbridge.local.ui.components
 
 import android.os.Build
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,30 +26,41 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -58,6 +76,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Radius tokens aligned with AirBridge-DESIGN.md v1.3 Section 2.3. */
 object AbRadius {
@@ -282,10 +301,33 @@ fun AbCloseButton(
     }
 }
 
-/** 36dp L2 glass circular icon button with a 48dp touch target. */
+/**
+ * Filled tonal elevated surface with a 0.5dp top-weighted specular hairline rim.
+ * Replaces hollow Material Outlined styling for pills, icon circles, and avatar discs.
+ */
+@Composable
+fun Modifier.abTonalSurface(
+    shape: Shape,
+    fill: Color = Color.Unspecified
+): Modifier {
+    val colors = AbTheme.colors
+    val resolvedFill = if (fill != Color.Unspecified) fill else colors.surface
+    val topRim = if (AbTheme.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f)
+    val bottomRim = if (AbTheme.isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.07f)
+    return this
+        .clip(shape)
+        .background(resolvedFill, shape)
+        .border(
+            width = 0.5.dp,
+            brush = Brush.verticalGradient(listOf(topRim, bottomRim)),
+            shape = shape
+        )
+}
+
+/** 38dp filled tonal circular icon button with a 48dp touch target and 0.5dp specular rim. */
 @Composable
 fun AbGlassCircleIconButton(
-    hazeState: HazeState?,
+    @Suppress("UNUSED_PARAMETER") hazeState: HazeState? = null,
     icon: ImageVector,
     contentDescription: String,
     hasBadge: Boolean = false,
@@ -313,8 +355,8 @@ fun AbGlassCircleIconButton(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .abGlassSurface(hazeState = hazeState, shape = CircleShape),
+                .size(38.dp)
+                .abTonalSurface(shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -470,6 +512,265 @@ fun AbGlassAlertDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Thin-bezel modern smartphone silhouette drawn cleanly on Canvas
+ * (`strokeWidth = 1.75.dp`, rounded body, subtle dynamic pill and home bar).
+ */
+@Composable
+fun AbModernPhoneSilhouette(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val strokePx = 1.75.dp.toPx()
+        val bodyW = size.width * 0.62f
+        val bodyH = size.height * 0.88f
+        val left = (size.width - bodyW) / 2f
+        val top = (size.height - bodyH) / 2f
+        val corner = bodyW * 0.22f
+
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(left, top),
+            size = Size(bodyW, bodyH),
+            cornerRadius = CornerRadius(corner, corner),
+            style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+
+        // Dynamic pill accent near top edge
+        val pillW = bodyW * 0.34f
+        val pillH = maxOf(1.6.dp.toPx(), bodyH * 0.055f)
+        drawRoundRect(
+            color = tint.copy(alpha = 0.88f),
+            topLeft = Offset(size.width / 2f - pillW / 2f, top + bodyH * 0.11f),
+            size = Size(pillW, pillH),
+            cornerRadius = CornerRadius(pillH / 2f, pillH / 2f)
+        )
+
+        // Subtle home indicator bar near bottom edge
+        val barW = bodyW * 0.38f
+        val barY = top + bodyH * 0.89f
+        drawLine(
+            color = tint.copy(alpha = 0.72f),
+            start = Offset(size.width / 2f - barW / 2f, barY),
+            end = Offset(size.width / 2f + barW / 2f, barY),
+            strokeWidth = maxOf(1.25.dp.toPx(), strokePx * 0.8f),
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/**
+ * AirDrop-inspired device beacon: 88dp elevated tonal circular avatar with 0.5dp
+ * top specular rim, thin modern smartphone silhouette, and dual alternating pulsing
+ * halos behind (`scale 1.0 -> 1.78`, `alpha 0.26 -> 0`, `2200ms`, `1100ms` stagger).
+ * Halos stay hidden when Reduce Motion is enabled.
+ */
+@Composable
+fun AirDropDeviceBeacon(modifier: Modifier = Modifier) {
+    val colors = AbTheme.colors
+    val reduceMotion = AbTheme.accessibility.reduceMotion
+
+    val p1: Float
+    val p2: Float
+    if (reduceMotion) {
+        p1 = 0f
+        p2 = 0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "airdrop-beacon-halo")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "airdrop-beacon-phase"
+        )
+        p1 = phase
+        p2 = (phase + 0.5f) % 1f
+    }
+
+    Box(
+        modifier = modifier.size(164.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!reduceMotion) {
+            Canvas(modifier = Modifier.size(164.dp)) {
+                val baseRadius = 44.dp.toPx()
+                val ringColor = colors.accent
+                val strokePx = 1.25.dp.toPx()
+                for (p in floatArrayOf(p1, p2)) {
+                    val scale = 1.0f + 0.78f * p
+                    val alpha = 0.26f * (1f - p)
+                    if (alpha > 0.005f) {
+                        drawCircle(
+                            color = ringColor.copy(alpha = alpha),
+                            radius = baseRadius * scale,
+                            style = Stroke(width = strokePx)
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(88.dp)
+                .abTonalSurface(shape = CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            AbModernPhoneSilhouette(
+                tint = colors.label,
+                modifier = Modifier.size(34.dp)
+            )
+        }
+    }
+}
+
+/** Crisp 20dp rounded arrow icon (`2dp` stroke) matching Inter SemiBold optical weight. */
+@Composable
+fun AbArrowIcon(
+    up: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val stroke = 2.dp.toPx()
+        val cx = size.width / 2f
+        val topY = size.height * 0.22f
+        val botY = size.height * 0.78f
+        val wingX = size.width * 0.27f
+        val wingY = size.height * 0.26f
+
+        drawLine(
+            color = tint,
+            start = Offset(cx, topY),
+            end = Offset(cx, botY),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+
+        val head = Path().apply {
+            if (up) {
+                moveTo(cx - wingX, topY + wingY)
+                lineTo(cx, topY)
+                lineTo(cx + wingX, topY + wingY)
+            } else {
+                moveTo(cx - wingX, botY - wingY)
+                lineTo(cx, botY)
+                lineTo(cx + wingX, botY - wingY)
+            }
+        }
+        drawPath(
+            path = head,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/**
+ * Custom layout placing [deviceName] at dead optical horizontal center while
+ * keeping the 14dp edit pencil visually 6dp to the right with a 44dp touch target.
+ * Tapping the name triggers [onSecretTap] (5x quick tap = Self Diagnostics).
+ */
+@Composable
+fun DeadCenterDeviceNameRow(
+    deviceName: String,
+    editContentDescription: String,
+    onSecretTap: () -> Unit,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = AbTheme.colors
+    val view = LocalView.current
+    val nameInteraction = remember { MutableInteractionSource() }
+    val editInteraction = remember { MutableInteractionSource() }
+
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            Text(
+                text = deviceName,
+                style = AbTheme.type.title1,
+                color = colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clip(SquircleShape(AbRadius.sm))
+                    .clickable(
+                        interactionSource = nameInteraction,
+                        indication = null,
+                        onClick = onSecretTap
+                    )
+                    .padding(vertical = 4.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .semantics { this.contentDescription = editContentDescription }
+                    .pressScale(editInteraction, pressedScale = 0.88f)
+                    .clickable(
+                        interactionSource = editInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = {
+                            AbHaptics.press(view)
+                            onEditClick()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = null,
+                    tint = colors.label2,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    ) { measurables, constraints ->
+        val editTouchPx = 44.dp.roundToPx()
+        val editIconPx = 14.dp.roundToPx()
+        val visualGapPx = 6.dp.roundToPx()
+        // Symmetrical side reserve ensures long names still stay dead-centered.
+        val sideReservePx = visualGapPx + editIconPx + (editTouchPx - editIconPx) / 2
+        val maxTextWidth = (constraints.maxWidth - sideReservePx * 2).coerceAtLeast(0)
+
+        val textPlaceable = measurables[0].measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = maxTextWidth,
+                minHeight = 0,
+                maxHeight = constraints.maxHeight
+            )
+        )
+        val editPlaceable = measurables[1].measure(
+            Constraints.fixed(editTouchPx, editTouchPx)
+        )
+
+        val layoutWidth = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            textPlaceable.width + sideReservePx * 2
+        }
+        val layoutHeight = maxOf(textPlaceable.height, editPlaceable.height)
+
+        val textX = ((layoutWidth - textPlaceable.width) / 2f).roundToInt()
+        val textY = ((layoutHeight - textPlaceable.height) / 2f).roundToInt()
+        val iconOffsetInsideTouch = (editTouchPx - editIconPx) / 2
+        val editX = (textX + textPlaceable.width + visualGapPx - iconOffsetInsideTouch)
+            .coerceIn(0, (layoutWidth - editTouchPx).coerceAtLeast(0))
+        val editY = ((layoutHeight - editPlaceable.height) / 2f).roundToInt()
+
+        layout(layoutWidth, layoutHeight) {
+            textPlaceable.placeRelative(textX, textY)
+            editPlaceable.placeRelative(editX, editY)
         }
     }
 }

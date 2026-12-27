@@ -316,4 +316,11 @@
     <string name="a11y_progress_announce">Transfer %1$d persen selesai</string>
     <string name="a11y_stop_file">Hentikan transfer</string>
     <string name="motion_photo_label">Foto bergerak</string>
+    <string name="nfc_iphone_detected">iPhone terdeteksi · Membuka tautan…</string>
+    <string name="transfer_status_waiting">Menunggu…</string>
+    <string name="transfer_status_sending">Mengirim…</string>
+    <string name="transfer_status_receiving">Menerima…</string>
+    <string name="transfer_status_sent">Terkirim</string>
+    <string name="transfer_status_received">Diterima</string>
+    <string name="test_nfc_animation">Uji Animasi NFC</string>
 </resources>

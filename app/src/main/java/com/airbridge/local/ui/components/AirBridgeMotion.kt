@@ -1,6 +1,10 @@
 package com.airbridge.local.ui.components
 
+import android.content.Context
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -78,10 +82,72 @@ object AbHaptics {
         }
         view.performHapticFeedback(constant)
     }
+
+    /**
+     * NameDrop-style crescendo haptic (bzzzz... DUP!) harmonized with the top-edge light wave.
+     * Falls back cleanly to [confirm] on older Android versions or motors without primitives.
+     */
+    fun nfcCrescendo(context: Context, view: View) {
+        val played = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                }
+                if (vibrator == null || !vibrator.hasVibrator()) return@runCatching false
+
+                val effect = when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        vibrator.areAllPrimitivesSupported(
+                            VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+                            VibrationEffect.Composition.PRIMITIVE_THUD
+                        ) -> {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.72f)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 35)
+                            .compose()
+                    }
+                    vibrator.areAllPrimitivesSupported(
+                        VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+                        VibrationEffect.Composition.PRIMITIVE_CLICK
+                    ) -> {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.70f)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 40)
+                            .compose()
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        vibrator.areAllPrimitivesSupported(
+                            VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                            VibrationEffect.Composition.PRIMITIVE_CLICK
+                        ) -> {
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.25f)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f, 85)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.70f, 85)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 85)
+                            .compose()
+                    }
+                    else -> null
+                }
+                if (effect != null) {
+                    vibrator.vibrate(effect)
+                    true
+                } else {
+                    false
+                }
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        if (!played) confirm(view)
+    }
 }
 
 /**
- * Graphics-layer press scale (0.96) using the v1.3 `press` spring token.
+ * Graphics-layer press scale (0.96) with tactile rebound spring.
  * Skips animation immediately when Reduce Motion is enabled.
  */
 @Composable
@@ -98,7 +164,7 @@ fun Modifier.pressScale(
     }
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = AirBridgeMotion.press(reduceMotion = false),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "press-scale"
     )
     val fade by animateFloatAsState(

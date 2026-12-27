@@ -52,7 +52,6 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -168,6 +167,7 @@ fun PairingInsetSheet(
     onGrantSenderApproval: () -> Unit,
     onDenySenderApproval: () -> Unit,
     onOpenAppSettings: (() -> Unit)? = null,
+    nfcConfirmed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = AbTheme.colors
@@ -179,7 +179,11 @@ fun PairingInsetSheet(
     // 0f = Half, 1f = Full
     val expandProgress by animateFloatAsState(
         targetValue = if (detent == PairingDetent.FULL) 1f else 0f,
-        animationSpec = AirBridgeMotion.sheet(reduceMotion),
+        animationSpec = if (reduceMotion) {
+            androidx.compose.animation.core.snap()
+        } else {
+            androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 380f)
+        },
         label = "sheet-expand"
     )
     val dragOffsetDp by animateDpAsState(
@@ -189,8 +193,8 @@ fun PairingInsetSheet(
     )
 
     val outerInset = (10f * (1f - expandProgress)).dp
-    val topRadius = (38f - 14f * expandProgress).dp
-    val bottomRadius = (38f * (1f - expandProgress)).dp
+    val topRadius = (36f - 12f * expandProgress).dp
+    val bottomRadius = (36f * (1f - expandProgress)).dp
     val sheetShape = remember(topRadius, bottomRadius) {
         SquircleShape(
             topStart = topRadius,
@@ -260,8 +264,7 @@ fun PairingInsetSheet(
                 .then(if (detent == PairingDetent.HALF) Modifier.navigationBarsPadding() else Modifier)
                 .offset(y = dragOffsetDp)
                 .then(shadowMod)
-                .clip(sheetShape)
-                .background(colors.surface, sheetShape)
+                .abTonalSurface(shape = sheetShape, fill = colors.surface)
         ) {
             // Drag grabber zone
             Box(
@@ -313,7 +316,8 @@ fun PairingInsetSheet(
                             if (detent == PairingDetent.FULL) PairingDetent.HALF else PairingDetent.FULL
                         )
                     },
-                    embedInPairingSheet = true
+                    embedInPairingSheet = true,
+                    nfcConfirmed = nfcConfirmed
                 )
             }
         }
@@ -476,6 +480,35 @@ fun TransferFullView(
                         animationSpec = AirBridgeMotion.smooth(reduceMotion),
                         label = "hero-progress"
                     )
+                    val statusLabel = when {
+                        state.progressFraction <= 0f && state.bytesTransferred == 0L ->
+                            stringResource(R.string.transfer_status_waiting)
+                        isSending -> stringResource(R.string.transfer_status_sending)
+                        else -> stringResource(R.string.transfer_status_receiving)
+                    }
+
+                    AirDropTransferAvatarRing(
+                        progress = animatedProgress,
+                        completed = false,
+                        reduceMotion = reduceMotion
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AnimatedContent(
+                        targetState = statusLabel,
+                        transitionSpec = {
+                            fadeIn(tween(if (reduceMotion) 0 else 180)) togetherWith
+                                fadeOut(tween(if (reduceMotion) 0 else 120))
+                        },
+                        label = "transfer-status-fade"
+                    ) { label ->
+                        Text(
+                            text = label,
+                            style = AbTheme.type.subhead.copy(fontWeight = FontWeight.Medium),
+                            color = colors.accent,
+                            maxLines = 1
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
 
                     Text(
                         text = speedNum,
@@ -490,7 +523,7 @@ fun TransferFullView(
                         maxLines = 1
                     )
 
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(18.dp))
 
                     // 6dp progress capsule
                     Box(
@@ -585,8 +618,33 @@ fun TransferFullView(
                 }
 
                 TransferPhase.COMPLETED -> {
-                    AbSuccessMark(reduceMotion = reduceMotion)
-                    Spacer(Modifier.height(16.dp))
+                    val doneLabel = if (isSending) {
+                        stringResource(R.string.transfer_status_sent)
+                    } else {
+                        stringResource(R.string.transfer_status_received)
+                    }
+                    AirDropTransferAvatarRing(
+                        progress = 1f,
+                        completed = true,
+                        reduceMotion = reduceMotion
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AnimatedContent(
+                        targetState = doneLabel,
+                        transitionSpec = {
+                            fadeIn(tween(if (reduceMotion) 0 else 180)) togetherWith
+                                fadeOut(tween(if (reduceMotion) 0 else 120))
+                        },
+                        label = "transfer-status-done"
+                    ) { label ->
+                        Text(
+                            text = label,
+                            style = AbTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                            maxLines = 1
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = state.statusMessage.ifBlank { stringResource(R.string.done) },
                         style = AbTheme.type.title2,
@@ -778,6 +836,104 @@ private fun AbSuccessMark(reduceMotion: Boolean) {
             tint = colors.onAccent,
             modifier = Modifier.size(34.dp)
         )
+    }
+}
+
+/**
+ * AirDrop signature progress hero: 88dp tonal circular device avatar wrapped by a
+ * 98dp circular progress ring (`3.5dp`, `StrokeCap.Round`, start `-90f`). Morphs cleanly
+ * to an emerald checkmark circle on completion using `spring(0.60f, 420f)`.
+ */
+@Composable
+private fun AirDropTransferAvatarRing(
+    progress: Float,
+    completed: Boolean,
+    reduceMotion: Boolean
+) {
+    val colors = AbTheme.colors
+    val clamped = if (completed) 1f else progress.coerceIn(0f, 1f)
+    val morphScale by animateFloatAsState(
+        targetValue = if (completed) 1f else 0.94f,
+        animationSpec = if (reduceMotion) {
+            androidx.compose.animation.core.snap()
+        } else {
+            androidx.compose.animation.core.spring(dampingRatio = 0.60f, stiffness = 420f)
+        },
+        label = "avatar-ring-morph"
+    )
+
+    Box(
+        modifier = Modifier.size(104.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(98.dp)) {
+            val strokePx = 3.5.dp.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+            drawArc(
+                color = colors.fill,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx)
+            )
+            val sweep = if (completed) 360f else maxOf(0f, clamped * 360f)
+            if (sweep > 0f) {
+                drawArc(
+                    color = colors.accent,
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        AnimatedContent(
+            targetState = completed,
+            transitionSpec = {
+                fadeIn(tween(if (reduceMotion) 0 else 200)) togetherWith
+                    fadeOut(tween(if (reduceMotion) 0 else 120))
+            },
+            label = "avatar-ring-center"
+        ) { isDone ->
+            if (isDone) {
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .graphicsLayer {
+                            scaleX = morphScale
+                            scaleY = morphScale
+                        }
+                        .clip(CircleShape)
+                        .background(colors.accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = stringResource(R.string.done),
+                        tint = colors.onAccent,
+                        modifier = Modifier.size(38.dp)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .abTonalSurface(shape = CircleShape, fill = colors.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AbModernPhoneSilhouette(
+                        tint = colors.label,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1093,6 +1249,7 @@ fun ActiveSessionPanel(
     expandedDetails: Boolean = false,
     onToggleExpandedDetails: (() -> Unit)? = null,
     embedInPairingSheet: Boolean = false,
+    nfcConfirmed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = AbTheme.colors
@@ -1171,10 +1328,12 @@ fun ActiveSessionPanel(
     val nfcAdapter = remember(context) { NfcSupport.adapter(context) }
     val nfcReady = nfcAdapter?.isEnabled == true
     var tapTrigger by remember { mutableLongStateOf(0L) }
+    var localNfcConfirmed by remember { mutableStateOf(false) }
     var nfcMessage by remember { mutableStateOf<String?>(null) }
     var nfcLinkSent by remember { mutableStateOf(false) }
     val nfcSentText = stringResource(R.string.nfc_link_sent)
     val nfcNotOpenedText = stringResource(R.string.nfc_link_not_opened)
+    val effectiveNfcConfirmed = nfcConfirmed || localNfcConfirmed
     val bumpScale = remember { Animatable(1f) }
     var copiedFeedback by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(copiedFeedback) {
@@ -1184,33 +1343,52 @@ fun ActiveSessionPanel(
         }
     }
 
-    LaunchedEffect(nfcReady, state.phase, state.peerConnected) {
+    LaunchedEffect(nfcReady, state.phase, state.peerConnected, embedInPairingSheet) {
         if (!nfcReady || state.phase != TransferPhase.WAITING_CONNECTION || state.peerConnected) {
             return@LaunchedEffect
         }
-        ActiveNfcSession.tapEvents.collect {
-            tapTrigger = SystemClock.elapsedRealtime()
-            nfcMessage = nfcSentText
-            nfcLinkSent = true
-            AbHaptics.confirm(view)
-            if (!reduceMotion) {
-                scope.launch {
-                    bumpScale.snapTo(1f)
-                    bumpScale.animateTo(0.985f, tween(110))
-                    bumpScale.animateTo(1f, AirBridgeMotion.celebrate(false))
+        ActiveNfcSession.feedbackEvents.collect { event ->
+            when (event) {
+                is ActiveNfcSession.NfcFeedbackEvent.TapStarted -> {
+                    if (!embedInPairingSheet) {
+                        tapTrigger = event.atMs
+                        AbHaptics.nfcCrescendo(context, view)
+                        if (!reduceMotion) {
+                            scope.launch {
+                                bumpScale.snapTo(1f)
+                                bumpScale.animateTo(1.015f, tween(110))
+                                bumpScale.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = androidx.compose.animation.core.spring(
+                                        dampingRatio = 0.75f,
+                                        stiffness = 380f
+                                    )
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-            scope.launch {
-                delay(8000)
-                if (nfcLinkSent) nfcMessage = nfcNotOpenedText
+                is ActiveNfcSession.NfcFeedbackEvent.PayloadServed -> {
+                    localNfcConfirmed = true
+                    nfcMessage = nfcSentText
+                    nfcLinkSent = true
+                    if (!embedInPairingSheet) {
+                        tapTrigger = event.atMs
+                    }
+                    scope.launch {
+                        delay(8000)
+                        if (nfcLinkSent) nfcMessage = nfcNotOpenedText
+                    }
+                }
             }
         }
     }
 
     Box(modifier = modifier.fillMaxWidth()) {
         NfcTapGlowOverlay(
-            tapTrigger = tapTrigger,
-            nfcReady = nfcReady &&
+            tapTrigger = if (embedInPairingSheet) 0L else tapTrigger,
+            nfcReady = !embedInPairingSheet &&
+                nfcReady &&
                 state.phase == TransferPhase.WAITING_CONNECTION &&
                 !state.peerConnected,
             modifier = Modifier.matchParentSize()
@@ -1468,6 +1646,7 @@ fun ActiveSessionPanel(
                                     onUse24Ghz = onUse24Ghz,
                                     onToggleExpandedDetails = onToggleExpandedDetails,
                                     nfcReady = nfcReady,
+                                    nfcConfirmed = effectiveNfcConfirmed,
                                     copiedFeedback = copiedFeedback
                                 )
                             } else {
@@ -1508,7 +1687,10 @@ fun ActiveSessionPanel(
                                 HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
                                 if (nfcReady) {
                                     Spacer(Modifier.height(10.dp))
-                                    NfcPairingHintRow()
+                                    NfcPairingHintRow(
+                                        active = nfcReady,
+                                        confirmed = effectiveNfcConfirmed
+                                    )
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Row(
@@ -1692,6 +1874,7 @@ private fun HotspotPairingContent(
     onUse24Ghz: () -> Unit,
     onToggleExpandedDetails: (() -> Unit)?,
     nfcReady: Boolean,
+    nfcConfirmed: Boolean = false,
     copiedFeedback: String?
 ) {
     val colors = AbTheme.colors
@@ -1794,7 +1977,10 @@ private fun HotspotPairingContent(
 
             if (nfcReady) {
                 Spacer(Modifier.height(10.dp))
-                NfcPairingHintRow()
+                NfcPairingHintRow(
+                    active = nfcReady,
+                    confirmed = nfcConfirmed
+                )
             }
 
             Spacer(Modifier.height(4.dp))
@@ -1929,20 +2115,28 @@ private fun StepTabItem(
 }
 
 @Composable
-private fun NfcPairingHintRow() {
+private fun NfcPairingHintRow(
+    active: Boolean = true,
+    confirmed: Boolean = false
+) {
     val colors = AbTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = Icons.Rounded.WifiTethering,
-            contentDescription = null,
-            tint = colors.label2,
-            modifier = Modifier.size(15.dp)
+        StaggeredNfcWaveIcon(
+            active = active,
+            confirmed = confirmed,
+            size = 18.dp
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(7.dp))
         Text(
-            text = stringResource(R.string.pairing_nfc_hint),
-            style = AbTheme.type.footnote,
-            color = colors.label2,
+            text = if (confirmed) {
+                stringResource(R.string.nfc_iphone_detected)
+            } else {
+                stringResource(R.string.pairing_nfc_hint)
+            },
+            style = AbTheme.type.footnote.copy(
+                fontWeight = if (confirmed) FontWeight.Medium else FontWeight.Normal
+            ),
+            color = if (confirmed) colors.accent else colors.label2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

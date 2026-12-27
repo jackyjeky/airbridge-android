@@ -204,4 +204,38 @@ class Type4TagSessionTest {
         session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x00), url)
         assertEquals(2, calls)
     }
+
+    @Test
+    fun tap_started_fires_once_per_reset_on_valid_select_aid() {
+        var started = 0
+        var completed = 0
+        val session = Type4TagSession(
+            onNdefReadComplete = { completed++ },
+            onNdefTapStarted = { started++ }
+        )
+        val unknownAid = apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x02, 0x00)
+        assertArrayEquals(Type4TagSession.SW_NOT_FOUND, session.process(unknownAid, url))
+        assertEquals(0, started)
+
+        val selectV2 = apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01, 0x00)
+        assertArrayEquals(Type4TagSession.SW_OK, session.process(selectV2, url))
+        assertEquals(1, started)
+        // Re-selecting AID in the same tap does not double-fire.
+        val selectV1 = apdu(0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x00)
+        assertArrayEquals(Type4TagSession.SW_OK, session.process(selectV1, url))
+        assertEquals(1, started)
+        assertEquals(0, completed)
+
+        session.process(apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x04), url)
+        session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x00), url)
+        assertEquals(1, completed)
+
+        // Reset enables a fresh tap cycle.
+        session.reset()
+        assertArrayEquals(Type4TagSession.SW_OK, session.process(selectV1, url))
+        assertEquals(2, started)
+        session.process(apdu(0x00, 0xA4, 0x00, 0x0C, 0x02, 0xE1, 0x04), url)
+        session.process(apdu(0x00, 0xB0, 0x00, 0x00, 0x00), url)
+        assertEquals(2, completed)
+    }
 }
