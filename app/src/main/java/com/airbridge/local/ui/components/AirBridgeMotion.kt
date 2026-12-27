@@ -84,9 +84,10 @@ object AbHaptics {
     }
 
     /**
-     * NameDrop-style crescendo haptic choreography (bzzzzz-DUP!) harmonized with the
-     * 140ms optical wave launch and mid-screen echo. Falls back to an amplitude waveform
-     * or [confirm] when hardware primitives are unavailable.
+     * NameDrop-style crescendo haptic choreography (bzzzzz-DUP!) synchronized so the
+     * primary THUD + CLICK lands right at ~170ms (t = 0.15) when the top droplet breaks
+     * into the liquid wave sweep. Falls back to an amplitude waveform or [confirm] when
+     * hardware primitives are unavailable.
      */
     fun nfcCrescendo(context: Context, view: View) {
         val played = runCatching {
@@ -105,15 +106,15 @@ object AbHaptics {
                         VibrationEffect.Composition.PRIMITIVE_THUD,
                         VibrationEffect.Composition.PRIMITIVE_CLICK
                     ) -> {
-                    // 0–130ms accelerating crescendo -> ~140ms wave launch thud/click -> ~260ms echo
+                    // Accelerating crescendo -> ~170ms wave-release THUD/CLICK -> ~325ms soft echo
                     VibrationEffect.startComposition()
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.25f, 0)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f, 36)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.70f, 30)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.95f, 22)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 16)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f, 15)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 95)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.22f, 0)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f, 42)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.68f, 34)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.92f, 26)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 20)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.88f, 12)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.28f, 115)
                         .compose()
                 }
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -124,10 +125,10 @@ object AbHaptics {
                     ) -> {
                     val comp = VibrationEffect.startComposition()
                         .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.85f, 0)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 15)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f, 15)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 30)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.88f, 12)
                     if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
-                        comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 95)
+                        comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.28f, 115)
                     }
                     comp.compose()
                 }
@@ -137,15 +138,15 @@ object AbHaptics {
                         VibrationEffect.Composition.PRIMITIVE_CLICK
                     ) -> {
                     VibrationEffect.startComposition()
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.80f, 0)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 20)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.82f, 0)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 32)
                         .compose()
                 }
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                     vibrator.hasAmplitudeControl() -> {
                     VibrationEffect.createWaveform(
-                        longArrayOf(0L, 18L, 28L, 22L, 22L, 26L, 16L, 36L, 15L, 16L, 95L, 18L),
-                        intArrayOf(0, 64, 0, 115, 0, 180, 0, 255, 0, 215, 0, 75),
+                        longArrayOf(0L, 14L, 34L, 18L, 28L, 20L, 22L, 20L, 14L, 36L, 12L, 16L, 96L, 18L),
+                        intArrayOf(0, 55, 0, 105, 0, 165, 0, 210, 0, 255, 0, 220, 0, 70),
                         -1
                     )
                 }

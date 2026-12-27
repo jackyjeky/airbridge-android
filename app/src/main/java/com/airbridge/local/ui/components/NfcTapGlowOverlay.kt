@@ -58,8 +58,8 @@ import com.airbridge.local.ui.theme.IosPalette
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** IDE preview only: it never reaches the app's UI. */
 @Preview(showBackground = true, widthDp = 360, heightDp = 240)
@@ -78,7 +78,7 @@ private fun NfcTapGlowPreview() {
     }
 }
 
-private const val NAME_DROP_DURATION_MS = 1050
+private const val NAME_DROP_DURATION_MS = 1150
 private const val REDUCE_MOTION_DURATION_MS = 380
 private const val AURORA_CYCLE_MS = 2800
 
@@ -161,9 +161,11 @@ private object Api33StandbyAuroraShader {
 }
 
 /**
- * Full-screen Android 13+ (API 33) AGSL RenderEffect simulating Apple NameDrop:
- * convex lens refraction, radial chromatic aberration (RGB split), organic top bloom,
- * and a luminous specular cyan/mint shockwave crest across live composable pixels.
+ * Full-screen Android 13+ (API 33) AGSL RenderEffect calibrated for Apple NameDrop feel (1150ms):
+ * 1. `0.00 -> 0.18`: bright elliptical liquid droplet swells at top-center bezel first.
+ * 2. `0.15 -> 0.78`: wide asymmetric Gaussian liquid wave sweeps smoothly (`1 - (1 - u)^2.6`)
+ *    with boosted upper-mid convex lens warp and radial RGB chromatic aberration.
+ * 3. `0.78 -> 1.00`: all light clears cleanly back to pure OLED black with zero lingering haze.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private object Api33NameDropRenderEffect {
@@ -181,32 +183,77 @@ private object Api33NameDropRenderEffect {
         half4 main(float2 fragCoord) {
             float2 res = max(iResolution, float2(2.0, 2.0));
             float dens = max(iDensity, 0.5);
+            float maxDim = max(res.x, res.y);
             float p = clamp(iProgress, 0.0, 1.0);
 
             float2 origin = float2(res.x * 0.5, 0.0);
             float2 delta = fragCoord - origin;
             float dist = length(delta);
             float2 dir = delta / max(dist, 1.0);
+            float nx = (fragCoord.x - origin.x) / max(res.x * 0.5, 1.0);
+            float ny = fragCoord.y / max(res.y, 1.0);
 
-            // Shockwave sweep (140ms -> 720ms+, exponential ease-out)
-            float wt = clamp((p - 0.11) / 0.64, 0.0, 1.0);
-            float ease = (1.0 - exp(-4.2 * wt)) * 1.01523;
-            float maxR = 1.35 * max(res.x, res.y);
-            float waveR = ease * maxR;
-            float bandW = (34.0 + 48.0 * ease) * dens;
+            // Organic fluid noise modulation (2-octave trig)
+            float fNoise = 0.5 + 0.5 * (
+                0.60 * sin(nx * 5.5 + p * 7.5 + ny * 3.5) +
+                0.40 * sin(nx * 10.0 - p * 10.5 + sin(ny * 6.0) * 1.3)
+            );
+
+            // Phase 1 (0.00 -> 0.18 swell, peak 0.16..0.22, clean decay < 0.65):
+            // Flat elliptical bezel-hugging liquid droplet at top-center
+            float dropIn   = smoothstep(0.0, 0.16, p);
+            float hotIn    = smoothstep(0.0, 0.075, p);
+            float bloomOut = 1.0 - smoothstep(0.22, 0.60, p);
+            float hotOut   = 1.0 - smoothstep(0.19, 0.44, p);
+            float rimOut   = 1.0 - smoothstep(0.22, 0.62, p);
+
+            float swellSize = mix(0.26, 1.0, dropIn) * mix(0.32, 1.0, bloomOut);
+            float rx = max(res.x * 0.46 * swellSize, 1.0);
+            float centerDip = 1.0 + 0.32 * exp(-(nx * nx) * 4.5) * dropIn * bloomOut;
+            float ryBase = min(68.0 * dens, res.y * 0.095);
+            float ry = max(ryBase * swellSize * centerDip, 1.0);
+
+            float fluidEdge = 1.0 + 0.10 * (fNoise - 0.5);
+            float ex = (fragCoord.x - origin.x) / (rx * fluidEdge);
+            float ey = fragCoord.y / (ry * fluidEdge);
+            float eDist2 = ex * ex + ey * ey;
+            float yCutoff = 1.0 - smoothstep(ry * 1.45, ry * 2.35, fragCoord.y);
+
+            float dropletBody = exp(-eDist2 * 1.85) * yCutoff * dropIn * bloomOut;
+            float hotCore     = exp(-eDist2 * 5.20) * yCutoff * hotIn * hotOut;
+            float yDp = fragCoord.y / dens;
+            float topRim = exp(-(yDp * yDp) / 10.0) * exp(-(nx * nx) * (1.5 / max(swellSize, 0.35))) * hotIn * rimOut;
+
+            // Phase 2 (0.15 -> 0.78, ~725ms): slow wide asymmetric liquid wave sweep
+            // Approximates 1.0 - (1.0 - u)^2.6 without pow()
+            float u = clamp((p - 0.15) / 0.63, 0.0, 1.0);
+            float inv = clamp(1.0 - u, 0.0, 1.0);
+            float inv2 = inv * inv;
+            float inv26 = mix(inv2 * sqrt(max(inv, 0.0)), inv2 * inv, 0.2);
+            float ease = 1.0 - inv26;
+
+            float waveR = mix(0.02 * maxDim, 1.26 * maxDim, ease);
+            float bandW = mix(0.22, 0.28, ease) * maxDim;
             float signedD = dist - waveR;
-            float u = signedD / max(bandW, 1.0);
-            float waveEnv = exp(-(u * u));
-            float waveGate = smoothstep(0.0, 0.10, wt) * (1.0 - smoothstep(0.68, 1.0, wt));
-            float globalFade = 1.0 - smoothstep(0.76, 1.0, p);
+            float sigmaFront = bandW * 0.26;
+            float sigmaBack  = bandW * 0.56;
+            float sigma = (signedD >= 0.0) ? sigmaFront : sigmaBack;
+            float uBand = signedD / max(sigma, 1.0);
+            float waveEnv = exp(-(uBand * uBand));
+            float waveGate = smoothstep(0.0, 0.035, u) * (1.0 - smoothstep(0.68, 1.0, u));
 
-            // Convex lens bulge / ripple refraction
-            float bulge = (waveEnv * 0.85 - u * exp(-(u * u) * 1.2) * 0.55) * waveGate * globalFade;
-            float2 refracted = fragCoord - dir * (bulge * 22.0 * dens);
+            // Convex lens warp (boosted in upper-mid screen) + RGB chromatic aberration
+            float radialSafe = smoothstep(0.0, 20.0 * dens, dist);
+            float upperMidBoost = 1.0 + 0.42 * (1.0 - smoothstep(0.08, 0.72, dist / maxDim));
+            float lensMagnify = uBand * exp(-(uBand * uBand) * 1.15);
+            float rippleSwell = waveEnv * 0.92 + lensMagnify * 0.58;
+            float waveDisp = rippleSwell * waveGate * 24.0 * dens * upperMidBoost * radialSafe;
+            float dropDisp = dropletBody * 11.0 * dens * radialSafe;
+            float2 refracted = fragCoord - dir * (waveDisp + dropDisp);
 
-            // Prismatic chromatic aberration (RGB split) peaking right along wave crest
-            float crestEnv = exp(-(u * u) * 2.2) * waveGate * globalFade;
-            float chromaPx = (3.5 + 2.5 * (1.0 - wt)) * dens * crestEnv;
+            float chromaEnv = exp(-(uBand * uBand) * 1.35) * waveGate;
+            float chromaPx = (4.2 + 2.6 * (1.0 - u)) * dens * chromaEnv * (0.90 + 0.25 * upperMidBoost)
+                           + dropletBody * 2.2 * dens * radialSafe;
 
             half4 sR = composable.eval(clampCoord(refracted + dir * chromaPx, res));
             half4 sG = composable.eval(clampCoord(refracted, res));
@@ -223,30 +270,11 @@ private object Api33NameDropRenderEffect {
             );
             baseRgb = clamp(baseRgb, 0.0, 1.0);
 
-            // Organic fluid noise modulation (2-octave trig)
-            float nx = (fragCoord.x - origin.x) / max(res.x * 0.5, 1.0);
-            float ny = fragCoord.y / max(res.y, 1.0);
-            float fNoise = 0.5 + 0.5 * (
-                0.60 * sin(nx * 6.0 + p * 8.5 + ny * 4.0) +
-                0.40 * sin(nx * 11.0 - p * 12.0 + sin(ny * 7.0) * 1.4)
-            );
-
-            // Top-center magnetic ignition dome (0..450ms) -> smooth recoil into bezel
-            float ignite = smoothstep(0.0, 0.133, p);
-            float domeHold = 1.0 - smoothstep(0.38, 1.0, p);
-            float domeScale = mix(0.28, 1.0, ignite) * mix(0.35, 1.0, domeHold);
-            float coreR = max(res.x * 0.52 * domeScale, 1.0);
-            float nd = dist / coreR;
-            float domeBody = exp(-(nd * nd) * (1.55 - 0.35 * fNoise)) * ignite * domeHold;
-            float hotCore = exp(-(nd * nd) * 6.2) * smoothstep(0.0, 0.09, p) * (1.0 - smoothstep(0.22, 0.62, p));
-            float yDp = fragCoord.y / dens;
-            float topEdge = exp(-(yDp * yDp) / 14.0) * exp(-(nx * nx) * 1.2) * ignite * domeHold;
-
-            // Luminous specular ring + subtle cyan iridescent prism edge
-            float uRing = (signedD - 2.0 * dens) / max(11.0 * dens, 1.0);
-            float ringSpec = exp(-(uRing * uRing)) * waveGate * globalFade;
-            float uCyan = (signedD + 8.0 * dens) / max(18.0 * dens, 1.0);
-            float ringCyan = exp(-(uCyan * uCyan)) * waveGate * globalFade;
+            // Restrained translucent liquid sheen (~55-60% softer ring glow; zero thin neon ring)
+            float crestBand = exp(-(uBand * uBand) * 2.4) * waveGate;
+            float leadShift = (signedD - bandW * 0.08) / max(bandW * 0.28, 1.0);
+            float leadSheen = exp(-(leadShift * leadShift)) * waveGate;
+            float caustic = 0.82 + 0.18 * fNoise;
 
             float3 cWhite = float3(1.0, 1.0, 1.0);
             float3 cIce   = float3(0.933, 1.0, 0.976);
@@ -255,25 +283,27 @@ private object Api33NameDropRenderEffect {
             float3 cCyan  = float3(0.361, 0.882, 1.0);
             float3 cDeep  = float3(0.0, 0.580, 0.420);
 
-            float3 bloomCol = mix(cMint, cAqua, clamp(0.45 + 0.45 * fNoise, 0.0, 1.0));
-            float3 domeLight = bloomCol * (domeBody * 0.72) + cWhite * (hotCore * 0.92 + topEdge * 0.85);
-            float3 ringLight = mix(cAqua, cIce, 0.55) * (ringSpec * 0.95)
-                             + cCyan * (ringCyan * 0.46)
-                             + cMint * (waveEnv * waveGate * globalFade * 0.24);
-            float3 glow = clamp(domeLight + ringLight, 0.0, 1.0);
+            float3 dropletCol = mix(cMint, cAqua, clamp(0.55 + 0.35 * fNoise, 0.0, 1.0));
+            float3 domeLight  = dropletCol * (dropletBody * 0.62)
+                              + cIce * (hotCore * 0.45)
+                              + cWhite * (hotCore * 0.95 + topRim * 0.90);
+            float3 waveSheen  = (cIce * (crestBand * 0.24)
+                              + cCyan * (leadSheen * 0.13)
+                              + cMint * (waveEnv * waveGate * 0.08)) * caustic;
+            float3 glow = clamp(domeLight + waveSheen, 0.0, 1.0);
 
             float3 outRgb;
             if (iIsDark > 0.5) {
                 outRgb = 1.0 - (1.0 - baseRgb) * (1.0 - glow);
             } else {
-                float glowEnergy = clamp(domeBody * 0.42 + ringSpec * 0.62 + ringCyan * 0.34 + waveEnv * waveGate * globalFade * 0.16, 0.0, 0.78);
-                float3 lightTint = mix(cDeep, cCyan, clamp(ringCyan * 1.4, 0.0, 0.65));
-                lightTint = mix(lightTint, cAqua, clamp(domeBody * 0.55, 0.0, 0.50));
-                outRgb = mix(baseRgb, lightTint, glowEnergy * 0.58);
-                outRgb = mix(outRgb, cWhite, clamp(hotCore * 0.68 + ringSpec * 0.62 + topEdge * 0.58, 0.0, 0.88));
+                float glowEnergy = clamp(dropletBody * 0.44 + crestBand * 0.24 + leadSheen * 0.14 + waveEnv * waveGate * 0.06, 0.0, 0.62);
+                float3 lightTint = mix(cDeep, cCyan, clamp(leadSheen * 1.4, 0.0, 0.60));
+                lightTint = mix(lightTint, cAqua, clamp(dropletBody * 0.55, 0.0, 0.50));
+                outRgb = mix(baseRgb, lightTint, glowEnergy * 0.50);
+                outRgb = mix(outRgb, cWhite, clamp(hotCore * 0.78 + topRim * 0.65 + crestBand * 0.26, 0.0, 0.88));
             }
             outRgb = clamp(outRgb, 0.0, 1.0);
-            float outA = max(baseA, clamp(domeBody * 0.45 + ringSpec * 0.60, 0.0, 1.0));
+            float outA = max(baseA, clamp(dropletBody * 0.50 + hotCore * 0.70 + crestBand * 0.28, 0.0, 1.0));
             return half4(half3(outRgb * outA), half(outA));
         }
     """
@@ -429,75 +459,98 @@ private fun ReduceMotionFadeGlow(
     }
 }
 
+private fun smoothstepFloat(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
 @Composable
 private fun NameDropCanvasEruption(
     progress: Float,
     modifier: Modifier = Modifier
 ) {
+    val ice = Color(0xFFEEFFF9)
     val mint = Color(0xFF3DDC97)
     val aqua = Color(0xFF7FFFD4)
     val cyan = Color(0xFF5CE1FF)
-    val deep = Color(0xFF00A878)
 
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val p = progress.coerceIn(0f, 1f)
         val center = Offset(size.width * 0.5f, 0f)
-        val maxR = 1.35f * maxOf(size.width, size.height)
-        val wt = ((progress - 0.11f) / 0.64f).coerceIn(0f, 1f)
-        val ease = (1f - exp((-4.2f * wt).toDouble()).toFloat()) * 1.01523f
-        val globalFade = (1f - ((progress - 0.76f) / 0.24f).coerceIn(0f, 1f))
-        val domeHold = (1f - ((progress - 0.38f) / 0.62f).coerceIn(0f, 1f))
-        val ignite = (progress / 0.133f).coerceIn(0f, 1f)
+        val maxDim = maxOf(size.width, size.height)
 
-        // Top-edge luminous white -> aquamarine -> mint bloom
-        val coreRadius = size.width * (0.28f + 0.58f * ignite) * (0.4f + 0.6f * domeHold)
-        if (coreRadius > 0f && domeHold > 0.01f) {
-            drawCircle(
+        // Phase 1 (0.00 -> 0.18 swell, peak 0.16..0.22, clean decay by 0.60):
+        // Elliptical bezel-hugging white -> aqua -> mint droplet
+        val dropIn = smoothstepFloat(0f, 0.16f, p)
+        val hotIn = smoothstepFloat(0f, 0.075f, p)
+        val bloomOut = 1f - smoothstepFloat(0.22f, 0.60f, p)
+        val hotOut = 1f - smoothstepFloat(0.19f, 0.44f, p)
+        val swell = (0.26f + 0.74f * dropIn) * (0.32f + 0.68f * bloomOut)
+        val dropletAlpha = dropIn * bloomOut
+
+        if (dropletAlpha > 0.005f) {
+            val rx = (size.width * 0.46f * swell).coerceAtLeast(1f)
+            val ry = (minOf(92.dp.toPx(), size.height * 0.12f) * swell).coerceAtLeast(1f)
+            val hotAlpha = hotIn * hotOut
+            val scaleY = (ry / rx).coerceAtLeast(0.05f)
+            drawContext.canvas.save()
+            drawContext.canvas.translate(center.x, 0f)
+            drawContext.canvas.scale(1f, scaleY)
+            drawOval(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
-                        0f to Color.White.copy(alpha = 0.78f * domeHold * ignite),
-                        0.34f to aqua.copy(alpha = 0.52f * domeHold * ignite),
-                        0.68f to mint.copy(alpha = 0.24f * domeHold * ignite),
+                        0f to Color.White.copy(alpha = (0.86f * hotAlpha + 0.28f * dropletAlpha).coerceIn(0f, 1f)),
+                        0.32f to aqua.copy(alpha = (0.52f * dropletAlpha).coerceIn(0f, 1f)),
+                        0.68f to mint.copy(alpha = (0.20f * dropletAlpha).coerceIn(0f, 1f)),
                         1f to Color.Transparent
                     ),
-                    center = center,
-                    radius = coreRadius
+                    center = Offset.Zero,
+                    radius = rx
                 ),
-                radius = coreRadius,
-                center = center
+                topLeft = Offset(-rx, -rx),
+                size = Size(rx * 2f, rx * 2f)
             )
+            drawContext.canvas.restore()
         }
 
-        // Sweeping specular mint/cyan shockwave rings
-        if (wt > 0f) {
-            val baseR = ease * maxR
-            val offsets = floatArrayOf(0f, -8f, -18f)
-            val ringColors = arrayOf(Color.White, cyan, mint)
-            val alphaWeights = floatArrayOf(0.88f, 0.56f, 0.44f)
-            val strokeDps = floatArrayOf(3.2f, 4.2f, 5.2f)
-            for (i in offsets.indices) {
-                val r = baseR + offsets[i].dp.toPx()
-                if (r <= 4f) continue
-                val fade = (1f - wt * 0.85f) * globalFade
+        // Phase 2 (0.15 -> 0.78): wide soft translucent liquid wave band (~55% softer, no sonar rings)
+        val u = ((p - 0.15f) / 0.63f).coerceIn(0f, 1f)
+        val waveGate = smoothstepFloat(0f, 0.035f, u) * (1f - smoothstepFloat(0.68f, 1f, u))
+        if (waveGate > 0.005f) {
+            val inv = (1f - u).coerceIn(0f, 1f)
+            val inv2 = inv * inv
+            val ease = 1f - (inv2 * sqrt(inv) * 0.8f + inv2 * inv * 0.2f)
+            val waveR = (0.02f + 1.24f * ease) * maxDim
+            val bandW = (0.22f + 0.06f * ease) * maxDim
+
+            val shiftFactors = floatArrayOf(0.08f, 0f, -0.14f)
+            val outerFactors = floatArrayOf(0.28f, 0.30f, 0.36f)
+            val innerFactors = floatArrayOf(0.26f, 0.48f, 0.72f)
+            val bandColors = arrayOf(cyan, ice, mint)
+            val alphaWeights = floatArrayOf(0.13f, 0.24f, 0.09f)
+
+            for (i in shiftFactors.indices) {
+                val bandCenterR = waveR + bandW * shiftFactors[i]
+                val outerR = (bandCenterR + bandW * outerFactors[i]).coerceAtLeast(2f)
+                val innerStop = ((bandCenterR - bandW * innerFactors[i]) / outerR).coerceIn(0f, 0.94f)
+                val peakStop = (bandCenterR / outerR).coerceIn(innerStop + 0.01f, 0.98f)
+                val peakAlpha = (alphaWeights[i] * waveGate).coerceIn(0f, 1f)
                 drawCircle(
-                    color = ringColors[i].copy(alpha = (alphaWeights[i] * fade).coerceIn(0f, 1f)),
-                    radius = r,
-                    center = center,
-                    style = Stroke(width = (strokeDps[i] * (1f - wt * 0.55f)).dp.toPx())
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            innerStop to Color.Transparent,
+                            peakStop to bandColors[i].copy(alpha = peakAlpha),
+                            1f to Color.Transparent
+                        ),
+                        center = center,
+                        radius = outerR
+                    ),
+                    radius = outerR,
+                    center = center
                 )
             }
-            // Subtle top-to-bottom sheen fading smoothly
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        deep.copy(alpha = 0.18f * globalFade * domeHold),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.26f
-                ),
-                size = Size(size.width, size.height * 0.26f)
-            )
         }
     }
 }
@@ -506,8 +559,9 @@ private fun NameDropCanvasEruption(
  * Full-screen optical NameDrop wrapper applied around the root screen content.
  * - Idle: `renderEffect = null` (**0% GPU overhead**); optional slim `72dp` edge-hugging
  *   specular aurora when [standbyAurora] is true.
- * - Active tap (`0ms -> 1050ms`): API 33+ AGSL `RenderEffect` convex lens refraction,
- *   radial chromatic aberration (RGB split), organic top bloom, luminous cyan/mint shockwave,
+ * - Active tap (`0ms -> 1150ms`): API 33+ AGSL `RenderEffect` elliptical top droplet swell
+ *   (`0.00 -> 0.18`), slow wide asymmetric liquid wave sweep (`0.15 -> 0.78`) with boosted
+ *   upper-mid convex lens warp and RGB chromatic aberration, clean recoil (`0.78 -> 1.00`),
  *   and synchronized 3-stage pull/float/recoil screen motion.
  */
 @Composable
@@ -546,14 +600,14 @@ fun NameDropOpticalContainer(
                 }
                 launch {
                     pullYDp.snapTo(0f)
-                    pullYDp.animateTo(-5f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
-                    pullYDp.animateTo(-2f, tween(durationMillis = 580, easing = FastOutSlowInEasing))
+                    pullYDp.animateTo(-6f, tween(durationMillis = 195, easing = FastOutSlowInEasing))
+                    pullYDp.animateTo(-1.5f, tween(durationMillis = 702, easing = FastOutSlowInEasing))
                     pullYDp.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
                 }
                 launch {
                     scaleAnim.snapTo(1f)
-                    scaleAnim.animateTo(1.018f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
-                    scaleAnim.animateTo(1.008f, tween(durationMillis = 580, easing = FastOutSlowInEasing))
+                    scaleAnim.animateTo(1.018f, tween(durationMillis = 195, easing = FastOutSlowInEasing))
+                    scaleAnim.animateTo(1.005f, tween(durationMillis = 702, easing = FastOutSlowInEasing))
                     scaleAnim.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 360f))
                 }
             }
