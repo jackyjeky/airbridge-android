@@ -59,7 +59,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** IDE preview only: it never reaches the app's UI. */
 @Preview(showBackground = true, widthDp = 360, heightDp = 240)
@@ -83,7 +82,7 @@ private const val REDUCE_MOTION_DURATION_MS = 380
 private const val AURORA_CYCLE_MS = 2800
 
 /**
- * Slim bezel-hugging specular aurora rendered along the top 72dp edge while pairing
+ * Slim bezel-hugging specular aurora rendered along the top 80dp edge while pairing
  * is waiting for an NFC tap (API 33+ AGSL shader with Canvas fallback below API 33).
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -108,31 +107,30 @@ private object Api33StandbyAuroraShader {
             float wave = 0.5 + 0.5 * (0.62 * sin(nx * 5.0 + angle) + 0.38 * sin(nx * 9.0 - angle * 2.0));
             float breath = 0.72 + 0.28 * (0.5 + 0.5 * sin(angle));
 
-            // Layer 1: slim elliptical aurora tightly hugging top-center bezel (~56-72dp)
+            // Layer 1: soft ambient mint-emerald aurora hugging top-center bezel (~80dp)
             float yDip = ny * (1.0 - 0.14 * wave * horiz);
-            float auroraBody = exp(-yDip * 4.4) * (1.0 - smoothstep(0.68, 1.0, ny));
-            float aurora = auroraBody * horiz * (0.76 + 0.24 * wave) * breath;
+            float auroraBody = exp(-yDip * 2.85) * (1.0 - smoothstep(0.62, 1.0, ny));
+            float aurora = auroraBody * horiz * (0.78 + 0.22 * wave) * breath;
 
-            // Layer 2: crisp 2-4dp specular rim hairline along y = 0
+            // Layer 2: luminous mint-white rim across y = 0..24dp + crisp top-edge gleam
             float yDp = fragCoord.y / max(iDensity, 0.5);
-            float rimCore = exp(-(yDp * yDp) / 6.5);
-            float rimHoriz = exp(-(dx * dx) * 1.35);
-            float rim = rimCore * rimHoriz * (0.78 + 0.22 * wave) * breath;
+            float rimBand = exp(-(yDp * yDp) / 180.0) * exp(-(dx * dx) * 1.35) * (0.80 + 0.20 * wave) * breath;
+            float rimEdge = exp(-(yDp * yDp) / 18.0) * exp(-(dx * dx) * 1.15) * (0.82 + 0.18 * wave) * breath;
 
             float3 cIceWhite = float3(0.910, 1.0, 0.965);
             float3 cMint     = float3(0.239, 0.863, 0.592);
             float3 cEmerald  = float3(0.0, 0.659, 0.471);
 
-            float coreMix = clamp(exp(-yDip * 9.0) * 0.85 + rim * 0.95, 0.0, 1.0);
+            float coreMix = clamp(rimEdge * 0.85 + rimBand * 0.55 + exp(-yDip * 6.0) * 0.35, 0.0, 1.0);
             float3 auroraCol = mix(cMint, cIceWhite, coreMix);
             if (iIsDark < 0.5) {
-                auroraCol = mix(cEmerald, cMint, 0.55 + 0.45 * coreMix);
-                auroraCol = mix(auroraCol, cIceWhite, rim * 0.72);
+                auroraCol = mix(cEmerald, cMint, 0.50 + 0.50 * coreMix);
+                auroraCol = mix(auroraCol, cIceWhite, clamp(rimEdge * 0.65 + rimBand * 0.28, 0.0, 1.0));
             }
 
-            float darkScale = (iIsDark > 0.5) ? 1.0 : 0.78;
-            float alpha = clamp((aurora * 0.58 + rim * 0.82) * darkScale, 0.0, 0.92);
-            float3 rgb = clamp(auroraCol * (0.88 + 0.24 * rim), 0.0, 1.0);
+            float darkScale = (iIsDark > 0.5) ? 1.0 : 0.82;
+            float alpha = clamp((aurora * 0.28 + rimBand * 0.22 + rimEdge * 0.16) * darkScale, 0.0, 0.48);
+            float3 rgb = clamp(auroraCol * (0.95 + 0.15 * rimBand), 0.0, 1.0);
             return half4(half3(rgb * alpha), half(alpha));
         }
     """
@@ -199,18 +197,18 @@ private object Api33NameDropRenderEffect {
                 0.40 * sin(nx * 10.0 - p * 10.5 + sin(ny * 6.0) * 1.3)
             );
 
-            // Phase 1 (0.00 -> 0.18 swell, peak 0.16..0.22, clean decay < 0.65):
+            // Phase 1 (0.00 -> 0.18 prominent swell at top-center, clean decay < 0.60):
             // Flat elliptical bezel-hugging liquid droplet at top-center
-            float dropIn   = smoothstep(0.0, 0.16, p);
+            float dropIn   = smoothstep(0.0, 0.17, p);
             float hotIn    = smoothstep(0.0, 0.075, p);
-            float bloomOut = 1.0 - smoothstep(0.22, 0.60, p);
-            float hotOut   = 1.0 - smoothstep(0.19, 0.44, p);
-            float rimOut   = 1.0 - smoothstep(0.22, 0.62, p);
+            float bloomOut = 1.0 - smoothstep(0.22, 0.58, p);
+            float hotOut   = 1.0 - smoothstep(0.20, 0.44, p);
+            float rimOut   = 1.0 - smoothstep(0.22, 0.60, p);
 
-            float swellSize = mix(0.26, 1.0, dropIn) * mix(0.32, 1.0, bloomOut);
+            float swellSize = mix(0.26, 1.0, dropIn) * mix(0.30, 1.0, bloomOut);
             float rx = max(res.x * 0.46 * swellSize, 1.0);
-            float centerDip = 1.0 + 0.32 * exp(-(nx * nx) * 4.5) * dropIn * bloomOut;
-            float ryBase = min(68.0 * dens, res.y * 0.095);
+            float centerDip = 1.0 + 0.36 * exp(-(nx * nx) * 4.2) * dropIn * bloomOut;
+            float ryBase = min(74.0 * dens, res.y * 0.105);
             float ry = max(ryBase * swellSize * centerDip, 1.0);
 
             float fluidEdge = 1.0 + 0.10 * (fNoise - 0.5);
@@ -224,15 +222,13 @@ private object Api33NameDropRenderEffect {
             float yDp = fragCoord.y / dens;
             float topRim = exp(-(yDp * yDp) / 10.0) * exp(-(nx * nx) * (1.5 / max(swellSize, 0.35))) * hotIn * rimOut;
 
-            // Phase 2 (0.15 -> 0.78, ~725ms): slow wide asymmetric liquid wave sweep
-            // Approximates 1.0 - (1.0 - u)^2.6 without pow()
-            float u = clamp((p - 0.15) / 0.63, 0.0, 1.0);
-            float inv = clamp(1.0 - u, 0.0, 1.0);
-            float inv2 = inv * inv;
-            float inv26 = mix(inv2 * sqrt(max(inv, 0.0)), inv2 * inv, 0.2);
-            float ease = 1.0 - inv26;
+            // Phase 2 (0.16 -> 0.88): smooth liquid wave sweep across screen (~680-750ms visible)
+            float u = clamp((p - 0.16) / 0.72, 0.0, 1.0);
+            float s = u * u * (3.0 - 2.0 * u);
+            float q = 1.0 - (1.0 - u) * (1.0 - u);
+            float ease = mix(s, q, 0.25);
 
-            float waveR = mix(0.02 * maxDim, 1.26 * maxDim, ease);
+            float waveR = ease * 1.15 * maxDim;
             float bandW = mix(0.22, 0.28, ease) * maxDim;
             float signedD = dist - waveR;
             float sigmaFront = bandW * 0.26;
@@ -240,9 +236,9 @@ private object Api33NameDropRenderEffect {
             float sigma = (signedD >= 0.0) ? sigmaFront : sigmaBack;
             float uBand = signedD / max(sigma, 1.0);
             float waveEnv = exp(-(uBand * uBand));
-            float waveGate = smoothstep(0.0, 0.035, u) * (1.0 - smoothstep(0.68, 1.0, u));
+            float waveGate = smoothstep(0.0, 0.09, u) * (1.0 - smoothstep(0.76, 1.0, u));
 
-            // Convex lens warp (boosted in upper-mid screen) + RGB chromatic aberration
+            // Convex lens warp (boosted in upper-mid screen) + softened RGB chromatic aberration
             float radialSafe = smoothstep(0.0, 20.0 * dens, dist);
             float upperMidBoost = 1.0 + 0.42 * (1.0 - smoothstep(0.08, 0.72, dist / maxDim));
             float lensMagnify = uBand * exp(-(uBand * uBand) * 1.15);
@@ -251,9 +247,10 @@ private object Api33NameDropRenderEffect {
             float dropDisp = dropletBody * 11.0 * dens * radialSafe;
             float2 refracted = fragCoord - dir * (waveDisp + dropDisp);
 
-            float chromaEnv = exp(-(uBand * uBand) * 1.35) * waveGate;
-            float chromaPx = (4.2 + 2.6 * (1.0 - u)) * dens * chromaEnv * (0.90 + 0.25 * upperMidBoost)
-                           + dropletBody * 2.2 * dens * radialSafe;
+            float chromaEnv = exp(-(uBand * uBand) * 1.55) * waveGate;
+            float chromaScale = clamp(dens * 0.36, 0.75, 1.15);
+            float chromaPx = (2.4 + 0.85 * (1.0 - u)) * chromaScale * chromaEnv
+                           + dropletBody * 1.25 * chromaScale * radialSafe;
 
             half4 sR = composable.eval(clampCoord(refracted + dir * chromaPx, res));
             half4 sG = composable.eval(clampCoord(refracted, res));
@@ -346,15 +343,15 @@ private fun StandbyAuroraCanvas(
         val breath = 0.72f + 0.28f * (0.5f + 0.5f * sin(angle))
         val scale = if (isDark) 1f else 0.78f
 
-        // Layer 1: slim top-edge elliptical aurora (~56-72dp tall)
-        val bodyH = size.height * 0.92f
-        val bodyW = size.width * 0.86f
+        // Layer 1: soft ambient mint-emerald aurora hugging top-center bezel (~80dp)
+        val bodyH = size.height * 0.96f
+        val bodyW = size.width * 0.88f
         drawOval(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0f to ice.copy(alpha = 0.34f * breath * scale),
-                    0.38f to mint.copy(alpha = 0.30f * breath * scale),
-                    0.75f to deep.copy(alpha = 0.12f * breath * scale),
+                    0f to ice.copy(alpha = 0.28f * breath * scale),
+                    0.34f to mint.copy(alpha = 0.24f * breath * scale),
+                    0.72f to deep.copy(alpha = 0.10f * breath * scale),
                     1f to Color.Transparent
                 ),
                 center = Offset(driftX, 0f),
@@ -364,16 +361,33 @@ private fun StandbyAuroraCanvas(
             size = Size(bodyW, bodyH * 1.44f)
         )
 
-        // Layer 2: thin specular bezel rim hairline along y = 0
-        val rimW = size.width * 0.64f
-        val rimH = 3.5.dp.toPx()
+        // Layer 2: soft luminous mint-white band across y = 0..24dp
+        val bandW = size.width * 0.72f
+        val bandH = 24.dp.toPx().coerceAtMost(size.height * 0.45f)
+        drawOval(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to ice.copy(alpha = 0.44f * breath * scale),
+                    0.45f to mint.copy(alpha = 0.30f * breath * scale),
+                    1f to Color.Transparent
+                ),
+                center = Offset(driftX, 0f),
+                radius = bandW * 0.5f
+            ),
+            topLeft = Offset(driftX - bandW * 0.5f, -bandH),
+            size = Size(bandW, bandH * 2f)
+        )
+
+        // Layer 3: crisp subtle rim hairline along y = 0
+        val rimW = size.width * 0.62f
+        val rimH = 4.dp.toPx()
         drawRect(
             brush = Brush.horizontalGradient(
                 colorStops = arrayOf(
                     0f to Color.Transparent,
-                    0.28f to mint.copy(alpha = 0.58f * breath * scale),
-                    0.50f to ice.copy(alpha = 0.88f * breath * scale),
-                    0.72f to mint.copy(alpha = 0.58f * breath * scale),
+                    0.26f to mint.copy(alpha = 0.32f * breath * scale),
+                    0.50f to ice.copy(alpha = 0.46f * breath * scale),
+                    0.74f to mint.copy(alpha = 0.32f * breath * scale),
                     1f to Color.Transparent
                 ),
                 startX = driftX - rimW * 0.5f,
@@ -480,13 +494,13 @@ private fun NameDropCanvasEruption(
         val center = Offset(size.width * 0.5f, 0f)
         val maxDim = maxOf(size.width, size.height)
 
-        // Phase 1 (0.00 -> 0.18 swell, peak 0.16..0.22, clean decay by 0.60):
+        // Phase 1 (0.00 -> 0.18 swell, peak 0.17..0.22, clean decay by 0.58):
         // Elliptical bezel-hugging white -> aqua -> mint droplet
-        val dropIn = smoothstepFloat(0f, 0.16f, p)
+        val dropIn = smoothstepFloat(0f, 0.17f, p)
         val hotIn = smoothstepFloat(0f, 0.075f, p)
-        val bloomOut = 1f - smoothstepFloat(0.22f, 0.60f, p)
-        val hotOut = 1f - smoothstepFloat(0.19f, 0.44f, p)
-        val swell = (0.26f + 0.74f * dropIn) * (0.32f + 0.68f * bloomOut)
+        val bloomOut = 1f - smoothstepFloat(0.22f, 0.58f, p)
+        val hotOut = 1f - smoothstepFloat(0.20f, 0.44f, p)
+        val swell = (0.26f + 0.74f * dropIn) * (0.30f + 0.70f * bloomOut)
         val dropletAlpha = dropIn * bloomOut
 
         if (dropletAlpha > 0.005f) {
@@ -514,14 +528,14 @@ private fun NameDropCanvasEruption(
             drawContext.canvas.restore()
         }
 
-        // Phase 2 (0.15 -> 0.78): wide soft translucent liquid wave band (~55% softer, no sonar rings)
-        val u = ((p - 0.15f) / 0.63f).coerceIn(0f, 1f)
-        val waveGate = smoothstepFloat(0f, 0.035f, u) * (1f - smoothstepFloat(0.68f, 1f, u))
+        // Phase 2 (0.16 -> 0.88): smooth wide translucent liquid wave band (~55% softer, no sonar rings)
+        val u = ((p - 0.16f) / 0.72f).coerceIn(0f, 1f)
+        val waveGate = smoothstepFloat(0f, 0.09f, u) * (1f - smoothstepFloat(0.76f, 1f, u))
         if (waveGate > 0.005f) {
-            val inv = (1f - u).coerceIn(0f, 1f)
-            val inv2 = inv * inv
-            val ease = 1f - (inv2 * sqrt(inv) * 0.8f + inv2 * inv * 0.2f)
-            val waveR = (0.02f + 1.24f * ease) * maxDim
+            val s = u * u * (3f - 2f * u)
+            val q = 1f - (1f - u) * (1f - u)
+            val ease = s * 0.75f + q * 0.25f
+            val waveR = ease * 1.15f * maxDim
             val bandW = (0.22f + 0.06f * ease) * maxDim
 
             val shiftFactors = floatArrayOf(0.08f, 0f, -0.14f)
@@ -557,11 +571,11 @@ private fun NameDropCanvasEruption(
 
 /**
  * Full-screen optical NameDrop wrapper applied around the root screen content.
- * - Idle: `renderEffect = null` (**0% GPU overhead**); optional slim `72dp` edge-hugging
+ * - Idle: `renderEffect = null` (**0% GPU overhead**); optional slim `80dp` edge-hugging
  *   specular aurora when [standbyAurora] is true.
  * - Active tap (`0ms -> 1150ms`): API 33+ AGSL `RenderEffect` elliptical top droplet swell
- *   (`0.00 -> 0.18`), slow wide asymmetric liquid wave sweep (`0.15 -> 0.78`) with boosted
- *   upper-mid convex lens warp and RGB chromatic aberration, clean recoil (`0.78 -> 1.00`),
+ *   (`0.00 -> 0.18`), smooth wide asymmetric liquid wave sweep (`0.16 -> 0.88`, `maxR = 1.15`)
+ *   with boosted upper-mid convex lens warp and subtle RGB chromatic aberration, clean recoil,
  *   and synchronized 3-stage pull/float/recoil screen motion.
  */
 @Composable
@@ -600,14 +614,14 @@ fun NameDropOpticalContainer(
                 }
                 launch {
                     pullYDp.snapTo(0f)
-                    pullYDp.animateTo(-6f, tween(durationMillis = 195, easing = FastOutSlowInEasing))
-                    pullYDp.animateTo(-1.5f, tween(durationMillis = 702, easing = FastOutSlowInEasing))
+                    pullYDp.animateTo(-6f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
+                    pullYDp.animateTo(-1.5f, tween(durationMillis = 610, easing = FastOutSlowInEasing))
                     pullYDp.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
                 }
                 launch {
                     scaleAnim.snapTo(1f)
-                    scaleAnim.animateTo(1.018f, tween(durationMillis = 195, easing = FastOutSlowInEasing))
-                    scaleAnim.animateTo(1.005f, tween(durationMillis = 702, easing = FastOutSlowInEasing))
+                    scaleAnim.animateTo(1.018f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
+                    scaleAnim.animateTo(1.005f, tween(durationMillis = 610, easing = FastOutSlowInEasing))
                     scaleAnim.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 360f))
                 }
             }
@@ -660,7 +674,7 @@ fun NameDropOpticalContainer(
                 reduceMotion = reduceMotion,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(72.dp)
+                    .height(80.dp)
                     .align(Alignment.TopCenter)
             )
         }
@@ -718,7 +732,7 @@ fun NameDropEruptionOverlay(
                 reduceMotion = reduceMotion,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(72.dp)
+                    .height(80.dp)
                     .align(Alignment.TopCenter)
             )
         }

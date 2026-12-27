@@ -401,7 +401,7 @@ fun TransferFullView(
     val isSending = state.mode == TransferMode.SEND
     val headerTitle = when (state.phase) {
         TransferPhase.COMPLETED -> stringResource(R.string.transfer_complete_title)
-        TransferPhase.CANCELLED -> stringResource(R.string.session_closed_cancelled)
+        TransferPhase.CANCELLED -> ""
         TransferPhase.TIMEOUT -> stringResource(R.string.radar_timeout)
         TransferPhase.ERROR, TransferPhase.DECLINED -> stringResource(R.string.radar_failed)
         else -> if (isSending) {
@@ -451,15 +451,19 @@ fun TransferFullView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.size(48.dp))
-            Text(
-                text = headerTitle,
-                style = AbTheme.type.headline,
-                color = colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
-            )
+            if (headerTitle.isNotEmpty()) {
+                Text(
+                    text = headerTitle,
+                    style = AbTheme.type.headline,
+                    color = colors.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             AbCloseButton(
                 contentDescription = stringResource(R.string.close),
                 onClick = {
@@ -699,6 +703,9 @@ fun TransferFullView(
                         text = when {
                             state.phase == TransferPhase.ERROR -> state.statusMessage.ifBlank {
                                 stringResource(R.string.error_connection_lost)
+                            }
+                            state.phase == TransferPhase.CANCELLED -> state.statusMessage.ifBlank {
+                                stringResource(R.string.session_closed_cancelled)
                             }
                             else -> state.statusMessage.ifBlank { stringResource(R.string.radar_timeout) }
                         },
