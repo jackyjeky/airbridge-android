@@ -14,6 +14,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,7 +66,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +95,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -100,6 +106,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -332,8 +339,9 @@ fun MainScreen(
         ((scrollState.value / 1.dp.toPx() - 12f) / 34f).coerceIn(0f, 1f)
     }
 
+    val showPairingSheet = isPairingPhase && !approvalVisible
     val homeTargetScale = when {
-        reduceMotion || !isPairingPhase -> 1f
+        reduceMotion || !showPairingSheet -> 1f
         pairingDetent == PairingDetent.FULL -> 0.91f
         else -> 0.93f
     }
@@ -343,7 +351,7 @@ fun MainScreen(
         label = "home-bg-scale"
     )
     val rawScrimAlpha by animateFloatAsState(
-        targetValue = if (isPairingPhase) 1f else 0f,
+        targetValue = if (isPairingPhase || approvalVisible) 1f else 0f,
         animationSpec = AirBridgeMotion.smooth(reduceMotion),
         label = "pairing-scrim"
     )
@@ -667,7 +675,7 @@ fun MainScreen(
             }
 
             // Scrim + 3-Detent Inset Floating Half-Sheet during Pairing
-            if (isPairingPhase) {
+            if (isPairingPhase || approvalVisible) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -675,9 +683,24 @@ fun MainScreen(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            enabled = !approvalVisible,
                             onClick = { closeSessionConfirm = true }
                         )
                 )
+            }
+            AnimatedVisibility(
+                visible = showPairingSheet,
+                enter = if (reduceMotion) {
+                    fadeIn(tween(120))
+                } else {
+                    fadeIn(tween(180)) + slideInVertically { it / 3 }
+                },
+                exit = if (reduceMotion) {
+                    fadeOut(tween(100))
+                } else {
+                    fadeOut(tween(140)) + slideOutVertically { it / 3 }
+                }
+            ) {
                 PairingInsetSheet(
                     state = state,
                     detent = pairingDetent,
@@ -700,7 +723,7 @@ fun MainScreen(
                     onOpenAppSettings = onOpenAppSettings,
                     nfcConfirmed = nfcConfirmed
                 )
-                }
+            }
             }
         }
 
@@ -926,8 +949,14 @@ private fun ModeStatusGlassPill(
     onOpenPinSettings: () -> Unit
 ) {
     val colors = AbTheme.colors
+    val isDark = AbTheme.isDark
     val reduceMotion = AbTheme.accessibility.reduceMotion
+    val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
+    var pillWidthPx by remember { mutableIntStateOf(0) }
+    val menuWidth = 288.dp
+    val pillWidthDp = with(density) { pillWidthPx.toDp() }
+    val centerOffsetX = if (pillWidthPx > 0) (pillWidthDp - menuWidth) / 2 else 0.dp
     val statusText = when {
         selectedMode == NetworkChoice.FORCE_HOTSPOT -> stringResource(R.string.pill_ready_offline_5g)
         isOnLocalWifi -> stringResource(R.string.pill_ready_lan)
@@ -939,6 +968,7 @@ private fun ModeStatusGlassPill(
             Row(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
+                    .onSizeChanged { pillWidthPx = it.width }
                     .abTonalSurface(shape = CircleShape, fill = colors.surface)
                     .animateContentSize(
                         animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 420f)
@@ -973,52 +1003,35 @@ private fun ModeStatusGlassPill(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                shape = SquircleShape(AbRadius.md),
-                containerColor = colors.surface.copy(alpha = 0.97f),
-                shadowElevation = 8.dp
+                modifier = Modifier.width(menuWidth),
+                offset = DpOffset(x = centerOffsetX, y = 8.dp),
+                shape = SquircleShape(18.dp),
+                containerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+                tonalElevation = 0.dp,
+                shadowElevation = 18.dp,
+                border = BorderStroke(
+                    width = 0.5.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+                )
             ) {
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(
-                                stringResource(R.string.mode_menu_lan),
-                                style = AbTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.label
-                            )
-                            Text(
-                                stringResource(R.string.mode_menu_lan_sub),
-                                style = AbTheme.type.footnote,
-                                color = colors.label2
-                            )
-                        }
-                    },
-                    trailingIcon = if (selectedMode == NetworkChoice.AUTO) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.accent) }
-                    } else null,
+                ModeMenuOptionRow(
+                    title = stringResource(R.string.mode_menu_lan),
+                    subtitle = stringResource(R.string.mode_menu_lan_sub),
+                    selected = selectedMode == NetworkChoice.AUTO,
                     onClick = {
                         expanded = false
                         onSelectMode(NetworkChoice.AUTO)
                     }
                 )
-                HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(
-                                stringResource(R.string.mode_menu_offline_5g),
-                                style = AbTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.label
-                            )
-                            Text(
-                                stringResource(R.string.mode_menu_offline_5g_sub),
-                                style = AbTheme.type.footnote,
-                                color = colors.label2
-                            )
-                        }
-                    },
-                    trailingIcon = if (selectedMode == NetworkChoice.FORCE_HOTSPOT) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.accent) }
-                    } else null,
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    thickness = 0.5.dp,
+                    color = colors.separator
+                )
+                ModeMenuOptionRow(
+                    title = stringResource(R.string.mode_menu_offline_5g),
+                    subtitle = stringResource(R.string.mode_menu_offline_5g_sub),
+                    selected = selectedMode == NetworkChoice.FORCE_HOTSPOT,
                     onClick = {
                         expanded = false
                         onSelectMode(NetworkChoice.FORCE_HOTSPOT)
@@ -1048,6 +1061,51 @@ private fun ModeStatusGlassPill(
                     text = stringResource(R.string.pin_on_chip),
                     style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium),
                     color = colors.accent
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeMenuOptionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = AbTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = AbTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.label
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = AbTheme.type.footnote.copy(lineHeight = 17.sp),
+                color = colors.label2
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier.size(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
