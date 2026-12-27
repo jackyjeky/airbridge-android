@@ -399,10 +399,16 @@ fun TransferFullView(
     val reduceMotion = AbTheme.accessibility.reduceMotion
 
     val isSending = state.mode == TransferMode.SEND
-    val headerTitle = if (isSending) {
-        stringResource(R.string.transfer_sending_to, state.peerDeviceName)
-    } else {
-        stringResource(R.string.transfer_receiving_from, state.peerDeviceName)
+    val headerTitle = when (state.phase) {
+        TransferPhase.COMPLETED -> stringResource(R.string.transfer_complete_title)
+        TransferPhase.CANCELLED -> stringResource(R.string.session_closed_cancelled)
+        TransferPhase.TIMEOUT -> stringResource(R.string.radar_timeout)
+        TransferPhase.ERROR, TransferPhase.DECLINED -> stringResource(R.string.radar_failed)
+        else -> if (isSending) {
+            stringResource(R.string.transfer_sending_to, state.peerDeviceName)
+        } else {
+            stringResource(R.string.transfer_receiving_from, state.peerDeviceName)
+        }
     }
 
     // TalkBack milestone announcements every 25%
@@ -1466,8 +1472,10 @@ fun ActiveSessionPanel(
                 Spacer(Modifier.height(24.dp))
             }
 
-            // Shared Wi-Fi security notice
-            if (state.isSharedWifiNetwork && state.phase == TransferPhase.WAITING_CONNECTION) {
+            // Shared Wi-Fi security notice (only when on shared Wi-Fi and PIN is off)
+            if (state.isSharedWifiNetwork && !state.isUsingHotspot && !state.pinRequired &&
+                state.phase == TransferPhase.WAITING_CONNECTION
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

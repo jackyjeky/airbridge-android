@@ -11,11 +11,9 @@ import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -141,11 +139,10 @@ import com.airbridge.local.ui.components.AirBridgeMotion
 import com.airbridge.local.ui.components.AirDropDeviceBeacon
 import com.airbridge.local.ui.components.DeadCenterDeviceNameRow
 import com.airbridge.local.ui.components.IncomingApprovalDialog
-import com.airbridge.local.ui.components.NameDropEruptionOverlay
+import com.airbridge.local.ui.components.NameDropOpticalContainer
 import com.airbridge.local.ui.components.PairingDetent
 import com.airbridge.local.ui.components.PairingInsetSheet
 import com.airbridge.local.ui.components.SquircleShape
-import com.airbridge.local.ui.components.StaggeredNfcWaveIcon
 import com.airbridge.local.ui.components.TransferFullView
 import com.airbridge.local.ui.components.abGlassSurface
 import com.airbridge.local.ui.components.abTonalSurface
@@ -225,7 +222,6 @@ fun MainScreen(
 
     var nfcEruptionTrigger by remember { mutableLongStateOf(0L) }
     var nfcConfirmed by remember { mutableStateOf(false) }
-    val nfcMicroPulse = remember { Animatable(1f) }
 
     val isPairingPhase = state.phase == TransferPhase.STARTING ||
         state.phase == TransferPhase.WAITING_CONNECTION ||
@@ -251,16 +247,6 @@ fun MainScreen(
                     nfcEruptionTrigger = event.atMs
                     nfcConfirmed = false
                     AbHaptics.nfcCrescendo(context, view)
-                    if (!reduceMotion) {
-                        scope.launch {
-                            nfcMicroPulse.snapTo(1f)
-                            nfcMicroPulse.animateTo(1.015f, tween(durationMillis = 110))
-                            nfcMicroPulse.animateTo(
-                                targetValue = 1f,
-                                animationSpec = spring(dampingRatio = 0.75f, stiffness = 380f)
-                            )
-                        }
-                    }
                     if (event.isTest) {
                         scope.launch {
                             delay(550)
@@ -369,14 +355,14 @@ fun MainScreen(
         )
     }
 
-    Box(
+    NameDropOpticalContainer(
+        eruptionTrigger = nfcEruptionTrigger,
+        standbyAurora = isPairingPhase && nfcReady &&
+            state.phase == TransferPhase.WAITING_CONNECTION &&
+            !state.peerConnected,
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
-            .graphicsLayer {
-                scaleX = nfcMicroPulse.value
-                scaleY = nfcMicroPulse.value
-            }
     ) {
         if (isTransferPhase) {
             // Active transfer / completed / error: zero blur overhead.
@@ -681,15 +667,6 @@ fun MainScreen(
                 )
             }
         }
-
-        // Fullscreen non-intercepting NameDrop top-edge light eruption overlay
-        NameDropEruptionOverlay(
-            eruptionTrigger = nfcEruptionTrigger,
-            nfcReady = isPairingPhase && nfcReady &&
-                state.phase == TransferPhase.WAITING_CONNECTION &&
-                !state.peerConnected,
-            modifier = Modifier.fillMaxSize()
-        )
     }
 
     val backAction = BackNavigator.resolve(
@@ -831,6 +808,13 @@ fun MainScreen(
             hotspotBand = state.activeHotspotBand,
             hotspotMode = state.activeHotspotMode,
             fiveGhzSupported = fiveGhzSupported,
+            onTestNfcAnimation = {
+                diagnosticsOpen = false
+                scope.launch {
+                    delay(160)
+                    ActiveNfcSession.triggerTestAnimation()
+                }
+            },
             onClose = { diagnosticsOpen = false }
         )
     }
@@ -1734,12 +1718,12 @@ private fun DiagnosticsSheet(
     hotspotBand: HotspotBandPreference,
     hotspotMode: String,
     fiveGhzSupported: Boolean,
+    onTestNfcAnimation: () -> Unit,
     onClose: () -> Unit
 ) {
     val colors = AbTheme.colors
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val view = LocalView.current
     val adapter = remember(context) { NfcSupport.adapter(context) }
     val batteryIgnored = remember(context) {
         runCatching {
@@ -1795,11 +1779,7 @@ private fun DiagnosticsSheet(
     }
     var simulation by remember { mutableStateOf<SimulationResult?>(null) }
     var events by remember { mutableStateOf(InMemoryNfcDiagnostics.snapshot()) }
-    var previewTrigger by remember { mutableLongStateOf(0L) }
-    var previewVisible by remember { mutableStateOf(false) }
-    var previewConfirmed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    val diagScope = rememberCoroutineScope()
 
     val hotspotRows = listOf(
         "Hotspot band" to bandLabel(hotspotBand),
@@ -1892,16 +1872,7 @@ private fun DiagnosticsSheet(
             }
             Spacer(Modifier.height(8.dp))
             Button(
-                onClick = {
-                    previewVisible = true
-                    previewConfirmed = false
-                    previewTrigger = SystemClock.elapsedRealtime()
-                    ActiveNfcSession.triggerTestAnimation()
-                    diagScope.launch {
-                        delay(550)
-                        previewConfirmed = true
-                    }
-                },
+                onClick = onTestNfcAnimation,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = CircleShape,
                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
@@ -1944,47 +1915,6 @@ private fun DiagnosticsSheet(
                             Text(step.label, style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium), color = colors.label)
                             Text(step.detail, style = AbTheme.type.footnote, color = colors.label2)
                         }
-                    }
-                }
-            }
-
-            if (previewVisible) {
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(132.dp)
-                        .clip(SquircleShape(AbRadius.md))
-                        .background(colors.bg)
-                ) {
-                    NameDropEruptionOverlay(
-                        eruptionTrigger = previewTrigger,
-                        nfcReady = true,
-                        modifier = Modifier.matchParentSize()
-                    )
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 14.dp, start = 12.dp, end = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StaggeredNfcWaveIcon(
-                            active = true,
-                            confirmed = previewConfirmed,
-                            size = 20.dp
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (previewConfirmed) {
-                                stringResource(R.string.nfc_iphone_detected)
-                            } else {
-                                stringResource(R.string.pairing_nfc_hint)
-                            },
-                            style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium),
-                            color = if (previewConfirmed) colors.accent else colors.label2,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
             }

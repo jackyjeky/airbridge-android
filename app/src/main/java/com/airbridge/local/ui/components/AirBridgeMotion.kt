@@ -84,64 +84,81 @@ object AbHaptics {
     }
 
     /**
-     * NameDrop-style crescendo haptic (bzzzz... DUP!) harmonized with the top-edge light wave.
-     * Falls back cleanly to [confirm] on older Android versions or motors without primitives.
+     * NameDrop-style crescendo haptic choreography (bzzzzz-DUP!) harmonized with the
+     * 140ms optical wave launch and mid-screen echo. Falls back to an amplitude waveform
+     * or [confirm] when hardware primitives are unavailable.
      */
     fun nfcCrescendo(context: Context, view: View) {
-        val played = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching {
-                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-                } else {
-                    @Suppress("DEPRECATION")
-                    context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                }
-                if (vibrator == null || !vibrator.hasVibrator()) return@runCatching false
+        val played = runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return@runCatching false
 
-                val effect = when {
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        vibrator.areAllPrimitivesSupported(
-                            VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
-                            VibrationEffect.Composition.PRIMITIVE_THUD
-                        ) -> {
-                        VibrationEffect.startComposition()
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.72f)
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 35)
-                            .compose()
+            val effect: VibrationEffect? = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    vibrator.areAllPrimitivesSupported(
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                        VibrationEffect.Composition.PRIMITIVE_THUD,
+                        VibrationEffect.Composition.PRIMITIVE_CLICK
+                    ) -> {
+                    // 0–130ms accelerating crescendo -> ~140ms wave launch thud/click -> ~260ms echo
+                    VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.25f, 0)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f, 36)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.70f, 30)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.95f, 22)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 16)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f, 15)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 95)
+                        .compose()
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    vibrator.areAllPrimitivesSupported(
+                        VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
+                        VibrationEffect.Composition.PRIMITIVE_THUD,
+                        VibrationEffect.Composition.PRIMITIVE_CLICK
+                    ) -> {
+                    val comp = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.85f, 0)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 15)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.85f, 15)
+                    if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
+                        comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.30f, 95)
                     }
+                    comp.compose()
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                     vibrator.areAllPrimitivesSupported(
                         VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
                         VibrationEffect.Composition.PRIMITIVE_CLICK
                     ) -> {
-                        VibrationEffect.startComposition()
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.70f)
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 40)
-                            .compose()
-                    }
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        vibrator.areAllPrimitivesSupported(
-                            VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
-                            VibrationEffect.Composition.PRIMITIVE_CLICK
-                        ) -> {
-                        VibrationEffect.startComposition()
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.25f)
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f, 85)
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.70f, 85)
-                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 85)
-                            .compose()
-                    }
-                    else -> null
+                    VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.80f, 0)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f, 20)
+                        .compose()
                 }
-                if (effect != null) {
-                    vibrator.vibrate(effect)
-                    true
-                } else {
-                    false
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    vibrator.hasAmplitudeControl() -> {
+                    VibrationEffect.createWaveform(
+                        longArrayOf(0L, 18L, 28L, 22L, 22L, 26L, 16L, 36L, 15L, 16L, 95L, 18L),
+                        intArrayOf(0, 64, 0, 115, 0, 180, 0, 255, 0, 215, 0, 75),
+                        -1
+                    )
                 }
-            }.getOrDefault(false)
-        } else {
-            false
-        }
+                else -> null
+            }
+
+            if (effect != null) {
+                vibrator.vibrate(effect)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
         if (!played) confirm(view)
     }
 }

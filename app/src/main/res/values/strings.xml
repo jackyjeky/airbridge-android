@@ -323,4 +323,5 @@
     <string name="transfer_status_sent">Sent</string>
     <string name="transfer_status_received">Received</string>
     <string name="test_nfc_animation">Test NFC Animation</string>
+    <string name="transfer_complete_title">Transfer Complete</string>
 </resources>
