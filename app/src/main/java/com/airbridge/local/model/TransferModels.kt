@@ -106,7 +106,15 @@ data class TransferUiState(
     /** Estimated time left, hidden while it would only jump around. */
     val etaText: String? = null,
     /** The receive mode the tile started, when one did. */
-    val receiveVisibility: ReceiveVisibility? = null
+    val receiveVisibility: ReceiveVisibility? = null,
+    /** Pre-session mode selected from the Home status pill menu (defaults to AUTO = Same Network). */
+    val preferredNetworkChoice: NetworkChoice = NetworkChoice.AUTO,
+    /** Latest unique bytes delivered per file ID for active-row circular progress rings. */
+    val fileProgressBytes: Map<String, Long> = emptyMap(),
+    /** IDs of files completely delivered in the current run. */
+    val finishedFileIds: Set<String> = emptySet(),
+    /** Elapsed milliseconds since the current transfer started (ETA stays hidden for first 2s). */
+    val transferElapsedMs: Long = 0L
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {

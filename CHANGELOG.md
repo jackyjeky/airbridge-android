@@ -2,6 +2,27 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.5.0] - 2026-12-27
+
+### Added
+- **AirBridge Design v1.3 Overhaul (Android Compose & Safari Web Receiver):**
+  - Inter OFL v4.1 static font family (4 weights with `tnum` tabular numerals), `graphics-shapes` continuous `SquircleShape`, Haze `1.2.1` L2/L3 liquid glass surfaces with solid fallback for Android `< 12` and Reduce Transparency, and Reduce Motion toggles in Settings.
+  - AirDrop-style Home hero (`AirDropDeviceBeacon` with dual pulsing halos, optically centered `DeadCenterDeviceNameRow` retaining 5× tap Self Diagnostics, tonal History/Settings buttons, and thumb-zone `Send`/`Receive` capsule CTAs).
+  - **Optical NameDrop NFC Eruption & Haptics (`NfcTapGlowOverlay.kt`, `AirBridgeMotion.kt`):** non-blocking 3-phase HCE feedback bus (`TapStarted` / `PayloadServed`), bezel-hugging `Api33StandbyAuroraShader` rendered above the Connect scrim, full-screen API 33+ AGSL `RenderEffect` convex lens warp + subtle RGB chromatic aberration + `1150ms` liquid droplet & wave sweep, synchronized `~170ms` crescendo haptic choreography (`PRIMITIVE_LOW_TICK` → `PRIMITIVE_THUD`/`CLICK`), and `Test NFC Animation` in Self Diagnostics (auto-closes Diagnostics sheet first).
+  - **AirDrop 1:1 Dynamic Island Capsules (`AirDropCapsules.kt`):** top-edge `AirDropApprovalCapsule` (thumbnail/icon preview, `Decline`/`Accept` pills) replacing centered approval dialogs, and top-edge `MiniTransferCapsule` triggered via the new top-left minimize button during active transfers with live tabular speed/`%` and `32.dp` circular progress ring + stop action.
+  - **AirDrop PIN Code Typography:** replaced the green `PIN:` pill inside `Connect` with a crisp centered `PIN CODE` / `KODE PIN` label and wide-spaced bold tabular 4-digit code above the QR.
+  - **Pure-Kotlin Geometry Guard:** added `PairingSheetGeometry` + unit tests (`PairingSheetGeometryTest`) clamping `expandProgress`, padding, corner radii, and scrim alpha against spring overshoot and non-finite inputs.
+  - **Safari Web Receiver v1.3 (`index.html`):** optical-centered `100dvh` Waiting for Approval screen with zero ghost boxes, breathing AirDrop avatar ring, compact header (`AirBridge` + `● Local Wi-Fi` / `● Wi-Fi Lokal`) + bottom privacy note, 3-column edge-to-edge photo grid, sticky frosted header, separate dock capsules, Shared-Element Hero Lightbox with spring swipe-down, and preserved `Motion Photo` + `AirBridgeLivePhoto` iCloud Shortcut bridge.
+
+### Changed
+- **iOS `UIMenu`-Style Network Selector (`MainScreen.kt`):** centered `288.dp` opaque dropdown menu offset `8.dp` below the mode pill with flexible-height option rows, `16.dp`/`12.dp` padding, `4.dp` title/subtitle spacing, hairline rim & divider, and soft elevation so underlying content never bleeds through.
+- **Approval Backdrop Polish:** holds/hides the `Connect` inset sheet smoothly while the top-edge `AirDropApprovalCapsule` is visible so no awkward empty `Connect` + `×` card appears underneath.
+- **Transfer Screen Headers & Warnings:** hid redundant shared Wi-Fi PIN warning banner when PIN is active or Hotspot is used; updated completed transfer header to `Transfer Complete` / `Transfer Selesai`; cleared duplicate `Session cancelled` top-bar title.
+
+### Fixed
+- **Crash on `Network details` expansion:** replaced underdamped `spring(0.86f, 380f)` on `PairingInsetSheet` `expandProgress` with critically damped `Spring.DampingRatioNoBouncy` and clamped `outerInset`, radii, and `StepSegmentedTab` dimensions to `>= 0.dp` alongside `SquircleShape.createOutline` safety guards.
+- **Stale NFC checkmark flash:** tracked and reset `ActiveNfcSession.nfcConfirmed: StateFlow<Boolean>` across `setUrl()`, `clear()`, `notifyTapStarted()`, `triggerTestAnimation()`, and session changes; keyed local NFC state in `ActiveSessionPanel` to `state.sessionToken`.
+
 ## [2.4.0] - 2026-12-26
 
 ### Changed

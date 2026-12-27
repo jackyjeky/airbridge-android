@@ -9,7 +9,9 @@ package com.airbridge.local.nfc
  */
 class Type4TagSession(
     /** Called once when a reader has read the whole NDEF file. */
-    private val onNdefReadComplete: () -> Unit = {}
+    private val onNdefReadComplete: () -> Unit = {},
+    /** Called once per tap when a reader selects our NDEF AID (v1.0 or v2.0). */
+    private val onNdefTapStarted: () -> Unit = {}
 ) {
 
     enum class Selected { NONE, CC, NDEF }
@@ -30,10 +32,14 @@ class Type4TagSession(
     /** The whole NDEF file was read since the last reset. */
     private var ndefReadCompleted = false
 
+    /** SELECT AID succeeded since the last reset. */
+    private var tapStartedReported = false
+
     fun reset() {
         selected = Selected.NONE
         aidVersion = null
         ndefReadCompleted = false
+        tapStartedReported = false
     }
 
     /**
@@ -74,6 +80,10 @@ class Type4TagSession(
             } ?: return SW_NOT_FOUND
             selected = Selected.NONE
             aidVersion = version
+            if (!tapStartedReported) {
+                tapStartedReported = true
+                onNdefTapStarted()
+            }
             return SW_OK
         }
         if (p1 == 0x00 && (p2 == 0x0C || p2 == 0x00) && data.size == 2 && data[0] == 0xE1.toByte()) {

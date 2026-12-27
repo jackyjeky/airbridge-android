@@ -152,6 +152,11 @@ object TransferController : ServerCallbacks {
         )
     }
 
+    /** Selects the default mode used when starting the next session (Same Network or Offline 5 GHz). */
+    fun setPreferredNetworkChoice(choice: NetworkChoice) {
+        _uiState.update { it.copy(preferredNetworkChoice = choice) }
+    }
+
     fun startSendSession(context: Context, uris: List<Uri>) {
         val appCtx = context.applicationContext
         appContext = appCtx
@@ -169,29 +174,34 @@ object TransferController : ServerCallbacks {
                 return@launchBoot
             }
 
+            val choice = _uiState.value.preferredNetworkChoice
             val (token, pinRequired, pin) = freshSession(appCtx)
             _uiState.update {
                 it.copy(
                     mode = TransferMode.SEND,
-                    networkChoice = NetworkChoice.AUTO,
+                    networkChoice = choice,
                     phase = TransferPhase.STARTING,
                     filesToSend = resolved,
                     totalBytes = resolved.sumOf { f -> f.size },
                     bytesTransferred = 0L,
                     speedBytesPerSec = 0L,
+                    etaText = null,
+                    fileProgressBytes = emptyMap(),
+                    finishedFileIds = emptySet(),
+                    transferElapsedMs = 0L,
                     pendingApproval = null,
                     errorMessage = null,
                     peerConnected = false,
                     senderApprovalGranted = false,
                     canReturnToWifi = false,
-                    manualHotspotOverride = false,
+                    manualHotspotOverride = choice == NetworkChoice.FORCE_HOTSPOT,
                     sessionToken = token,
                     pinRequired = pinRequired,
                     sessionPin = pin,
                     statusMessage = text(R.string.preparing_server)
                 )
             }
-            bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
+            bootNetworkAndServer(appCtx, choice)
         }
     }
 
@@ -201,23 +211,28 @@ object TransferController : ServerCallbacks {
         launchBoot {
             stopInternal(appCtx, resetToIdle = false)
             unscannedTimeoutMs = visibility?.let { ReceiveVisibility.timeoutMs(it) } ?: UNSCANNED_TIMEOUT_MS
+            val choice = _uiState.value.preferredNetworkChoice
             val (token, pinRequired, pin) = freshSession(appCtx, visibility)
             _uiState.update {
                 it.copy(
                     mode = TransferMode.RECEIVE,
-                    networkChoice = NetworkChoice.AUTO,
+                    networkChoice = choice,
                     phase = TransferPhase.STARTING,
                     filesToSend = emptyList(),
                     receivedCount = 0,
                     totalBytes = 0L,
                     bytesTransferred = 0L,
                     speedBytesPerSec = 0L,
+                    etaText = null,
+                    fileProgressBytes = emptyMap(),
+                    finishedFileIds = emptySet(),
+                    transferElapsedMs = 0L,
                     pendingApproval = null,
                     errorMessage = null,
                     peerConnected = false,
                     senderApprovalGranted = false,
                     canReturnToWifi = false,
-                    manualHotspotOverride = false,
+                    manualHotspotOverride = choice == NetworkChoice.FORCE_HOTSPOT,
                     sessionToken = token,
                     pinRequired = pinRequired,
                     sessionPin = pin,
@@ -225,7 +240,7 @@ object TransferController : ServerCallbacks {
                     statusMessage = text(R.string.starting_receive)
                 )
             }
-            bootNetworkAndServer(appCtx, NetworkChoice.AUTO)
+            bootNetworkAndServer(appCtx, choice)
         }
     }
 
@@ -777,8 +792,13 @@ object TransferController : ServerCallbacks {
         if (resetToIdle) {
             // Every partial upload goes when the user ends the session.
             appContext?.let { PartialUploads.clear(it) }
-            // Everything goes back to the defaults: AUTO, no override, no peer.
-            _uiState.update { TransferUiState(deviceName = it.deviceName) }
+            // Everything goes back to the defaults while preserving the user's mode choice.
+            _uiState.update {
+                TransferUiState(
+                    deviceName = it.deviceName,
+                    preferredNetworkChoice = it.preferredNetworkChoice
+                )
+            }
         }
         syncTile()
     }
@@ -871,12 +891,17 @@ object TransferController : ServerCallbacks {
         }
         // Keep the highest known mark so a parallel Range request never resets progress.
         fileProgress[id] = maxOf(fileProgress[id] ?: 0L, downloads.coveredBytes(id, size), startOffset)
+        val elapsed = (System.currentTimeMillis() - transferStartMs).coerceAtLeast(0L)
         _uiState.update {
             it.copy(
                 phase = TransferPhase.TRANSFERRING,
                 totalBytes = batchTotalBytes,
                 bytesTransferred = fileProgress.values.sum(),
                 speedBytesPerSec = 0L,
+                etaText = null,
+                fileProgressBytes = fileProgress.toMap(),
+                finishedFileIds = downloads.finishedIds(),
+                transferElapsedMs = elapsed,
                 currentFileName = fileName,
                 statusMessage = if (startOffset > 0L) {
                     text(
@@ -901,18 +926,26 @@ object TransferController : ServerCallbacks {
         bytesCounter.set(sent)
         val now = System.currentTimeMillis()
         if (uiThrottle.shouldEmit(now, deltaBytes)) {
-            val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
+            val elapsedMs = (now - transferStartMs).coerceAtLeast(0L)
+            val elapsedSec = (elapsedMs.coerceAtLeast(100L)) / 1000.0
             val speed = (sent / elapsedSec).toLong()
-            TransferMetrics.sample(speed, now - transferStartMs, sent)
+            TransferMetrics.sample(speed, elapsedMs, sent)
             emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
             val total = if (batchMode) batchTotalBytes else _uiState.value.totalBytes
-            val eta = etaText(Eta.estimate((total - sent).coerceAtLeast(0L), emaSpeed))
+            val eta = if (elapsedMs >= 2000L) {
+                etaText(Eta.estimate((total - sent).coerceAtLeast(0L), emaSpeed))
+            } else {
+                null
+            }
             _uiState.update {
                 it.copy(
                     bytesTransferred = if (it.totalBytes > 0L) sent.coerceAtMost(it.totalBytes) else sent,
                     totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
                     speedBytesPerSec = speed,
-                    etaText = eta
+                    etaText = eta,
+                    fileProgressBytes = fileProgress.toMap(),
+                    finishedFileIds = downloads.finishedIds(),
+                    transferElapsedMs = elapsedMs
                 )
             }
         }
@@ -935,6 +968,8 @@ object TransferController : ServerCallbacks {
         val coveredBytes = downloads.coveredBytes(id, totalSize)
         fileProgress[id] = coveredBytes
         bytesCounter.set(fileProgress.values.sum())
+        val progressSnapshot = fileProgress.toMap()
+        val finishedSnapshot = downloads.finishedIds()
         val reason = when {
             complete -> "OK"
             failure != null -> failure
@@ -952,6 +987,8 @@ object TransferController : ServerCallbacks {
                 _uiState.update {
                     it.copy(
                         phase = TransferPhase.TRANSFERRING,
+                        fileProgressBytes = progressSnapshot,
+                        finishedFileIds = finishedSnapshot,
                         statusMessage = if (coveredBytes < totalSize) {
                             text(
                                 R.string.transfer_stalled,
@@ -973,6 +1010,8 @@ object TransferController : ServerCallbacks {
                     phase = TransferPhase.COMPLETED,
                     totalBytes = totalSize,
                     bytesTransferred = maxOf(bytesCounter.get(), totalSize),
+                    fileProgressBytes = progressSnapshot,
+                    finishedFileIds = finishedSnapshot,
                     statusMessage = text(R.string.sent_success, it.peerDeviceName)
                 )
             }
@@ -990,6 +1029,8 @@ object TransferController : ServerCallbacks {
             val remaining = _uiState.value.filesToSend.size - downloads.finishedCount()
             _uiState.update {
                 it.copy(
+                    fileProgressBytes = progressSnapshot,
+                    finishedFileIds = finishedSnapshot,
                     statusMessage = text(
                         R.string.batch_progress,
                         downloads.finishedCount(),
@@ -1125,18 +1166,24 @@ object TransferController : ServerCallbacks {
         val totalSent = bytesCounter.addAndGet(deltaBytes)
         val now = System.currentTimeMillis()
         if (uiThrottle.shouldEmit(now, deltaBytes)) {
-            val elapsedSec = ((now - transferStartMs).coerceAtLeast(100L)) / 1000.0
+            val elapsedMs = (now - transferStartMs).coerceAtLeast(0L)
+            val elapsedSec = (elapsedMs.coerceAtLeast(100L)) / 1000.0
             val speed = (totalSent / elapsedSec).toLong()
-            TransferMetrics.sample(speed, now - transferStartMs, totalSent)
+            TransferMetrics.sample(speed, elapsedMs, totalSent)
             emaSpeed = Eta.smooth(emaSpeed, speed.toDouble())
             val total = Eta.activeTotalBytes(batchMode, batchTotalBytes, _uiState.value.totalBytes)
-            val eta = etaText(Eta.estimate((total - totalSent).coerceAtLeast(0L), emaSpeed))
+            val eta = if (elapsedMs >= 2000L) {
+                etaText(Eta.estimate((total - totalSent).coerceAtLeast(0L), emaSpeed))
+            } else {
+                null
+            }
             _uiState.update {
                 it.copy(
                     bytesTransferred = if (it.totalBytes > 0L) totalSent.coerceAtMost(it.totalBytes) else totalSent,
                     totalBytes = if (batchMode) batchTotalBytes else it.totalBytes,
                     speedBytesPerSec = speed,
                     etaText = eta,
+                    transferElapsedMs = elapsedMs,
                     currentFileName = fileName ?: it.currentFileName
                 )
             }

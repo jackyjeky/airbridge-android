@@ -15,14 +15,19 @@ import com.airbridge.local.BuildConfig
  */
 class AirBridgeNfcService : HostApduService() {
 
-    private val session = Type4TagSession(onNdefReadComplete = {
-        ActiveNfcSession.notifyTagRead()
-        ActiveNfcSession.current()?.let { url ->
-            val file = NdefUrlEncoder.buildNdefFile(url)
-            val nlen = ((file[0].toInt() and 0xFF) shl 8) or (file[1].toInt() and 0xFF)
-            InMemoryNfcDiagnostics.record("NDEF", "E104=${file.size} B • NLEN=$nlen")
+    private val session = Type4TagSession(
+        onNdefReadComplete = {
+            ActiveNfcSession.notifyTagRead()
+            ActiveNfcSession.current()?.let { url ->
+                val file = NdefUrlEncoder.buildNdefFile(url)
+                val nlen = ((file[0].toInt() and 0xFF) shl 8) or (file[1].toInt() and 0xFF)
+                InMemoryNfcDiagnostics.record("NDEF", "E104=${file.size} B • NLEN=$nlen")
+            }
+        },
+        onNdefTapStarted = {
+            ActiveNfcSession.notifyTapStarted()
         }
-    })
+    )
 
     override fun onCreate() {
         super.onCreate()

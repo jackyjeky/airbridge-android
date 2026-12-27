@@ -9,26 +9,22 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,16 +41,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -65,13 +59,13 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,36 +73,43 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -118,8 +119,12 @@ import com.airbridge.local.model.AppUpdateInfo
 import com.airbridge.local.model.BackAction
 import com.airbridge.local.model.BackNavigator
 import com.airbridge.local.model.DeviceName
+import com.airbridge.local.model.FileNameFormat
 import com.airbridge.local.model.HotspotBandPreference
+import com.airbridge.local.model.NetworkChoice
+import com.airbridge.local.model.PairingSheetGeometry
 import com.airbridge.local.model.TransferMetrics
+import com.airbridge.local.model.TransferMode
 import com.airbridge.local.model.TransferPhase
 import com.airbridge.local.model.TransferUiState
 import com.airbridge.local.model.UpdateCheckResult
@@ -132,19 +137,35 @@ import com.airbridge.local.nfc.IosCoreNfcSimulator
 import com.airbridge.local.nfc.NfcSupport
 import com.airbridge.local.nfc.SimulationResult
 import com.airbridge.local.storage.TransferRecord
-import com.airbridge.local.ui.components.ActiveSessionPanel
+import com.airbridge.local.ui.components.AbArrowIcon
+import com.airbridge.local.ui.components.AbCloseButton
+import com.airbridge.local.ui.components.AbGlassAlertDialog
+import com.airbridge.local.ui.components.AbGlassCircleIconButton
+import com.airbridge.local.ui.components.AbHaptics
+import com.airbridge.local.ui.components.AbInsetDivider
+import com.airbridge.local.ui.components.AbInsetGroupedCard
+import com.airbridge.local.ui.components.AbRadius
+import com.airbridge.local.ui.components.AbScrollEdgeFade
 import com.airbridge.local.ui.components.AirBridgeMotion
-import com.airbridge.local.ui.components.IncomingApprovalDialog
-import com.airbridge.local.ui.components.NfcTapGlowOverlay
-import com.airbridge.local.ui.components.iosPill
-import com.airbridge.local.ui.components.iosSurfaceCard
+import com.airbridge.local.ui.components.AirDropApprovalCapsule
+import com.airbridge.local.ui.components.AirDropDeviceBeacon
+import com.airbridge.local.ui.components.DeadCenterDeviceNameRow
+import com.airbridge.local.ui.components.MiniTransferCapsule
+import com.airbridge.local.ui.components.NameDropOpticalContainer
+import com.airbridge.local.ui.components.PairingDetent
+import com.airbridge.local.ui.components.PairingInsetSheet
+import com.airbridge.local.ui.components.SquircleShape
+import com.airbridge.local.ui.components.TransferFullView
+import com.airbridge.local.ui.components.abGlassSurface
+import com.airbridge.local.ui.components.abTonalSurface
+import com.airbridge.local.ui.components.formatApprovalCountLabel
 import com.airbridge.local.ui.components.pressScale
-import com.airbridge.local.ui.theme.AirBridgeEmerald
-import com.airbridge.local.ui.theme.AirBridgeIosGreen
-import com.airbridge.local.ui.theme.AppleRed
-import com.airbridge.local.ui.theme.iosInsetSurfaceColor
-import com.airbridge.local.ui.theme.successTextColor
-import kotlin.math.pow
+import com.airbridge.local.ui.theme.AbTheme
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(
@@ -185,10 +206,17 @@ fun MainScreen(
     onClearHistory: () -> Unit,
     onOpenRecord: (TransferRecord) -> Unit,
     onCopyRecord: (TransferRecord) -> Unit,
-    onResendRecord: (TransferRecord) -> Unit
+    onResendRecord: (TransferRecord) -> Unit,
+    reduceTransparency: Boolean = false,
+    onToggleReduceTransparency: (Boolean) -> Unit = {},
+    reduceMotion: Boolean = false,
+    onToggleReduceMotion: (Boolean) -> Unit = {},
+    onSelectPreferredNetwork: (NetworkChoice) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isSessionActive = state.phase != TransferPhase.IDLE
+    val view = LocalView.current
+    val colors = AbTheme.colors
+    val scope = rememberCoroutineScope()
     val fiveGhzSupported = remember {
         (context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager)
             ?.is5GHzBandSupported == true
@@ -204,6 +232,72 @@ fun MainScreen(
     var closeSessionConfirm by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
+    var pairingDetent by remember { mutableStateOf(PairingDetent.HALF) }
+
+    var nfcEruptionTrigger by remember { mutableLongStateOf(0L) }
+    val nfcConfirmed by ActiveNfcSession.nfcConfirmed.collectAsState()
+    var testNfcJob by remember { mutableStateOf<Job?>(null) }
+    var transferMinimized by remember { mutableStateOf(false) }
+
+    val isPairingPhase = state.phase == TransferPhase.STARTING ||
+        state.phase == TransferPhase.WAITING_CONNECTION ||
+        state.phase == TransferPhase.WAITING_APPROVAL
+    val isTransferPhase = state.phase == TransferPhase.TRANSFERRING ||
+        state.phase == TransferPhase.COMPLETED ||
+        state.phase == TransferPhase.ERROR ||
+        state.phase == TransferPhase.DECLINED ||
+        state.phase == TransferPhase.CANCELLED ||
+        state.phase == TransferPhase.TIMEOUT
+
+    val sendApprovalVisible = state.mode == TransferMode.SEND && state.phase == TransferPhase.WAITING_APPROVAL
+    val receiveApproval = state.pendingApproval
+    val approvalVisible = receiveApproval != null || sendApprovalVisible
+
+    LaunchedEffect(isPairingPhase, state.sessionToken) {
+        testNfcJob?.cancel()
+        testNfcJob = null
+        ActiveNfcSession.resetConfirmation()
+        if (isPairingPhase) {
+            pairingDetent = PairingDetent.HALF
+        }
+    }
+
+    LaunchedEffect(state.phase, state.sessionToken) {
+        if (state.phase != TransferPhase.TRANSFERRING) {
+            transferMinimized = false
+        }
+    }
+
+    LaunchedEffect(reduceMotion, isPairingPhase) {
+        ActiveNfcSession.feedbackEvents.collect { event ->
+            when (event) {
+                is ActiveNfcSession.NfcFeedbackEvent.TapStarted -> {
+                    testNfcJob?.cancel()
+                    testNfcJob = null
+                    nfcEruptionTrigger = event.atMs
+                    ActiveNfcSession.resetConfirmation()
+                    AbHaptics.nfcCrescendo(context, view)
+                    if (event.isTest && isPairingPhase) {
+                        testNfcJob = scope.launch {
+                            delay(550)
+                            ActiveNfcSession.markConfirmed()
+                            delay(700)
+                            ActiveNfcSession.resetConfirmation()
+                        }
+                    }
+                }
+                is ActiveNfcSession.NfcFeedbackEvent.PayloadServed -> {
+                    testNfcJob?.cancel()
+                    testNfcJob = null
+                    ActiveNfcSession.markConfirmed()
+                    if (event.atMs - nfcEruptionTrigger > 1500L) {
+                        nfcEruptionTrigger = event.atMs
+                        AbHaptics.nfcCrescendo(context, view)
+                    }
+                }
+            }
+        }
+    }
 
     var isOnLocalWifi by remember(context) {
         mutableStateOf(
@@ -233,17 +327,36 @@ fun MainScreen(
         lastSecretTapAt = now
         if (secretTaps >= 5) {
             secretTaps = 0
+            AbHaptics.confirm(view)
             diagnosticsOpen = true
         }
     }
 
-    state.pendingApproval?.let { req ->
-        IncomingApprovalDialog(
-            request = req,
-            onDecline = { onRespondApproval(req.transferId, false) },
-            onAccept = { onRespondApproval(req.transferId, true) }
-        )
+    val hazeState = remember { HazeState() }
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val collapseFraction = with(density) {
+        ((scrollState.value / 1.dp.toPx() - 12f) / 34f).coerceIn(0f, 1f)
     }
+
+    val showPairingSheet = isPairingPhase && !approvalVisible
+    val homeTargetScale = when {
+        reduceMotion || !showPairingSheet -> 1f
+        pairingDetent == PairingDetent.FULL -> 0.91f
+        else -> 0.93f
+    }
+    val homeScale by animateFloatAsState(
+        targetValue = homeTargetScale,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.86f, stiffness = 380f),
+        label = "home-bg-scale"
+    )
+    val rawScrimAlpha by animateFloatAsState(
+        targetValue = if (isPairingPhase || approvalVisible) 1f else 0f,
+        animationSpec = AirBridgeMotion.smooth(reduceMotion),
+        label = "pairing-scrim"
+    )
+    val scrimAlpha = PairingSheetGeometry.clampAlpha(rawScrimAlpha)
+    val safeHomeScale = if (homeScale.isFinite()) homeScale.coerceIn(0.85f, 1.05f) else 1f
 
     if (historyOpen) {
         HistorySheet(
@@ -270,140 +383,408 @@ fun MainScreen(
         )
     }
 
-    // Pure Apple iOS canvas (#000000 OLED black dark / #F2F2F7 grouped light), zero borders.
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-    ) {
-        val minViewportHeight = maxHeight
-        Column(
+    Box(modifier = Modifier.fillMaxSize()) {
+        NameDropOpticalContainer(
+            eruptionTrigger = nfcEruptionTrigger,
+            standbyAurora = isPairingPhase && nfcReady &&
+                state.phase == TransferPhase.WAITING_CONNECTION &&
+                !state.peerConnected &&
+                !approvalVisible,
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = minViewportHeight)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = if (isSessionActive) Arrangement.Top else Arrangement.SpaceBetween
+                .fillMaxSize()
+                .background(colors.bg)
         ) {
-            // --- 1. Minimalist iOS Header Bar ---
-            Column(modifier = Modifier.fillMaxWidth()) {
-                IosHomeHeader(
-                    hasBadge = updateInfo != null || showStabilityTip,
-                    onOpenHistory = onOpenHistory,
-                    onOpenSettings = { settingsOpen = true }
+            if (isTransferPhase && !transferMinimized) {
+                // Active transfer / completed / error: zero blur overhead.
+                TransferFullView(
+                    state = state,
+                    onRequestCancel = { stopTransferConfirm = true },
+                    onStop = onStopSession,
+                    onRestartSession = onRestartSession,
+                    onOpenAppSettings = onOpenAppSettings,
+                    onMinimize = if (state.phase == TransferPhase.TRANSFERRING) {
+                        { transferMinimized = true }
+                    } else {
+                        null
+                    }
                 )
-
-                if (updateInfo != null) {
-                    Spacer(Modifier.height(12.dp))
-                    UpdateBanner(
-                        info = updateInfo,
-                        onDownload = { onDownloadUpdate(updateInfo) },
-                        onDismiss = onDismissUpdate
-                    )
-                }
-
-                if (wifiWarning) {
-                    Spacer(Modifier.height(12.dp))
-                    WifiOffCard(
-                        onOpenSettings = {
-                            wifiWarning = false
-                            onOpenWifiSettings()
-                        },
-                        onContinue = {
-                            wifiWarning = false
-                            onSwitchToHotspot()
-                        },
-                        onDismiss = { wifiWarning = false }
-                    )
-                }
-            }
-
-            if (isSessionActive) {
-                Spacer(Modifier.height(16.dp))
+            } else {
+                // --- Home layer (scaled behind Pairing half-sheet) ---
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(AirBridgeMotion.snappy())
-                        .iosSurfaceCard(RoundedCornerShape(28.dp))
-                ) {
-                    ActiveSessionPanel(
-                        state = state,
-                        onStop = onStopSession,
-                        onSwitchToHotspot = {
-                            val wifi = context.applicationContext
-                                .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
-                            if (wifi != null && !wifi.isWifiEnabled) {
-                                wifiWarning = true
-                            } else {
-                                onSwitchToHotspot()
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = safeHomeScale
+                            scaleY = safeHomeScale
+                            if (isPairingPhase) {
+                                clip = true
+                                shape = SquircleShape(28.dp)
                             }
-                        },
-                        onSwitchToWifi = onSwitchToWifi,
-                        onUse24Ghz = onUse24Ghz,
-                        onRestartSession = onRestartSession,
-                        onGrantSenderApproval = onGrantSenderApproval,
-                        onDenySenderApproval = onDenySenderApproval,
-                        onOpenAppSettings = onOpenAppSettings,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
-                    )
-                }
-            } else {
-                // --- 2. Center-Top AirDrop Radar Hero ---
-                AirDropRadarHero(
-                    deviceName = state.deviceName,
-                    isOnLocalWifi = isOnLocalWifi,
-                    fiveGhzSupported = fiveGhzSupported,
-                    nfcReady = nfcReady,
-                    requirePin = requirePin,
-                    onSecretTap = handleSecretTap,
-                    onRenameClick = {
-                        renameText = state.deviceName
-                        renameOpen = true
-                    },
-                    onPinClick = { settingsOpen = true }
-                )
-
-                // --- 3 & 4. Symmetric 2-Column Bento Grid + Single Bottom History Pill ---
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        }
+                        .background(colors.bg)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(hazeState)
+                ) {
+                    // Reserve space for pinned collapsing top bar
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 56.dp)
                     ) {
-                        SendBentoCard(
-                            onClick = { sendSheetOpen = true },
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = "AirBridge",
+                            style = AbTheme.type.largeTitle,
+                            color = colors.label,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .alpha((1f - collapseFraction).coerceIn(0f, 1f))
                         )
-                        ReceiveBentoCard(
-                            onClick = onStartReceive,
-                            modifier = Modifier.weight(1f)
-                        )
+
+                        if (updateInfo != null) {
+                            Spacer(Modifier.height(10.dp))
+                            UpdateBanner(
+                                info = updateInfo,
+                                onDownload = { onDownloadUpdate(updateInfo) },
+                                onDismiss = onDismissUpdate
+                            )
+                        }
+
+                        if (wifiWarning) {
+                            Spacer(Modifier.height(10.dp))
+                            WifiOffCard(
+                                onOpenSettings = {
+                                    wifiWarning = false
+                                    onOpenWifiSettings()
+                                },
+                                onContinue = {
+                                    wifiWarning = false
+                                    onSwitchToHotspot()
+                                },
+                                onDismiss = { wifiWarning = false }
+                            )
+                        }
+
+                        if (permissionsDenied) {
+                            Spacer(Modifier.height(10.dp))
+                            PermissionCard(onOpenAppSettings)
+                        }
                     }
 
-                    if (permissionsDenied) {
-                        PermissionCard(onOpenAppSettings)
+                    // Optical-center AirDrop hero fills all remaining vertical space
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(scrollState)
+                                .offset(y = (-16).dp)
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AirDropDeviceBeacon()
+
+                            Spacer(Modifier.height(4.dp))
+
+                            DeadCenterDeviceNameRow(
+                                deviceName = state.deviceName,
+                                editContentDescription = stringResource(R.string.edit_device_name_desc),
+                                onSecretTap = handleSecretTap,
+                                onEditClick = {
+                                    renameText = state.deviceName
+                                    renameOpen = true
+                                }
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+
+                            ModeStatusGlassPill(
+                                selectedMode = state.preferredNetworkChoice,
+                                isOnLocalWifi = isOnLocalWifi,
+                                requirePin = requirePin,
+                                onSelectMode = { choice ->
+                                    AbHaptics.tick(view)
+                                    onSelectPreferredNetwork(choice)
+                                },
+                                onOpenPinSettings = { settingsOpen = true }
+                            )
+
+                            AnimatedVisibility(visible = showStabilityTip) {
+                                Column {
+                                    Spacer(Modifier.height(16.dp))
+                                    StabilityTipCard(
+                                        onOpen = onOpenBatterySettings,
+                                        onDismiss = onDismissStabilityTip
+                                    )
+                                }
+                            }
+                        }
                     }
 
-                    AnimatedVisibility(visible = showStabilityTip) {
-                        StabilityTipCard(
-                            onOpen = onOpenBatterySettings,
-                            onDismiss = onDismissStabilityTip
+                    // Thumb-zone anchored dock: compact recent transfers + Send / Receive capsules
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 20.dp)
+                    ) {
+                        if (history.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.recent_transfers_header),
+                                    style = AbTheme.type.footnote.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 0.4.sp
+                                    ),
+                                    color = colors.label2
+                                )
+                                TextButton(
+                                    onClick = onOpenHistory,
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.see_all),
+                                        style = AbTheme.type.subhead,
+                                        color = colors.accent
+                                    )
+                                }
+                            }
+                            AbInsetGroupedCard {
+                                history.take(2).forEachIndexed { index, record ->
+                                    HomeHistoryRow(
+                                        record = record,
+                                        onClick = onOpenHistory
+                                    )
+                                    if (index < minOf(history.size, 2) - 1) {
+                                        AbInsetDivider(startPadding = 64.dp)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                        }
+
+                        // Two 54dp r-full horizontal capsule CTAs anchored in thumb zone (zero glow)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            PrimaryCapsuleButton(
+                                label = stringResource(R.string.bento_send_title),
+                                isUpArrow = true,
+                                containerColor = colors.accent,
+                                contentColor = colors.onAccent,
+                                withSpecularRim = false,
+                                onClick = {
+                                    AbHaptics.press(view)
+                                    if (transferMinimized && state.phase == TransferPhase.TRANSFERRING) {
+                                        transferMinimized = false
+                                    } else {
+                                        sendSheetOpen = true
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            PrimaryCapsuleButton(
+                                label = stringResource(R.string.bento_receive_title),
+                                isUpArrow = false,
+                                containerColor = colors.surface,
+                                contentColor = colors.label,
+                                withSpecularRim = true,
+                                onClick = {
+                                    AbHaptics.press(view)
+                                    if (transferMinimized && state.phase == TransferPhase.TRANSFERRING) {
+                                        transferMinimized = false
+                                    } else {
+                                        onStartReceive()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // Scroll Edge Effect + Pinned collapsing top bar
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (collapseFraction > 0.12f) {
+                                    Modifier.abGlassSurface(
+                                        hazeState = hazeState,
+                                        shape = SquircleShape(0.dp),
+                                        showRim = false
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .statusBarsPadding()
+                            .height(52.dp)
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        AbGlassCircleIconButton(
+                            hazeState = hazeState,
+                            icon = Icons.Outlined.History,
+                            contentDescription = stringResource(R.string.history_desc),
+                            onClick = onOpenHistory,
+                            modifier = Modifier.align(Alignment.CenterStart)
+                        )
+                        Text(
+                            text = "AirBridge",
+                            style = AbTheme.type.headline,
+                            color = colors.label,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .alpha(collapseFraction)
+                        )
+                        AbGlassCircleIconButton(
+                            hazeState = hazeState,
+                            icon = Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.settings_desc),
+                            hasBadge = updateInfo != null || showStabilityTip,
+                            onClick = { settingsOpen = true },
+                            modifier = Modifier.align(Alignment.CenterEnd)
                         )
                     }
-
-                    history.firstOrNull()?.let { latest ->
-                        RecentTransferPill(
-                            record = latest,
-                            onClick = onOpenHistory
-                        )
+                    if (collapseFraction > 0.12f) {
+                        HorizontalDivider(thickness = 0.5.dp, color = colors.separator.copy(alpha = collapseFraction))
+                        AbScrollEdgeFade(top = true, height = 18.dp, modifier = Modifier.alpha(collapseFraction))
                     }
                 }
             }
+
+            // Scrim + 3-Detent Inset Floating Half-Sheet during Pairing
+            if (isPairingPhase || approvalVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(colors.scrim.copy(alpha = colors.scrim.alpha * scrimAlpha))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = !approvalVisible,
+                            onClick = { closeSessionConfirm = true }
+                        )
+                )
+            }
+            AnimatedVisibility(
+                visible = showPairingSheet,
+                enter = if (reduceMotion) {
+                    fadeIn(tween(120))
+                } else {
+                    fadeIn(tween(180)) + slideInVertically { it / 3 }
+                },
+                exit = if (reduceMotion) {
+                    fadeOut(tween(100))
+                } else {
+                    fadeOut(tween(140)) + slideOutVertically { it / 3 }
+                }
+            ) {
+                PairingInsetSheet(
+                    state = state,
+                    detent = pairingDetent,
+                    onDetentChange = { pairingDetent = it },
+                    onRequestClose = { closeSessionConfirm = true },
+                    onSwitchToHotspot = {
+                        val wifi = context.applicationContext
+                            .getSystemService(android.content.Context.WIFI_SERVICE) as? WifiManager
+                        if (wifi != null && !wifi.isWifiEnabled) {
+                            wifiWarning = true
+                        } else {
+                            onSwitchToHotspot()
+                        }
+                    },
+                    onSwitchToWifi = onSwitchToWifi,
+                    onUse24Ghz = onUse24Ghz,
+                    onRestartSession = onRestartSession,
+                    onGrantSenderApproval = onGrantSenderApproval,
+                    onDenySenderApproval = onDenySenderApproval,
+                    onOpenAppSettings = onOpenAppSettings,
+                    nfcConfirmed = nfcConfirmed
+                )
+            }
+            }
+        }
+
+        // Top-edge Dynamic Island overlays above NameDropOpticalContainer
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .align(Alignment.TopCenter)
+                .zIndex(80f)
+        ) {
+            val approvalSubtitle = when {
+                receiveApproval != null -> {
+                    val countLabel = formatApprovalCountLabel(
+                        count = receiveApproval.files.size,
+                        mimeTypes = receiveApproval.files.map { it.mimeType }
+                    )
+                    stringResource(R.string.approval_share_subtitle, receiveApproval.senderName, countLabel)
+                }
+                sendApprovalVisible -> {
+                    val countLabel = formatApprovalCountLabel(
+                        count = state.filesToSend.size,
+                        mimeTypes = state.filesToSend.map { it.mimeType }
+                    )
+                    stringResource(R.string.approval_connect_subtitle, state.peerDeviceName, countLabel)
+                }
+                else -> ""
+            }
+            AirDropApprovalCapsule(
+                visible = approvalVisible,
+                subtitle = approvalSubtitle,
+                previewFile = if (receiveApproval == null && sendApprovalVisible) {
+                    state.filesToSend.firstOrNull()
+                } else {
+                    null
+                },
+                fallbackMimeType = receiveApproval?.files?.firstOrNull()?.mimeType
+                    ?: state.filesToSend.firstOrNull()?.mimeType,
+                onDecline = {
+                    if (receiveApproval != null) {
+                        onRespondApproval(receiveApproval.transferId, false)
+                    } else if (sendApprovalVisible) {
+                        onDenySenderApproval()
+                    }
+                },
+                onAccept = {
+                    if (receiveApproval != null) {
+                        onRespondApproval(receiveApproval.transferId, true)
+                    } else if (sendApprovalVisible) {
+                        onGrantSenderApproval()
+                    }
+                },
+                modifier = Modifier.zIndex(80f)
+            )
+            MiniTransferCapsule(
+                visible = state.phase == TransferPhase.TRANSFERRING && transferMinimized && !approvalVisible,
+                state = state,
+                onExpand = { transferMinimized = false },
+                onRequestCancel = { stopTransferConfirm = true },
+                modifier = Modifier.zIndex(75f)
+            )
         }
     }
 
@@ -434,59 +815,50 @@ fun MainScreen(
         }
     }
 
+    // L3 Glass Confirmation Alert for mid-transfer cancellation
     if (stopTransferConfirm) {
-        AlertDialog(
-            onDismissRequest = { stopTransferConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(24.dp),
-            title = { Text(stringResource(R.string.back_stop_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.back_stop_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    stopTransferConfirm = false
-                    onStopSession()
-                }) { Text(stringResource(R.string.back_stop_leave), color = AppleRed, fontWeight = FontWeight.SemiBold) }
+        AbGlassAlertDialog(
+            title = stringResource(R.string.cancel_transfer_title),
+            message = stringResource(R.string.cancel_transfer_body),
+            confirmLabel = stringResource(R.string.cancel_transfer_confirm),
+            dismissLabel = stringResource(R.string.cancel_transfer_continue),
+            destructive = true,
+            hazeState = null,
+            onConfirm = {
+                stopTransferConfirm = false
+                onStopSession()
             },
-            dismissButton = {
-                TextButton(onClick = { stopTransferConfirm = false }) {
-                    Text(stringResource(R.string.back_stay))
-                }
-            }
+            onDismiss = { stopTransferConfirm = false }
         )
     }
 
     if (closeSessionConfirm) {
-        AlertDialog(
-            onDismissRequest = { closeSessionConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(24.dp),
-            title = { Text(stringResource(R.string.back_close_title), fontWeight = FontWeight.Bold) },
-            confirmButton = {
-                TextButton(onClick = {
-                    closeSessionConfirm = false
-                    onStopSession()
-                }) { Text(stringResource(R.string.back_close_session), color = AppleRed, fontWeight = FontWeight.SemiBold) }
+        AbGlassAlertDialog(
+            title = stringResource(R.string.back_close_title),
+            confirmLabel = stringResource(R.string.back_close_session),
+            dismissLabel = stringResource(R.string.back_keep_open),
+            destructive = true,
+            hazeState = hazeState,
+            onConfirm = {
+                closeSessionConfirm = false
+                onStopSession()
             },
-            dismissButton = {
-                TextButton(onClick = { closeSessionConfirm = false }) {
-                    Text(stringResource(R.string.back_keep_open))
-                }
-            }
+            onDismiss = { closeSessionConfirm = false }
         )
     }
 
     if (renameOpen) {
         AlertDialog(
             onDismissRequest = { renameOpen = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(24.dp),
-            title = { Text(stringResource(R.string.rename_device_title), fontWeight = FontWeight.Bold) },
+            containerColor = colors.surface,
+            shape = SquircleShape(AbRadius.lg),
+            title = { Text(stringResource(R.string.rename_device_title), style = AbTheme.type.title2, color = colors.label) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { if (it.length <= DeviceName.MAX_LENGTH) renameText = it },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SquircleShape(AbRadius.md),
                     label = { Text(stringResource(R.string.rename_device_label)) },
                     supportingText = {
                         Text(
@@ -495,7 +867,7 @@ fun MainScreen(
                                 renameText.length,
                                 DeviceName.MAX_LENGTH
                             ),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                            style = AbTheme.type.footnote.copy(fontFeatureSettings = "tnum")
                         )
                     }
                 )
@@ -504,16 +876,16 @@ fun MainScreen(
                 TextButton(onClick = {
                     onRenameDevice(renameText)
                     renameOpen = false
-                }) { Text(stringResource(R.string.rename_save), fontWeight = FontWeight.SemiBold) }
+                }) { Text(stringResource(R.string.rename_save), color = colors.accent, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         onRenameDevice("")
                         renameOpen = false
-                    }) { Text(stringResource(R.string.rename_reset)) }
+                    }) { Text(stringResource(R.string.rename_reset), color = colors.label2) }
                     TextButton(onClick = { renameOpen = false }) {
-                        Text(stringResource(R.string.rename_cancel))
+                        Text(stringResource(R.string.rename_cancel), color = colors.label2)
                     }
                 }
             }
@@ -522,8 +894,18 @@ fun MainScreen(
 
     if (settingsOpen) {
         SettingsSheet(
+            deviceName = state.deviceName,
+            onEditDeviceName = {
+                settingsOpen = false
+                renameText = state.deviceName
+                renameOpen = true
+            },
             requirePin = requirePin,
             onToggleRequirePin = onToggleRequirePin,
+            reduceTransparency = reduceTransparency,
+            onToggleReduceTransparency = onToggleReduceTransparency,
+            reduceMotion = reduceMotion,
+            onToggleReduceMotion = onToggleReduceMotion,
             installedVersion = installedVersion,
             updateStatus = updateStatus,
             onCheckUpdate = onCheckUpdate,
@@ -545,416 +927,253 @@ fun MainScreen(
             hotspotBand = state.activeHotspotBand,
             hotspotMode = state.activeHotspotMode,
             fiveGhzSupported = fiveGhzSupported,
+            onTestNfcAnimation = {
+                diagnosticsOpen = false
+                scope.launch {
+                    delay(160)
+                    ActiveNfcSession.triggerTestAnimation()
+                }
+            },
             onClose = { diagnosticsOpen = false }
         )
     }
 }
 
+/** Filled tonal status pill opening a clean pull-down menu to choose Same Network vs Offline 5 GHz. */
 @Composable
-private fun IosHomeHeader(
-    hasBadge: Boolean,
-    onOpenHistory: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = "AirBridge",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            softWrap = false
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IosCircleIconButton(
-                icon = Icons.Outlined.History,
-                contentDescription = stringResource(R.string.history_desc),
-                onClick = onOpenHistory
-            )
-            Box(contentAlignment = Alignment.Center) {
-                IosCircleIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.settings_desc),
-                    onClick = onOpenSettings
-                )
-                if (hasBadge) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-4).dp, y = 4.dp)
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(AirBridgeIosGreen)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun IosCircleIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .pressScale(interaction, pressedScale = 0.90f)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(19.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AirDropRadarHero(
-    deviceName: String,
+private fun ModeStatusGlassPill(
+    selectedMode: NetworkChoice,
     isOnLocalWifi: Boolean,
-    fiveGhzSupported: Boolean,
-    nfcReady: Boolean,
     requirePin: Boolean,
-    onSecretTap: () -> Unit,
-    onRenameClick: () -> Unit,
-    onPinClick: () -> Unit
+    onSelectMode: (NetworkChoice) -> Unit,
+    onOpenPinSettings: () -> Unit
 ) {
-    val statusRes = when {
-        isOnLocalWifi && nfcReady -> R.string.status_wifi_nfc_ready
-        isOnLocalWifi -> R.string.status_wifi_ready
-        fiveGhzSupported && nfcReady -> R.string.status_hotspot_nfc_ready
-        fiveGhzSupported -> R.string.status_hotspot_ready
-        nfcReady -> R.string.status_local_hotspot_nfc_ready
-        else -> R.string.status_local_hotspot_ready
+    val colors = AbTheme.colors
+    val isDark = AbTheme.isDark
+    val reduceMotion = AbTheme.accessibility.reduceMotion
+    val density = LocalDensity.current
+    var expanded by remember { mutableStateOf(false) }
+    var pillWidthPx by remember { mutableIntStateOf(0) }
+    val menuWidth = 288.dp
+    val pillWidthDp = with(density) { pillWidthPx.toDp() }
+    val centerOffsetX = if (pillWidthPx > 0) (pillWidthDp - menuWidth) / 2 else 0.dp
+    val statusText = when {
+        selectedMode == NetworkChoice.FORCE_HOTSPOT -> stringResource(R.string.pill_ready_offline_5g)
+        isOnLocalWifi -> stringResource(R.string.pill_ready_lan)
+        else -> stringResource(R.string.pill_ready_offline_5g)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        AirDropRadarGraphic(onCenterTap = onSecretTap)
-
-        Spacer(Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier
-                .heightIn(min = 40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onRenameClick
-                )
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = deviceName,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.Outlined.Edit,
-                contentDescription = stringResource(R.string.edit_device_name_desc),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp)
-            )
-        }
-
-        Spacer(Modifier.height(4.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
             Row(
                 modifier = Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onSecretTap
+                    .heightIn(min = 44.dp)
+                    .onSizeChanged { pillWidthPx = it.width }
+                    .abTonalSurface(shape = CircleShape, fill = colors.surface)
+                    .animateContentSize(
+                        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 420f)
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .clickable(role = Role.DropdownList) { expanded = true }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(AirBridgeIosGreen)
+                        .background(colors.accent)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(statusRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = statusText,
+                    style = AbTheme.type.subhead,
+                    color = colors.label,
                     maxLines = 1,
                     softWrap = false
                 )
-            }
-            if (requirePin) {
                 Spacer(Modifier.width(4.dp))
-                Row(
-                    modifier = Modifier
-                        .iosPill(tint = AirBridgeIosGreen.copy(alpha = 0.16f))
-                        .clickable(onClick = onPinClick)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Lock,
-                        contentDescription = null,
-                        tint = successTextColor(),
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.pin_on_chip),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = successTextColor(),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = colors.label2,
+                    modifier = Modifier.size(16.dp)
+                )
             }
-        }
-    }
-}
 
-@Composable
-private fun AirDropRadarGraphic(onCenterTap: () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val waveColor = AirBridgeIosGreen
-    val transition = rememberInfiniteTransition(label = "airdrop-radar")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = LinearEasing)
-        ),
-        label = "radar-phase"
-    )
-    val iconTint = if (dark) AirBridgeIosGreen else AirBridgeEmerald
-    val interaction = remember { MutableInteractionSource() }
-
-    Box(
-        modifier = Modifier
-            .size(184.dp)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onCenterTap
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = this.center
-            val minR = 36.dp.toPx()
-            val maxR = 88.dp.toPx()
-
-            drawCircle(
-                color = waveColor.copy(alpha = if (dark) 0.12f else 0.10f),
-                radius = 46.dp.toPx(),
-                center = center
-            )
-
-            for (i in 0 until 3) {
-                val raw = (phase + i / 3f) % 1f
-                val eased = 1f - (1f - raw).pow(2.2f)
-                val radius = minR + (maxR - minR) * eased
-                val alpha = (1f - eased) * (if (dark) 0.42f else 0.36f)
-                drawCircle(
-                    color = waveColor.copy(alpha = alpha),
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 1.6.dp.toPx())
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.width(menuWidth),
+                offset = DpOffset(x = centerOffsetX, y = 8.dp),
+                shape = SquircleShape(18.dp),
+                containerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+                tonalElevation = 0.dp,
+                shadowElevation = 18.dp,
+                border = BorderStroke(
+                    width = 0.5.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+                )
+            ) {
+                ModeMenuOptionRow(
+                    title = stringResource(R.string.mode_menu_lan),
+                    subtitle = stringResource(R.string.mode_menu_lan_sub),
+                    selected = selectedMode == NetworkChoice.AUTO,
+                    onClick = {
+                        expanded = false
+                        onSelectMode(NetworkChoice.AUTO)
+                    }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    thickness = 0.5.dp,
+                    color = colors.separator
+                )
+                ModeMenuOptionRow(
+                    title = stringResource(R.string.mode_menu_offline_5g),
+                    subtitle = stringResource(R.string.mode_menu_offline_5g_sub),
+                    selected = selectedMode == NetworkChoice.FORCE_HOTSPOT,
+                    onClick = {
+                        expanded = false
+                        onSelectMode(NetworkChoice.FORCE_HOTSPOT)
+                    }
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .size(68.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Smartphone,
-                contentDescription = stringResource(R.string.radar_idle),
-                tint = iconTint,
-                modifier = Modifier.size(30.dp)
-            )
+
+        if (requirePin) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.accentSoft)
+                    .clickable(onClick = onOpenPinSettings)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.pin_on_chip),
+                    style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium),
+                    color = colors.accent
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SendBentoCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .height(140.dp)
-            .pressScale(interaction, pressedScale = 0.96f)
-            .iosSurfaceCard(
-                shape = RoundedCornerShape(26.dp),
-                tint = AirBridgeEmerald
-            )
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(18.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = Alignment.Start
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.NorthEast,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(28.dp)
-        )
-        Column {
-            Text(
-                text = stringResource(R.string.bento_send_title),
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp,
-                color = Color.White,
-                maxLines = 1,
-                softWrap = false
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.bento_send_sub),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.88f),
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReceiveBentoCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val dark = isSystemInDarkTheme()
-    val interaction = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .height(140.dp)
-            .pressScale(interaction, pressedScale = 0.96f)
-            .iosSurfaceCard(shape = RoundedCornerShape(26.dp))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(18.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = Alignment.Start
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.SouthWest,
-            contentDescription = null,
-            tint = if (dark) AirBridgeIosGreen else AirBridgeEmerald,
-            modifier = Modifier.size(28.dp)
-        )
-        Column {
-            Text(
-                text = stringResource(R.string.bento_receive_title),
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.bento_receive_sub),
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecentTransferPill(
-    record: TransferRecord,
+private fun ModeMenuOptionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
     onClick: () -> Unit
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val colors = AbTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pressScale(interaction, pressedScale = 0.98f)
-            .iosSurfaceCard(RoundedCornerShape(22.dp))
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = AbTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.label
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = AbTheme.type.footnote.copy(lineHeight = 17.sp),
+                color = colors.label2
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier.size(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Horizontal 54dp r-full capsule CTA (zero neon glow, optional 0.5dp specular rim). */
+@Composable
+private fun PrimaryCapsuleButton(
+    label: String,
+    isUpArrow: Boolean,
+    containerColor: Color,
+    contentColor: Color,
+    withSpecularRim: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val surfaceMod = if (withSpecularRim) {
+        Modifier.abTonalSurface(shape = CircleShape, fill = containerColor)
+    } else {
+        Modifier.clip(CircleShape).background(containerColor)
+    }
+    Row(
+        modifier = modifier
+            .height(54.dp)
+            .pressScale(interaction, pressedScale = 0.96f)
+            .then(surfaceMod)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
-            )
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        AbArrowIcon(up = isUpArrow, tint = contentColor)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = AbTheme.type.headline,
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun HomeHistoryRow(
+    record: TransferRecord,
+    onClick: () -> Unit
+) {
+    val colors = AbTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 60.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .size(38.dp)
+                .clip(SquircleShape(AbRadius.xs))
+                .background(colors.surface2),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -964,38 +1183,32 @@ private fun RecentTransferPill(
                     Icons.Rounded.ArrowDownward
                 },
                 contentDescription = null,
-                tint = if (record.direction == TransferRecord.SENT) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    successTextColor()
-                },
+                tint = if (record.direction == TransferRecord.SENT) colors.label else colors.accent,
                 modifier = Modifier.size(18.dp)
             )
         }
         Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = FileNameFormat.abbreviateMiddle(record.title, 26),
+                style = AbTheme.type.body.copy(fontWeight = FontWeight.Medium),
+                color = colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${record.peerDeviceName} · ${formatFileSize(record.avgSpeedBytesPerSec)}/s",
+                style = AbTheme.type.footnote.copy(fontFeatureSettings = "tnum"),
+                color = colors.label2,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.width(8.dp))
         Text(
-            text = record.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = "${formatFileSize(record.avgSpeedBytesPerSec)}/s",
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
-        )
-        Spacer(Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
+            text = DateUtils.getRelativeTimeSpanString(record.timestampMs).toString(),
+            style = AbTheme.type.footnote.copy(fontFeatureSettings = "tnum"),
+            color = colors.label2,
+            maxLines = 1
         )
     }
 }
@@ -1007,11 +1220,11 @@ private fun SendOptionsSheet(
     onPickFiles: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val inset = iosInsetSurfaceColor()
+    val colors = AbTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = SquircleShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+        containerColor = colors.bg
     ) {
         Column(
             modifier = Modifier
@@ -1021,34 +1234,36 @@ private fun SendOptionsSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = stringResource(R.string.send_sheet_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .iosSurfaceCard(shape = RoundedCornerShape(22.dp), tint = inset)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = stringResource(R.string.send_sheet_title),
+                    style = AbTheme.type.title2,
+                    color = colors.label,
+                    modifier = Modifier.weight(1f)
+                )
+                AbCloseButton(
+                    contentDescription = stringResource(R.string.close),
+                    onClick = onDismiss
+                )
+            }
+
+            AbInsetGroupedCard {
                 SendOptionRow(
                     icon = Icons.Outlined.PhotoLibrary,
-                    iconBg = AirBridgeEmerald,
-                    iconTint = Color.White,
+                    iconBg = colors.accent,
+                    iconTint = colors.onAccent,
                     title = stringResource(R.string.send_sheet_media_title),
                     subtitle = stringResource(R.string.send_sheet_media_sub),
                     onClick = onPickMedia
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 70.dp),
-                    color = MaterialTheme.colorScheme.outline
-                )
+                AbInsetDivider(startPadding = 68.dp)
                 SendOptionRow(
                     icon = Icons.Outlined.Description,
-                    iconBg = AirBridgeIosGreen.copy(alpha = 0.16f),
-                    iconTint = successTextColor(),
+                    iconBg = colors.accentSoft,
+                    iconTint = colors.accent,
                     title = stringResource(R.string.send_sheet_files_title),
                     subtitle = stringResource(R.string.send_sheet_files_sub),
                     onClick = onPickFiles
@@ -1067,6 +1282,7 @@ private fun SendOptionRow(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val colors = AbTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1077,7 +1293,7 @@ private fun SendOptionRow(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(40.dp)
                 .clip(CircleShape)
                 .background(iconBg),
             contentAlignment = Alignment.Center
@@ -1086,29 +1302,26 @@ private fun SendOptionRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                style = AbTheme.type.headline,
+                color = colors.label
             )
-            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = AbTheme.type.footnote,
+                color = colors.label2
             )
         }
-        Spacer(Modifier.width(8.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = colors.label2,
             modifier = Modifier.size(20.dp)
         )
     }
@@ -1120,92 +1333,44 @@ private fun UpdateBanner(
     onDownload: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .iosSurfaceCard(RoundedCornerShape(22.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.update_available, info.latestVersion),
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                color = successTextColor()
-            )
-            Text(
-                text = stringResource(R.string.apk_from_github),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Button(
-            onClick = onDownload,
-            shape = RoundedCornerShape(12.dp),
-            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            modifier = Modifier.heightIn(min = 44.dp)
-        ) {
-            Text(stringResource(R.string.download), style = MaterialTheme.typography.labelMedium)
-        }
-        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
-            Text(stringResource(R.string.later), style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-private fun VersionCard(
-    installedVersion: String,
-    status: UpdateCheckResult,
-    onCheck: () -> Unit
-) {
-    val inset = iosInsetSurfaceColor()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = inset
-    ) {
+    val colors = AbTheme.colors
+    AbInsetGroupedCard {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.version_label, installedVersion),
-                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+                    text = stringResource(R.string.update_available, info.latestVersion),
+                    style = AbTheme.type.subhead.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = colors.accent
                 )
                 Text(
-                    text = when (status) {
-                        is UpdateCheckResult.Checking -> stringResource(R.string.update_checking)
-                        is UpdateCheckResult.UpToDate -> stringResource(R.string.update_current)
-                        is UpdateCheckResult.UpdateAvailable -> stringResource(R.string.update_available, status.info.latestVersion)
-                        is UpdateCheckResult.Error -> status.message
-                        UpdateCheckResult.Idle -> stringResource(R.string.update_idle)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = stringResource(R.string.apk_from_github),
+                    style = AbTheme.type.footnote,
+                    color = colors.label2
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            if (status is UpdateCheckResult.Checking) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = AirBridgeIosGreen
-                )
-            } else {
-                Button(
-                    onClick = onCheck,
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Text(stringResource(R.string.check_update), maxLines = 1, softWrap = false)
-                }
+            Button(
+                onClick = onDownload,
+                shape = CircleShape,
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
+                Text(stringResource(R.string.download), style = AbTheme.type.subhead)
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+                Text(stringResource(R.string.later), style = AbTheme.type.footnote, color = colors.label2)
             }
         }
     }
@@ -1214,8 +1379,14 @@ private fun VersionCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSheet(
+    deviceName: String,
+    onEditDeviceName: () -> Unit,
     requirePin: Boolean,
     onToggleRequirePin: (Boolean) -> Unit,
+    reduceTransparency: Boolean,
+    onToggleReduceTransparency: (Boolean) -> Unit,
+    reduceMotion: Boolean,
+    onToggleReduceMotion: (Boolean) -> Unit,
     installedVersion: String,
     updateStatus: UpdateCheckResult,
     onCheckUpdate: () -> Unit,
@@ -1226,11 +1397,11 @@ private fun SettingsSheet(
     onAddTile: () -> Unit,
     onClose: () -> Unit
 ) {
-    val inset = iosInsetSurfaceColor()
+    val colors = AbTheme.colors
     ModalBottomSheet(
         onDismissRequest = onClose,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = SquircleShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+        containerColor = colors.bg
     ) {
         Column(
             modifier = Modifier
@@ -1238,82 +1409,196 @@ private fun SettingsSheet(
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            PinSettingCard(requirePin, onToggleRequirePin)
-
-            VersionCard(
-                installedVersion = installedVersion,
-                status = updateStatus,
-                onCheck = onCheckUpdate
-            )
-
-            Surface(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = inset
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    SettingsRow(
-                        icon = Icons.Rounded.Bolt,
-                        title = stringResource(R.string.battery_tips),
-                        onClick = {
-                            if (showStabilityTip) {
-                                onOpenBatterySettings()
-                            } else {
-                                onShowStabilityTipAgain()
-                                onClose()
-                            }
-                        }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 48.dp),
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    SettingsRow(
-                        icon = Icons.AutoMirrored.Rounded.HelpOutline,
-                        title = stringResource(R.string.tour_reopen),
-                        onClick = onOpenTour
-                    )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 48.dp),
-                            color = MaterialTheme.colorScheme.outline
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = AbTheme.type.title2,
+                    color = colors.label,
+                    modifier = Modifier.weight(1f)
+                )
+                AbCloseButton(
+                    contentDescription = stringResource(R.string.close),
+                    onClick = onClose
+                )
+            }
+
+            // DEVICE
+            SettingsSectionLabel(stringResource(R.string.settings_group_device))
+            AbInsetGroupedCard {
+                SettingsRow(
+                    icon = Icons.Outlined.Smartphone,
+                    title = stringResource(R.string.rename_device_title),
+                    trailingValue = deviceName,
+                    onClick = onEditDeviceName
+                )
+            }
+
+            // SECURITY
+            SettingsSectionLabel(stringResource(R.string.settings_group_security))
+            AbInsetGroupedCard {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.require_pin_title),
+                    subtitle = stringResource(R.string.require_pin_sub),
+                    checked = requirePin,
+                    onCheckedChange = onToggleRequirePin
+                )
+            }
+
+            // ACCESSIBILITY
+            SettingsSectionLabel(stringResource(R.string.settings_group_accessibility))
+            AbInsetGroupedCard {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.reduce_transparency_title),
+                    subtitle = stringResource(R.string.reduce_transparency_sub),
+                    checked = reduceTransparency,
+                    onCheckedChange = onToggleReduceTransparency
+                )
+                AbInsetDivider(startPadding = 16.dp)
+                SettingsSwitchRow(
+                    title = stringResource(R.string.reduce_motion_title),
+                    subtitle = stringResource(R.string.reduce_motion_sub),
+                    checked = reduceMotion,
+                    onCheckedChange = onToggleReduceMotion
+                )
+            }
+
+            // APP
+            SettingsSectionLabel(stringResource(R.string.settings_group_app))
+            AbInsetGroupedCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.version_label, installedVersion),
+                            style = AbTheme.type.subhead.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = colors.label
                         )
-                        SettingsRow(
-                            icon = Icons.Rounded.WifiTethering,
-                            title = stringResource(R.string.add_quick_tile),
-                            onClick = {
-                                onAddTile()
-                                onClose()
-                            }
+                        Text(
+                            text = when (updateStatus) {
+                                is UpdateCheckResult.Checking -> stringResource(R.string.update_checking)
+                                is UpdateCheckResult.UpToDate -> stringResource(R.string.update_current)
+                                is UpdateCheckResult.UpdateAvailable -> stringResource(
+                                    R.string.update_available,
+                                    updateStatus.info.latestVersion
+                                )
+                                is UpdateCheckResult.Error -> updateStatus.message
+                                UpdateCheckResult.Idle -> stringResource(R.string.update_idle)
+                            },
+                            style = AbTheme.type.footnote,
+                            color = colors.label2
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
+                    if (updateStatus is UpdateCheckResult.Checking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.accent
+                        )
+                    } else {
+                        Button(
+                            onClick = onCheckUpdate,
+                            shape = CircleShape,
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.surface2,
+                                contentColor = colors.label
+                            ),
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.check_update),
+                                style = AbTheme.type.subhead,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                AbInsetDivider(startPadding = 48.dp)
+                SettingsRow(
+                    icon = Icons.Rounded.Bolt,
+                    title = stringResource(R.string.battery_tips),
+                    onClick = {
+                        if (showStabilityTip) onOpenBatterySettings()
+                        else {
+                            onShowStabilityTipAgain()
+                            onClose()
+                        }
+                    }
+                )
+                AbInsetDivider(startPadding = 48.dp)
+                SettingsRow(
+                    icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                    title = stringResource(R.string.tour_reopen),
+                    onClick = onOpenTour
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    AbInsetDivider(startPadding = 48.dp)
+                    SettingsRow(
+                        icon = Icons.Rounded.WifiTethering,
+                        title = stringResource(R.string.add_quick_tile),
+                        onClick = {
+                            onAddTile()
+                            onClose()
+                        }
+                    )
                 }
             }
-
-            Button(
-                onClick = onClose,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = inset,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Text(stringResource(R.string.close), style = MaterialTheme.typography.labelLarge)
-            }
         }
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
+        color = AbTheme.colors.label2,
+        modifier = Modifier.padding(start = 6.dp, top = 6.dp)
+    )
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = AbTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = AbTheme.type.body.copy(fontWeight = FontWeight.Medium), color = colors.label)
+            Text(subtitle, style = AbTheme.type.footnote, color = colors.label2)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = colors.accent,
+                checkedThumbColor = colors.onAccent
+            )
+        )
     }
 }
 
@@ -1321,33 +1606,45 @@ private fun SettingsSheet(
 private fun SettingsRow(
     icon: ImageVector,
     title: String,
+    trailingValue: String? = null,
     onClick: () -> Unit
 ) {
+    val colors = AbTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = colors.label2,
             modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
+            style = AbTheme.type.body.copy(fontWeight = FontWeight.Medium),
+            color = colors.label,
             modifier = Modifier.weight(1f)
         )
+        if (!trailingValue.isNullOrBlank()) {
+            Text(
+                text = trailingValue,
+                style = AbTheme.type.subhead,
+                color = colors.label2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(4.dp))
+        }
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = colors.label2,
             modifier = Modifier.size(18.dp)
         )
     }
@@ -1355,124 +1652,84 @@ private fun SettingsRow(
 
 @Composable
 private fun PermissionCard(onOpenSettings: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = AppleRed.copy(alpha = 0.14f)
+    val colors = AbTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(AbRadius.lg))
+            .background(colors.danger.copy(alpha = 0.12f))
+            .padding(16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.permissions_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = AppleRed
+        Text(
+            text = stringResource(R.string.permissions_title),
+            style = AbTheme.type.headline,
+            color = colors.danger
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.permissions_body),
+            style = AbTheme.type.footnote,
+            color = colors.label2
+        )
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = onOpenSettings,
+            shape = CircleShape,
+            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.danger,
+                contentColor = Color.White
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.permissions_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onOpenSettings,
-                shape = RoundedCornerShape(12.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppleRed,
-                    contentColor = Color.White
-                )
-            ) {
-                Text(stringResource(R.string.open_app_settings))
-            }
+        ) {
+            Text(stringResource(R.string.open_app_settings), style = AbTheme.type.subhead)
         }
     }
 }
 
 @Composable
 private fun StabilityTipCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .iosSurfaceCard(RoundedCornerShape(22.dp))
-            .padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bolt,
-                contentDescription = null,
-                tint = successTextColor(),
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.battery_tip_title),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                text = stringResource(R.string.battery_tip_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                onClick = onOpen,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.heightIn(min = 40.dp)
-            ) {
-                Text(stringResource(R.string.open_setting), color = successTextColor())
-            }
-        }
-        IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.dismiss_tips),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun PinSettingCard(requirePin: Boolean, onToggle: (Boolean) -> Unit) {
-    val inset = iosInsetSurfaceColor()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = inset
-    ) {
+    val colors = AbTheme.colors
+    AbInsetGroupedCard {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.require_pin_title),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    text = stringResource(R.string.require_pin_sub),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(colors.surface2),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Switch(
-                checked = requirePin,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = AirBridgeIosGreen,
-                    checkedThumbColor = Color.White
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.battery_tip_title), style = AbTheme.type.headline, color = colors.label)
+                Text(stringResource(R.string.battery_tip_body), style = AbTheme.type.footnote, color = colors.label2)
+                TextButton(
+                    onClick = onOpen,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(stringResource(R.string.open_setting), style = AbTheme.type.subhead, color = colors.accent)
+                }
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.dismiss_tips),
+                    tint = colors.label2,
+                    modifier = Modifier.size(18.dp)
                 )
-            )
+            }
         }
     }
 }
@@ -1487,11 +1744,11 @@ private fun HistorySheet(
     onCopy: (TransferRecord) -> Unit,
     onResend: (TransferRecord) -> Unit
 ) {
-    val inset = iosInsetSurfaceColor()
+    val colors = AbTheme.colors
     ModalBottomSheet(
         onDismissRequest = onClose,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = SquircleShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+        containerColor = colors.bg
     ) {
         Column(
             modifier = Modifier
@@ -1506,42 +1763,37 @@ private fun HistorySheet(
             ) {
                 Text(
                     text = stringResource(R.string.history_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = AbTheme.type.title2,
+                    color = colors.label,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onClear, enabled = records.isNotEmpty()) {
-                    Text(stringResource(R.string.clear_all))
+                    Text(stringResource(R.string.clear_all), color = if (records.isNotEmpty()) colors.danger else colors.label3)
                 }
+                AbCloseButton(
+                    contentDescription = stringResource(R.string.close),
+                    onClick = onClose
+                )
             }
+            Spacer(Modifier.height(8.dp))
             if (records.isEmpty()) {
                 Text(
                     text = stringResource(R.string.history_empty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = AbTheme.type.footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(vertical = 24.dp)
                 )
             } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-                    items(records, key = { it.id }) { record ->
-                        HistoryRow(record, onOpen, onCopy, onResend)
+                AbInsetGroupedCard {
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        itemsIndexed(records, key = { _, r -> r.id }) { index, record ->
+                            HistoryRow(record, onOpen, onCopy, onResend)
+                            if (index < records.lastIndex) {
+                                AbInsetDivider(startPadding = 64.dp)
+                            }
+                        }
                     }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onClose,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = inset,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Text(stringResource(R.string.close), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -1554,17 +1806,18 @@ private fun HistoryRow(
     onCopy: (TransferRecord) -> Unit,
     onResend: (TransferRecord) -> Unit
 ) {
+    val colors = AbTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .size(38.dp)
+                .clip(SquircleShape(AbRadius.xs))
+                .background(colors.surface2),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1574,20 +1827,16 @@ private fun HistoryRow(
                     Icons.Rounded.ArrowDownward
                 },
                 contentDescription = null,
-                tint = if (record.direction == TransferRecord.SENT) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    successTextColor()
-                },
-                modifier = Modifier.size(17.dp)
+                tint = if (record.direction == TransferRecord.SENT) colors.label else colors.accent,
+                modifier = Modifier.size(18.dp)
             )
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = record.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                text = FileNameFormat.abbreviateMiddle(record.title, 24),
+                style = AbTheme.type.body.copy(fontWeight = FontWeight.Medium),
+                color = colors.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1595,25 +1844,25 @@ private fun HistoryRow(
                 text = "${record.peerDeviceName} · ${formatFileSize(record.totalBytes)} · " +
                     "${formatFileSize(record.avgSpeedBytesPerSec)}/s · " +
                     DateUtils.getRelativeTimeSpanString(record.timestampMs),
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = AbTheme.type.footnote.copy(fontFeatureSettings = "tnum"),
+                color = colors.label2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         when {
             record.type == TransferRecord.TEXT ->
-                TextButton(onClick = { onCopy(record) }) { Text(stringResource(R.string.copy)) }
+                TextButton(onClick = { onCopy(record) }) { Text(stringResource(R.string.copy), color = colors.accent) }
             record.direction == TransferRecord.RECEIVED && record.contentUri != null ->
-                TextButton(onClick = { onOpen(record) }) { Text(stringResource(R.string.open)) }
+                TextButton(onClick = { onOpen(record) }) { Text(stringResource(R.string.open), color = colors.accent) }
             record.direction == TransferRecord.SENT && record.contentUri != null ->
-                TextButton(onClick = { onResend(record) }) { Text(stringResource(R.string.resend)) }
+                TextButton(onClick = { onResend(record) }) { Text(stringResource(R.string.resend), color = colors.accent) }
         }
     }
 }
 
 /**
- * Hidden self-test diagnostics sheet opened by tapping the radar or status line
+ * Hidden self-test diagnostics sheet opened by tapping the device name line
  * 5 times quickly. Everything stays in memory; copied report masks the token.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1623,12 +1872,12 @@ private fun DiagnosticsSheet(
     hotspotBand: HotspotBandPreference,
     hotspotMode: String,
     fiveGhzSupported: Boolean,
+    onTestNfcAnimation: () -> Unit,
     onClose: () -> Unit
 ) {
+    val colors = AbTheme.colors
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val haptic = LocalHapticFeedback.current
-    val inset = iosInsetSurfaceColor()
     val adapter = remember(context) { NfcSupport.adapter(context) }
     val batteryIgnored = remember(context) {
         runCatching {
@@ -1684,8 +1933,6 @@ private fun DiagnosticsSheet(
     }
     var simulation by remember { mutableStateOf<SimulationResult?>(null) }
     var events by remember { mutableStateOf(InMemoryNfcDiagnostics.snapshot()) }
-    var previewTrigger by remember { mutableLongStateOf(0L) }
-    var previewVisible by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
 
     val hotspotRows = listOf(
@@ -1696,9 +1943,9 @@ private fun DiagnosticsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onClose,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        shape = SquircleShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+        containerColor = colors.surface,
+        contentColor = colors.label
     ) {
         Column(
             modifier = Modifier
@@ -1708,15 +1955,22 @@ private fun DiagnosticsSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 26.dp)
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Self Diagnostics",
+                    style = AbTheme.type.title2,
+                    color = colors.label,
+                    modifier = Modifier.weight(1f)
+                )
+                AbCloseButton(
+                    contentDescription = stringResource(R.string.close),
+                    onClick = onClose
+                )
+            }
             Text(
-                text = "Self Diagnostics",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Hidden panel: tap the radar or status line on the home screen 5 times quickly to reopen it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "Hidden panel: tap the device name on the home screen 5 times quickly to reopen it.",
+                style = AbTheme.type.footnote,
+                color = colors.label2
             )
             Spacer(Modifier.height(12.dp))
 
@@ -1763,114 +2017,82 @@ private fun DiagnosticsSheet(
                     simulation = IosCoreNfcSimulator.run(testUrl)
                     events = InMemoryNfcDiagnostics.snapshot()
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = CircleShape,
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Simulate iPhone Tap (Self-Test)", fontWeight = FontWeight.SemiBold)
+                Text("Simulate iPhone Tap (Self-Test)", style = AbTheme.type.subhead)
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onTestNfcAnimation,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = CircleShape,
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surface2, contentColor = colors.label)
+            ) {
+                Text(stringResource(R.string.test_nfc_animation), style = AbTheme.type.subhead)
             }
 
             simulation?.let { result ->
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "${if (result.passed) "Passed" else "Failed"} • ${result.passedCount}/${result.steps.size} steps",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                    color = if (result.passed) successTextColor() else AppleRed
+                    style = AbTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    color = if (result.passed) colors.accent else colors.danger
                 )
                 Text(
                     text = "URL decode: ${result.decodedUrl ?: "-"}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = AbTheme.type.footnote,
+                    color = colors.label2
                 )
                 Text(
                     text = "NLEN: ${result.nlen}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = AbTheme.type.footnote.copy(fontFeatureSettings = "tnum"),
+                    color = colors.label2
                 )
                 Spacer(Modifier.height(6.dp))
                 result.steps.forEach { step ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
                             imageVector = if (step.passed) Icons.Rounded.Check else Icons.Rounded.Close,
                             contentDescription = null,
-                            tint = if (step.passed) AirBridgeIosGreen else AppleRed,
+                            tint = if (step.passed) colors.accent else colors.danger,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(step.label, style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = step.detail,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text(step.label, style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium), color = colors.label)
+                            Text(step.detail, style = AbTheme.type.footnote, color = colors.label2)
                         }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        previewVisible = true
-                        previewTrigger = SystemClock.elapsedRealtime()
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = inset,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Text("Preview NFC animation")
-                }
-            }
-
-            if (previewVisible) {
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(inset)
-                ) {
-                    NfcTapGlowOverlay(
-                        tapTrigger = previewTrigger,
-                        nfcReady = true,
-                        modifier = Modifier.matchParentSize()
-                    )
                 }
             }
 
             Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Recent HCE events",
-                style = MaterialTheme.typography.titleSmall
-            )
+            Text("Recent HCE events", style = AbTheme.type.headline, color = colors.label)
             if (events.isEmpty()) {
                 Text(
                     text = "No events yet. Tap another iPhone/Android on the NFC area while a session is active.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = AbTheme.type.footnote,
+                    color = colors.label2
                 )
             } else {
                 events.asReversed().forEach { event ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
                     Text(
                         text = "${clock(event.atMs)}  ${event.kind}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold
+                        style = AbTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        color = colors.label
                     )
                     Text(
                         text = InMemoryNfcDiagnostics.sanitize(event.detail),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = AbTheme.type.footnote,
+                        color = colors.label2
                     )
                 }
             }
@@ -1906,25 +2128,24 @@ private fun DiagnosticsSheet(
                         clipboard.setText(AnnotatedString(InMemoryNfcDiagnostics.sanitize(report)))
                         copied = true
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = CircleShape,
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text(if (copied) "Copied" else "Copy Report")
+                    Text(if (copied) "Copied" else "Copy Report", style = AbTheme.type.subhead)
                 }
                 Button(
                     onClick = {
                         InMemoryNfcDiagnostics.clear()
                         events = InMemoryNfcDiagnostics.snapshot()
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(48.dp),
+                    shape = CircleShape,
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = inset,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.surface2, contentColor = colors.label)
                 ) {
-                    Text("Clear")
+                    Text("Clear", style = AbTheme.type.subhead)
                 }
             }
         }
@@ -1933,23 +2154,16 @@ private fun DiagnosticsSheet(
 
 @Composable
 private fun DiagnosticRow(label: String, value: String) {
+    val colors = AbTheme.colors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
+        Text(label, style = AbTheme.type.footnote, color = colors.label2, modifier = Modifier.weight(1f))
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+            color = colors.label,
             textAlign = TextAlign.End
         )
     }
@@ -1957,22 +2171,10 @@ private fun DiagnosticRow(label: String, value: String) {
 
 @Composable
 private fun DiagnosticBlock(label: String, value: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+    val colors = AbTheme.colors
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(label, style = AbTheme.type.footnote, color = colors.label2)
+        Text(value, style = AbTheme.type.footnote.copy(fontWeight = FontWeight.Medium), color = colors.label)
     }
 }
 
@@ -1985,38 +2187,32 @@ private fun WifiOffCard(
     onContinue: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .iosSurfaceCard(RoundedCornerShape(22.dp))
-            .padding(16.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.wifi_off_title),
-            style = MaterialTheme.typography.titleSmall
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.wifi_off_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = onOpenSettings,
-                shape = RoundedCornerShape(12.dp),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp)
+    val colors = AbTheme.colors
+    AbInsetGroupedCard {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.wifi_off_title), style = AbTheme.type.headline, color = colors.label)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.wifi_off_body), style = AbTheme.type.footnote, color = colors.label2)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.open_wifi_settings))
+                Button(
+                    onClick = onOpenSettings,
+                    shape = CircleShape,
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                ) {
+                    Text(stringResource(R.string.open_wifi_settings), style = AbTheme.type.subhead)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.later), style = AbTheme.type.footnote, color = colors.label2)
+                }
             }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.later)) }
-        }
-        TextButton(onClick = onContinue) {
-            Text(stringResource(R.string.continue_without_wifi), style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = onContinue) {
+                Text(stringResource(R.string.continue_without_wifi), style = AbTheme.type.footnote, color = colors.accent)
+            }
         }
     }
 }

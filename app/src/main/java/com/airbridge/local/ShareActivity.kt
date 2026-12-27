@@ -147,8 +147,8 @@ class ShareActivity : ComponentActivity() {
                 val keepRunningText = stringResource(R.string.share_keep_running)
                 var backConfirm by remember { mutableStateOf<BackAction?>(null) }
 
-                // The screen stays on only while a transfer needs it.
-                LaunchedEffect(uiState.phase, uiState.serverUrl) {
+                // The screen stays on and bright while the QR awaits scanning.
+                LaunchedEffect(uiState.phase, uiState.serverUrl, uiState.peerConnected) {
                     val keep = uiState.phase == TransferPhase.WAITING_CONNECTION ||
                         uiState.phase == TransferPhase.WAITING_APPROVAL ||
                         uiState.phase == TransferPhase.TRANSFERRING
@@ -156,6 +156,12 @@ class ShareActivity : ComponentActivity() {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    val boostQr = uiState.phase == TransferPhase.WAITING_CONNECTION &&
+                        uiState.serverUrl != null &&
+                        !uiState.peerConnected
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = if (boostQr) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                     }
                     updateNfcPreference()
                 }
@@ -343,6 +349,9 @@ class ShareActivity : ComponentActivity() {
     override fun onPause() {
         resumed = false
         super.onPause()
+        window.attributes = window.attributes.apply {
+            screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
         if (nfcHeld) {
             NfcSupport.release(this, "onPause")
             nfcHeld = false

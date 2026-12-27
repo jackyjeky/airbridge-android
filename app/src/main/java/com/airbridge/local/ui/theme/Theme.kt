@@ -8,215 +8,332 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.airbridge.local.R
 
-// Native Apple iOS accents: vibrant Emerald for Send/primary fills, iOS Green for live radar waves.
-val AirBridgeEmerald = Color(0xFF10B981)
-val AirBridgeEmeraldDark = Color(0xFF10B981)
-val AirBridgeEmeraldDeep = Color(0xFF059669)
-val AirBridgeIosGreen = Color(0xFF30D158)
-val AirBridgeEmeraldTextLight = Color(0xFF047857)
-val AirBridgeEmeraldTextDark = Color(0xFF30D158)
-val AirBridgeEmeraldOnFill = Color.White
+/**
+ * AirBridge v1.3 19-token palette (Light + OLED Dark).
+ * Never substitute Apple system blue (#007AFF) or enable Material You dynamic color.
+ */
+@Immutable
+data class AbColors(
+    val bg: Color,
+    val surface: Color,
+    val surface2: Color,
+    val label: Color,
+    val label2: Color,
+    val label3: Color,
+    val separator: Color,
+    val fill: Color,
+    val accent: Color,
+    val onAccent: Color,
+    /** Dots/rings drawn over [surface] only in Light Mode (3.06:1 on white, 2.74:1 on bg). */
+    val accentVivid: Color,
+    val accentSoft: Color,
+    val glow: Color,
+    val info: Color,
+    val warning: Color,
+    val danger: Color,
+    val glass: Color,
+    val rim: Color,
+    val scrim: Color
+)
 
-// Kept exported for compatibility with existing call sites; mapped to iOS system tokens.
-val AppleBlue = AirBridgeEmerald
-val AppleBlueDark = AirBridgeEmerald
-val AppleGreen = AirBridgeIosGreen
-val AppleGreenDark = AirBridgeIosGreen
-val AppleAmber = Color(0xFFFF9F0A)
-val AppleAmberDark = Color(0xFFFF9F0A)
-val AppleRed = Color(0xFFFF3B30)
-val AppleRedDark = Color(0xFFFF453A)
+val LightAb = AbColors(
+    bg = Color(0xFFF2F2F7),
+    surface = Color(0xFFFFFFFF),
+    surface2 = Color(0xFFF7F7FA),
+    label = Color(0xFF111113),
+    label2 = Color(0xFF636366),
+    label3 = Color(0x4D3C3C43),
+    separator = Color(0x2E3C3C43),
+    fill = Color(0x1F767680),
+    accent = Color(0xFF007A55),
+    onAccent = Color(0xFFFFFFFF),
+    accentVivid = Color(0xFF00A878),
+    accentSoft = Color(0xFFE3F4ED),
+    glow = Color(0x2400A878),
+    info = Color(0xFF006CDB),
+    warning = Color(0xFF8A5300),
+    danger = Color(0xFFC4001A),
+    glass = Color(0xBDF9F9FB),
+    rim = Color(0xEBFFFFFF),
+    scrim = Color(0x47000000)
+)
 
-/** Native Apple iOS palette (AirDrop, Control Center iOS 18, Apple Wallet). */
-object IosPalette {
-    val LightCanvas = Color(0xFFF2F2F7)
-    val LightCard = Color(0xFFFFFFFF)
-    val LightSub = Color(0xFFE5E5EA)
-    val LightInset = Color(0xFFF2F2F7)
-    val LightSeparator = Color(0x1F3C3C43)      // rgba(60, 60, 67, 0.12)
-    val LightText = Color(0xFF000000)
-    val LightSecondary = Color(0xFF6C6C70)
-    val LightMuted = Color(0xFF8E8E93)
+val DarkAb = AbColors(
+    bg = Color(0xFF000000),
+    surface = Color(0xFF1C1C1E),
+    surface2 = Color(0xFF2C2C2E),
+    label = Color(0xFFFFFFFF),
+    label2 = Color(0xFF98989F),
+    label3 = Color(0x4DEBEBF5),
+    separator = Color(0x8C545458),
+    fill = Color(0x3D767680),
+    accent = Color(0xFF3DDC97),
+    onAccent = Color(0xFF00281A),
+    accentVivid = Color(0xFF3DDC97),
+    accentSoft = Color(0xFF12362A),
+    glow = Color(0x333DDC97),
+    info = Color(0xFF4DA3FF),
+    warning = Color(0xFFFFB340),
+    danger = Color(0xFFFF6961),
+    glass = Color(0xB81C1C1E),
+    rim = Color(0x2EFFFFFF),
+    scrim = Color(0x8F000000)
+)
 
-    val DarkCanvas = Color(0xFF000000)
-    val DarkCard = Color(0xFF1C1C1E)
-    val DarkSub = Color(0xFF2C2C2E)
-    val DarkThumb = Color(0xFF3A3A3C)
-    val DarkSeparator = Color(0x5C545458)       // rgba(84, 84, 88, 0.36)
-    val DarkText = Color(0xFFFFFFFF)
-    val DarkSecondary = Color(0xFF8E8E93)
-    val DarkMuted = Color(0xFF636366)
-}
+@Immutable
+data class AbAccessibility(
+    val reduceTransparency: Boolean = false,
+    val reduceMotion: Boolean = false
+)
 
-/** Compatibility aliases pointing to IosPalette so no call site breaks. */
-object LinearPalette {
-    val LightCanvas = IosPalette.LightCanvas
-    val LightCard = IosPalette.LightCard
-    val LightSub = IosPalette.LightSub
-    val LightHairline = Color.Transparent
-    val LightHairlineStrong = Color.Transparent
-    val LightText = IosPalette.LightText
-    val LightSecondary = IosPalette.LightSecondary
-    val LightMuted = IosPalette.LightMuted
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold)
+)
 
-    val DarkCanvas = IosPalette.DarkCanvas
-    val DarkCard = IosPalette.DarkCard
-    val DarkSub = IosPalette.DarkSub
-    val DarkHairline = Color.Transparent
-    val DarkHairlineStrong = Color.Transparent
-    val DarkText = IosPalette.DarkText
-    val DarkSecondary = IosPalette.DarkSecondary
-    val DarkMuted = IosPalette.DarkMuted
-}
+/** Dynamic Type hierarchy aligned with AirBridge-DESIGN.md v1.3 Section 4. */
+@Immutable
+data class AbTypeScale(
+    val largeTitle: TextStyle,
+    val title1: TextStyle,
+    val title2: TextStyle,
+    val headline: TextStyle,
+    val body: TextStyle,
+    val subhead: TextStyle,
+    val footnote: TextStyle,
+    val caption2: TextStyle,
+    val speed: TextStyle
+)
 
-object ApplePalette {
-    val LightBackground = IosPalette.LightCanvas
-    val LightWash = IosPalette.LightSub
-    val LightCard = IosPalette.LightCard
-    val LightHairline = Color.Transparent
-    val LightText = IosPalette.LightText
-    val LightSecondary = IosPalette.LightSecondary
-    val LightTertiary = IosPalette.LightMuted
-    val LightTrack = IosPalette.LightSub
-
-    val DarkBackground = IosPalette.DarkCanvas
-    val DarkCard = IosPalette.DarkCard
-    val DarkHairline = Color.Transparent
-    val DarkText = IosPalette.DarkText
-    val DarkSecondary = IosPalette.DarkSecondary
-    val DarkTrack = IosPalette.DarkSub
-}
-
-/** SF Pro-inspired optical hierarchy with tabular numerals for transfer telemetry. */
-private val AirBridgeTypography = Typography(
-    displayMedium = TextStyle(
-        fontSize = 44.sp,
-        lineHeight = 48.sp,
+val DefaultAbTypeScale = AbTypeScale(
+    largeTitle = TextStyle(
+        fontFamily = InterFontFamily,
+        fontSize = 34.sp,
+        lineHeight = 41.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-1.4).sp,
-        fontFeatureSettings = "tnum"
+        letterSpacing = (-0.024).em
     ),
-    headlineMedium = TextStyle(
+    title1 = TextStyle(
+        fontFamily = InterFontFamily,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.6).sp
+        letterSpacing = (-0.020).em
     ),
-    headlineSmall = TextStyle(
+    title2 = TextStyle(
+        fontFamily = InterFontFamily,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.018).em
     ),
-    titleLarge = TextStyle(
-        fontSize = 20.sp,
-        lineHeight = 25.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.4).sp
-    ),
-    titleMedium = TextStyle(
+    headline = TextStyle(
+        fontFamily = InterFontFamily,
         fontSize = 17.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.3).sp
+        letterSpacing = (-0.015).em
     ),
-    titleSmall = TextStyle(
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.2).sp
-    ),
-    bodyMedium = TextStyle(
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
+    body = TextStyle(
+        fontFamily = InterFontFamily,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         fontWeight = FontWeight.Normal,
-        letterSpacing = (-0.1).sp
+        letterSpacing = (-0.008).em
     ),
-    bodySmall = TextStyle(
+    subhead = TextStyle(
+        fontFamily = InterFontFamily,
+        fontSize = 14.5.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.004).em
+    ),
+    footnote = TextStyle(
+        fontFamily = InterFontFamily,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Normal,
-        letterSpacing = (-0.05).sp
+        letterSpacing = 0.em
     ),
-    labelLarge = TextStyle(
-        fontSize = 15.sp,
-        lineHeight = 19.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.1).sp
+    caption2 = TextStyle(
+        fontFamily = InterFontFamily,
+        fontSize = 10.5.sp,
+        lineHeight = 13.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.030.em
     ),
-    labelMedium = TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 17.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.sp
+    speed = TextStyle(
+        fontFamily = InterFontFamily,
+        fontSize = 56.sp,
+        lineHeight = 56.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.032).em,
+        fontFeatureSettings = "tnum"
     )
 )
 
+val LocalAbColors = staticCompositionLocalOf { LightAb }
+val LocalAbAccessibility = staticCompositionLocalOf { AbAccessibility() }
+val LocalAbIsDark = staticCompositionLocalOf { false }
+
+object AbTheme {
+    val colors: AbColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAbColors.current
+
+    val accessibility: AbAccessibility
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAbAccessibility.current
+
+    val isDark: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAbIsDark.current
+
+    val type: AbTypeScale = DefaultAbTypeScale
+}
+
+// Compatibility exports mapped strictly to v1.3 emerald/mint tokens so secondary
+// activities (ShareActivity, TileOptionsActivity, FeatureTour, NfcTapGlowOverlay)
+// inherit the v1.3 identity automatically.
+val AirBridgeEmerald = LightAb.accent
+val AirBridgeEmeraldDark = DarkAb.accent
+val AirBridgeEmeraldDeep = LightAb.accent
+val AirBridgeIosGreen = DarkAb.accent
+val AirBridgeEmeraldTextLight = LightAb.accent
+val AirBridgeEmeraldTextDark = DarkAb.accent
+val AirBridgeEmeraldOnFill = LightAb.onAccent
+
+val AppleBlue = LightAb.info
+val AppleBlueDark = DarkAb.info
+val AppleGreen = LightAb.accent
+val AppleGreenDark = DarkAb.accent
+val AppleAmber = LightAb.warning
+val AppleAmberDark = DarkAb.warning
+val AppleRed = LightAb.danger
+val AppleRedDark = DarkAb.danger
+
+object IosPalette {
+    val LightCanvas = LightAb.bg
+    val LightCard = LightAb.surface
+    val LightSub = LightAb.surface2
+    val LightInset = LightAb.bg
+    val LightSeparator = LightAb.separator
+    val LightText = LightAb.label
+    val LightSecondary = LightAb.label2
+    val LightMuted = LightAb.label3
+
+    val DarkCanvas = DarkAb.bg
+    val DarkCard = DarkAb.surface
+    val DarkSub = DarkAb.surface2
+    val DarkThumb = DarkAb.surface2
+    val DarkSeparator = DarkAb.separator
+    val DarkText = DarkAb.label
+    val DarkSecondary = DarkAb.label2
+    val DarkMuted = DarkAb.label3
+}
+
+private val AirBridgeTypography = Typography(
+    displayMedium = DefaultAbTypeScale.speed,
+    headlineLarge = DefaultAbTypeScale.largeTitle,
+    headlineMedium = DefaultAbTypeScale.title1,
+    headlineSmall = DefaultAbTypeScale.title2,
+    titleLarge = DefaultAbTypeScale.title2,
+    titleMedium = DefaultAbTypeScale.headline,
+    titleSmall = DefaultAbTypeScale.subhead.copy(fontWeight = FontWeight.SemiBold),
+    bodyLarge = DefaultAbTypeScale.body,
+    bodyMedium = DefaultAbTypeScale.body.copy(fontSize = 15.5.sp),
+    bodySmall = DefaultAbTypeScale.footnote,
+    labelLarge = DefaultAbTypeScale.headline.copy(fontSize = 16.sp),
+    labelMedium = DefaultAbTypeScale.subhead.copy(fontSize = 13.5.sp),
+    labelSmall = DefaultAbTypeScale.footnote.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+)
+
 private val LightColors = lightColorScheme(
-    primary = AirBridgeEmerald,
-    onPrimary = Color.White,
-    secondary = AirBridgeIosGreen,
-    onSecondary = Color.White,
-    tertiary = AppleAmber,
-    error = AppleRed,
-    background = IosPalette.LightCanvas,
-    onBackground = IosPalette.LightText,
-    surface = IosPalette.LightCard,
-    onSurface = IosPalette.LightText,
-    surfaceVariant = IosPalette.LightSub,
-    onSurfaceVariant = IosPalette.LightSecondary,
-    outline = IosPalette.LightSeparator,
-    outlineVariant = IosPalette.LightSeparator
+    primary = LightAb.accent,
+    onPrimary = LightAb.onAccent,
+    secondary = LightAb.accent,
+    onSecondary = LightAb.onAccent,
+    tertiary = LightAb.warning,
+    error = LightAb.danger,
+    onError = Color.White,
+    background = LightAb.bg,
+    onBackground = LightAb.label,
+    surface = LightAb.surface,
+    onSurface = LightAb.label,
+    surfaceVariant = LightAb.surface2,
+    onSurfaceVariant = LightAb.label2,
+    outline = LightAb.separator,
+    outlineVariant = LightAb.separator
 )
 
 private val DarkColors = darkColorScheme(
-    primary = AirBridgeEmerald,
-    onPrimary = Color.White,
-    secondary = AirBridgeIosGreen,
-    onSecondary = Color.White,
-    tertiary = AppleAmberDark,
-    error = AppleRedDark,
-    background = IosPalette.DarkCanvas,
-    onBackground = IosPalette.DarkText,
-    surface = IosPalette.DarkCard,
-    onSurface = IosPalette.DarkText,
-    surfaceVariant = IosPalette.DarkSub,
-    onSurfaceVariant = IosPalette.DarkSecondary,
-    outline = IosPalette.DarkSeparator,
-    outlineVariant = IosPalette.DarkSeparator
+    primary = DarkAb.accent,
+    onPrimary = DarkAb.onAccent,
+    secondary = DarkAb.accent,
+    onSecondary = DarkAb.onAccent,
+    tertiary = DarkAb.warning,
+    error = DarkAb.danger,
+    onError = Color(0xFF1A0002),
+    background = DarkAb.bg,
+    onBackground = DarkAb.label,
+    surface = DarkAb.surface,
+    onSurface = DarkAb.label,
+    surfaceVariant = DarkAb.surface2,
+    onSurfaceVariant = DarkAb.label2,
+    outline = DarkAb.separator,
+    outlineVariant = DarkAb.separator
 )
 
 @Composable
 fun AirBridgeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    reduceTransparency: Boolean = false,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val abColors = if (darkTheme) DarkAb else LightAb
     val colorScheme = if (darkTheme) DarkColors else LightColors
-    MaterialTheme(colorScheme = colorScheme, typography = AirBridgeTypography) {
-        CompositionLocalProvider(
-            LocalContentColor provides colorScheme.onBackground,
+    val accessibility = AbAccessibility(
+        reduceTransparency = reduceTransparency,
+        reduceMotion = reduceMotion
+    )
+    CompositionLocalProvider(
+        LocalAbColors provides abColors,
+        LocalAbAccessibility provides accessibility,
+        LocalAbIsDark provides darkTheme,
+        LocalContentColor provides abColors.label
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AirBridgeTypography,
             content = content
         )
     }
 }
 
-/** Accessible emerald text tuned per theme against #F2F2F7/#FFFFFF and #000000/#1C1C1E. */
+/** Accessible emerald text token (#007A55 Light / #3DDC97 Dark). */
 @Composable
-fun successTextColor(): Color =
-    if (isSystemInDarkTheme()) AirBridgeEmeraldTextDark else AirBridgeEmeraldTextLight
+@ReadOnlyComposable
+fun successTextColor(): Color = AbTheme.colors.accent
 
-/** Borderless inset surface inside a card or sheet (#2C2C2E dark / #F2F2F7 light). */
+/** Nested tonal surface inside a card or sheet (#F7F7FA Light / #2C2C2E Dark). */
 @Composable
-fun iosInsetSurfaceColor(): Color =
-    if (isSystemInDarkTheme()) IosPalette.DarkSub else IosPalette.LightInset
+@ReadOnlyComposable
+fun iosInsetSurfaceColor(): Color = AbTheme.colors.surface2
