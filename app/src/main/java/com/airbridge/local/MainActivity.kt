@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
         const val PREFS = "airbridge_prefs"
         const val REQUIRE_PIN = "require_pin"
         const val ONBOARDING_SEEN = "onboarding_seen"
+        const val REDUCE_TRANSPARENCY = "reduce_transparency"
+        const val REDUCE_MOTION = "reduce_motion"
     }
 
     private var pendingAction: (() -> Unit)? = null
@@ -147,7 +149,16 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            AirBridgeTheme {
+            var reduceTransparency by remember {
+                mutableStateOf(prefs.getBoolean(REDUCE_TRANSPARENCY, false))
+            }
+            var reduceMotion by remember {
+                mutableStateOf(prefs.getBoolean(REDUCE_MOTION, false))
+            }
+            AirBridgeTheme(
+                reduceTransparency = reduceTransparency,
+                reduceMotion = reduceMotion
+            ) {
                 val uiState by TransferController.uiState.collectAsState()
                 val scope = rememberCoroutineScope()
                 var tourOpen by remember { mutableStateOf(showTourOnStart) }
@@ -159,6 +170,13 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     history = withContext(Dispatchers.IO) {
                         TransferHistoryStore.from(this@MainActivity).load()
+                    }
+                }
+                LaunchedEffect(uiState.phase) {
+                    if (uiState.phase == TransferPhase.COMPLETED || uiState.phase == TransferPhase.IDLE) {
+                        history = withContext(Dispatchers.IO) {
+                            TransferHistoryStore.from(this@MainActivity).load()
+                        }
                     }
                 }
                 var historyOpen by remember { mutableStateOf(false) }
@@ -173,19 +191,25 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             batteryIgnored = isBatteryOptimizationIgnored(this@MainActivity)
-                            // Re-check only if the card was already shown.
                             if (permissionsDenied.value) {
                                 permissionsDenied.value = requiredPermissionMissing()
                             }
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        setQrBrightness(false)
+                    }
                 }
 
-                // The screen stays on only while a transfer needs it.
-                LaunchedEffect(uiState.phase, uiState.serverUrl) {
+                // Keep screen on during session and boost brightness while QR awaits scan.
+                LaunchedEffect(uiState.phase, uiState.serverUrl, uiState.peerConnected) {
                     keepScreenOn(uiState.phase)
+                    val boostQr = uiState.phase == TransferPhase.WAITING_CONNECTION &&
+                        uiState.serverUrl != null &&
+                        !uiState.peerConnected
+                    setQrBrightness(boostQr)
                     updateNfcPreference()
                 }
 
@@ -336,7 +360,20 @@ class MainActivity : ComponentActivity() {
                     },
                     onOpenTour = { tourOpen = true },
                     onRenameDevice = { TransferController.renameDevice(this, it) },
-                    onUse24Ghz = { TransferController.restartOn24Ghz(this) }
+                    onUse24Ghz = { TransferController.restartOn24Ghz(this) },
+                    reduceTransparency = reduceTransparency,
+                    onToggleReduceTransparency = { on ->
+                        reduceTransparency = on
+                        prefs.edit().putBoolean(REDUCE_TRANSPARENCY, on).apply()
+                    },
+                    reduceMotion = reduceMotion,
+                    onToggleReduceMotion = { on ->
+                        reduceMotion = on
+                        prefs.edit().putBoolean(REDUCE_MOTION, on).apply()
+                    },
+                    onSelectPreferredNetwork = { choice ->
+                        TransferController.setPreferredNetworkChoice(choice)
+                    }
                 )
                 FeatureTour(visible = tourOpen) {
                     tourOpen = false
@@ -404,7 +441,8 @@ class MainActivity : ComponentActivity() {
         false
     }
 
-    /** Keeps the display on through the phases where the other device is working. */    private fun keepScreenOn(phase: TransferPhase) {
+    /** Keeps the display on through the phases where the other device is working. */
+    private fun keepScreenOn(phase: TransferPhase) {
         val keep = phase == TransferPhase.WAITING_CONNECTION ||
             phase == TransferPhase.WAITING_APPROVAL ||
             phase == TransferPhase.TRANSFERRING
@@ -412,6 +450,13 @@ class MainActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    /** Boosts screen brightness to 100% while the QR awaits scanning; restores system default afterwards. */
+    private fun setQrBrightness(boost: Boolean) {
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (boost) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
     }
 
@@ -429,6 +474,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         resumed = false
         super.onPause()
+        setQrBrightness(false)
         InMemoryNfcDiagnostics.record("Activity", "onPause • nfcHeld=$nfcHeld")
         if (nfcHeld) {
             NfcSupport.release(this, "onPause")

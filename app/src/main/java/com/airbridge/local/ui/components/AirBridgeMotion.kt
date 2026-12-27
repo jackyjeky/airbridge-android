@@ -1,12 +1,15 @@
 package com.airbridge.local.ui.components
 
-import androidx.compose.animation.core.Spring
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,44 +19,91 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.airbridge.local.ui.theme.IosPalette
+import com.airbridge.local.ui.theme.AbTheme
 
-/** Apple-like fluid spring curves: zero harsh overshoot on reveals, crisp tactile response on taps. */
+/**
+ * AirBridge v1.3 spring physics tokens (Section 8.1).
+ * Always honors the manual Reduce Motion toggle via [reduceMotion].
+ */
 object AirBridgeMotion {
-    fun <T> bouncy() = spring<T>(
-        dampingRatio = 0.78f,
-        stiffness = Spring.StiffnessMediumLow
-    )
+    fun <T> press(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 0.80f, stiffness = 800f)
 
-    fun <T> snappy() = spring<T>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMedium
-    )
+    fun <T> snappy(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 500f)
 
-    fun <T> gentle() = spring<T>(
-        dampingRatio = 0.90f,
-        stiffness = Spring.StiffnessMediumLow
-    )
+    fun <T> sheet(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 0.88f, stiffness = 300f)
+
+    fun <T> smooth(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 1.00f, stiffness = 380f)
+
+    fun <T> celebrate(reduceMotion: Boolean = false): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 0.65f, stiffness = 320f)
+
+    // Compatibility aliases for existing call sites.
+    fun <T> bouncy(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.65f, stiffness = 320f)
+    fun <T> gentle(): FiniteAnimationSpec<T> = spring(dampingRatio = 1.00f, stiffness = 380f)
+}
+
+/** Platform-native haptic feedback matrix from AirBridge-DESIGN.md v1.3 Section 8.3. */
+object AbHaptics {
+    fun press(view: View) {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            HapticFeedbackConstants.CONTEXT_CLICK
+        } else {
+            HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        view.performHapticFeedback(constant)
+    }
+
+    fun tick(view: View) {
+        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    fun confirm(view: View) {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+        } else {
+            HapticFeedbackConstants.CONTEXT_CLICK
+        }
+        view.performHapticFeedback(constant)
+    }
+
+    fun reject(view: View) {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.REJECT
+        } else {
+            HapticFeedbackConstants.LONG_PRESS
+        }
+        view.performHapticFeedback(constant)
+    }
 }
 
 /**
- * Instant iOS-style press scale drawn on the graphics layer so layout, focus,
- * and accessibility bounds remain untouched.
+ * Graphics-layer press scale (0.96) using the v1.3 `press` spring token.
+ * Skips animation immediately when Reduce Motion is enabled.
  */
 @Composable
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.965f
+    pressedScale: Float = 0.96f
 ): Modifier {
+    val reduceMotion = AbTheme.accessibility.reduceMotion
     val pressed by interactionSource.collectIsPressedAsState()
+    if (reduceMotion) {
+        return this.graphicsLayer {
+            alpha = if (pressed) 0.90f else 1f
+        }
+    }
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        animationSpec = AirBridgeMotion.press(reduceMotion = false),
         label = "press-scale"
     )
     val fade by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = AirBridgeMotion.snappy(),
+        animationSpec = AirBridgeMotion.snappy(reduceMotion = false),
         label = "press-alpha"
     )
     return this.graphicsLayer {
@@ -63,47 +113,33 @@ fun Modifier.pressScale(
     }
 }
 
-/**
- * Native Apple iOS elevated card surface: pure tonal separation (#1C1C1E on #000000,
- * #FFFFFF on #F2F2F7) with generous squircle rounding and zero rigid border strokes.
- */
+/** L1 solid grouped surface card (never blurred, never bordered). */
 @Composable
 fun Modifier.iosSurfaceCard(
-    shape: Shape = RoundedCornerShape(26.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     tint: Color = Color.Unspecified
 ): Modifier {
-    val dark = isSystemInDarkTheme()
-    val fill = when {
-        tint != Color.Unspecified -> tint
-        dark -> IosPalette.DarkCard
-        else -> IosPalette.LightCard
-    }
+    val fill = if (tint != Color.Unspecified) tint else AbTheme.colors.surface
     return this
         .clip(shape)
         .background(fill, shape)
 }
 
-/** Borderless tonal pill surface for badges, status chips, and copied URLs. */
+/** Borderless tonal pill surface for badges, metadata chips, and copied URLs. */
 @Composable
 fun Modifier.iosPill(
     shape: Shape = RoundedCornerShape(999.dp),
     tint: Color = Color.Unspecified
 ): Modifier {
-    val dark = isSystemInDarkTheme()
-    val fill = when {
-        tint != Color.Unspecified -> tint
-        dark -> IosPalette.DarkSub
-        else -> IosPalette.LightSub
-    }
+    val fill = if (tint != Color.Unspecified) tint else AbTheme.colors.fill
     return this
         .clip(shape)
         .background(fill, shape)
 }
 
-/** Compatibility delegates mapped strictly to borderless iOS surfaces. */
 @Composable
 fun Modifier.linearCard(
-    shape: Shape = RoundedCornerShape(26.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     tint: Color = Color.Unspecified,
     @Suppress("UNUSED_PARAMETER") borderTint: Color = Color.Unspecified
 ): Modifier = iosSurfaceCard(shape = shape, tint = tint)
@@ -116,10 +152,9 @@ fun Modifier.linearSubtlePill(
 
 @Composable
 fun Modifier.appleGlassSurface(
-    shape: Shape = RoundedCornerShape(26.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     tint: Color = Color.Unspecified
 ): Modifier = iosSurfaceCard(shape = shape, tint = tint)
 
-/** Borderless no-op so legacy call sites never reintroduce rigid 1.dp card borders. */
 @Composable
-fun Modifier.airDropCardBorder(@Suppress("UNUSED_PARAMETER") shape: Shape = RoundedCornerShape(26.dp)): Modifier = this
+fun Modifier.airDropCardBorder(@Suppress("UNUSED_PARAMETER") shape: Shape = RoundedCornerShape(24.dp)): Modifier = this

@@ -9,55 +9,77 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310BE8B'/%3E%3Cg fill='none' stroke='white' stroke-linecap='round'%3E%3Cpath d='M42.52 10.43A24 24 0 1 1 21.48 10.43' stroke-width='10' stroke-opacity='.9'/%3E%3Cpath d='M38.5 20.74A13 13 0 1 1 25.5 20.74' stroke-width='8' stroke-opacity='.95'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='7' fill='white'/%3E%3C/svg%3E" />
   <style>
     :root {
+      /* AirBridge-DESIGN.md v1.3 19-token palette (Light) */
       --bg: #F2F2F7;
-      --card-bg: #FFFFFF;
-      --card-solid: #FFFFFF;
-      --surface-sub: #F2F2F7;
-      --fill-secondary: #E5E5EA;
-      --divider: rgba(60, 60, 67, 0.12);
-      --handle-bg: rgba(60, 60, 67, 0.24);
-      --text-primary: #000000;
-      --text-secondary: #6C6C70;
-      --text-muted: #8E8E93;
-      --accent: #10B981;
-      --emerald-live: #30D158;
-      --emerald-btn: #10B981;
-      --emerald-btn-press: #059669;
-      --emerald-on-btn: #FFFFFF;
-      --emerald-text: #047857;
-      --emerald-soft: rgba(16, 185, 129, 0.12);
-      --green: #30D158;
-      --amber: #FF9F0A;
-      --red: #FF3B30;
-      --dock-bg: rgba(242, 242, 247, 0.86);
-      --sheet-bg: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-2: #F7F7FA;
+      --label: #111113;
+      --label-2: #636366;
+      --label-3: rgba(60, 60, 67, 0.30);
+      --separator: rgba(60, 60, 67, 0.18);
+      --fill: rgba(118, 118, 128, 0.12);
+      --accent: #007A55;
+      --on-accent: #FFFFFF;
+      --accent-vivid: #00A878;
+      --accent-soft: #E3F4ED;
+      --glow: rgba(0, 168, 120, 0.14);
+      --info: #006CDB;
+      --warning: #8A5300;
+      --danger: #C4001A;
+      --glass: rgba(249, 249, 251, 0.74);
+      --rim: rgba(255, 255, 255, 0.92);
+      --scrim: rgba(0, 0, 0, 0.28);
+      --accent-glass: rgba(0, 122, 85, 0.90);
+      color-scheme: light dark;
+
+      /* Semantic aliases */
+      --card-bg: var(--surface);
+      --card-solid: var(--surface);
+      --surface-sub: var(--surface-2);
+      --fill-secondary: var(--fill);
+      --divider: var(--separator);
+      --handle-bg: var(--label-3);
+      --text-primary: var(--label);
+      --text-secondary: var(--label-2);
+      --text-muted: var(--label-2);
+      --emerald-live: var(--accent-vivid);
+      --emerald-btn: var(--accent);
+      --emerald-btn-press: #006647;
+      --emerald-on-btn: var(--on-accent);
+      --emerald-text: var(--accent);
+      --emerald-soft: var(--accent-soft);
+      --green: var(--accent);
+      --amber: var(--warning);
+      --red: var(--danger);
+      --dock-bg: var(--glass);
+      --sheet-bg: var(--surface);
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
+        /* AirBridge-DESIGN.md v1.3 19-token palette (OLED Dark) */
         --bg: #000000;
-        --card-bg: #1C1C1E;
-        --card-solid: #1C1C1E;
-        --surface-sub: #2C2C2E;
-        --fill-secondary: #2C2C2E;
-        --divider: rgba(84, 84, 88, 0.36);
-        --handle-bg: rgba(255, 255, 255, 0.26);
-        --text-primary: #FFFFFF;
-        --text-secondary: #8E8E93;
-        --text-muted: #636366;
-        --accent: #30D158;
-        --emerald-live: #30D158;
-        --emerald-btn: #10B981;
-        --emerald-btn-press: #059669;
-        --emerald-on-btn: #FFFFFF;
-        --emerald-text: #30D158;
-        --emerald-soft: rgba(48, 209, 88, 0.15);
-        --green: #30D158;
-        --amber: #FF9F0A;
-        --red: #FF453A;
-        --dock-bg: rgba(0, 0, 0, 0.82);
-        --sheet-bg: #1C1C1E;
+        --surface: #1C1C1E;
+        --surface-2: #2C2C2E;
+        --label: #FFFFFF;
+        --label-2: #98989F;
+        --label-3: rgba(235, 235, 245, 0.30);
+        --separator: rgba(84, 84, 88, 0.55);
+        --fill: rgba(118, 118, 128, 0.24);
+        --accent: #3DDC97;
+        --on-accent: #00281A;
+        --accent-vivid: #3DDC97;
+        --accent-soft: #12362A;
+        --glow: rgba(61, 220, 151, 0.20);
+        --info: #4DA3FF;
+        --warning: #FFB340;
+        --danger: #FF6961;
+        --glass: rgba(28, 28, 30, 0.72);
+        --rim: rgba(255, 255, 255, 0.18);
+        --scrim: rgba(0, 0, 0, 0.56);
+        --accent-glass: rgba(61, 220, 151, 0.88);
+        --emerald-btn-press: #31C986;
       }
     }
 
@@ -78,12 +100,12 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      padding: max(16px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+      padding: 0 16px max(28px, env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
 
     body.has-sticky-bar {
-      padding-bottom: calc(184px + env(safe-area-inset-bottom));
+      padding-bottom: calc(148px + env(safe-area-inset-bottom));
     }
 
     @media (min-width: 640px) {
@@ -114,7 +136,7 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--emerald-live);
+      background: var(--accent);
       box-shadow: 0 0 0 3px var(--emerald-soft);
       animation: pulseDot 2s var(--ease-out) infinite;
       flex-shrink: 0;
@@ -127,7 +149,7 @@
 
     .shell {
       width: 100%;
-      max-width: 440px;
+      max-width: 560px;
       animation: fadeUp 0.28s var(--ease-out);
     }
 
@@ -257,17 +279,31 @@
 
     .media-collage {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      margin: 0 -16px;
+      border-radius: 0;
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      .media-collage {
+        margin: 0;
+        border-radius: 16px;
+      }
     }
 
     .media-tile {
       position: relative;
-      border-radius: 18px;
+      border-radius: 0;
       overflow: hidden;
-      background: var(--card-bg);
+      background: var(--surface-2);
       border: none;
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     .media-tile img {
@@ -275,6 +311,44 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      transition: transform 0.22s var(--ease-out);
+    }
+
+    .media-tile.holding .live-preview-video,
+    .media-tile.holding img {
+      transform: scale(1.03);
+    }
+
+    .media-tile-check {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      z-index: 4;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      background: rgba(0, 0, 0, 0.34);
+      color: var(--on-accent);
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .select-mode .media-tile-check {
+      display: flex;
+    }
+
+    .media-tile.selected .media-tile-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .media-tile.selected img {
+      transform: scale(0.92);
+      border-radius: 8px;
     }
 
     .media-more {
@@ -297,7 +371,7 @@
       text-align: left;
       background: var(--card-solid);
       border: none;
-      border-radius: 22px;
+      border-radius: 24px;
       padding: 2px 14px;
       overflow: hidden;
     }
@@ -564,27 +638,351 @@
 
     .live-row-badge:active { transform: scale(0.92); }
 
-    /* Sticky Floating Bottom Action Bar (mobile-first one-hand Safari reach) */
+    /* Sticky Glass Top Header (Section 7.1) */
+    .ab-sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 35;
+      width: calc(100% + 32px);
+      margin: 0 -16px 14px;
+      padding: max(10px, env(safe-area-inset-top)) 16px 10px;
+      background: var(--glass);
+      border-bottom: 0.5px solid var(--rim);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ab-sticky-header::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      height: 18px;
+      pointer-events: none;
+      background: linear-gradient(to bottom, var(--bg), transparent);
+      opacity: 0.72;
+    }
+
+    .ab-header-meta {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .ab-header-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 0.5px solid var(--separator);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--label);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Sticky Floating Dock: two separate glass capsules over soft scroll-edge fade */
     .sticky-offer-bar {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
       z-index: 40;
-      background: var(--dock-bg);
-      border-top: 0.5px solid var(--divider);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+      pointer-events: none;
+      background: linear-gradient(to top, var(--bg) 38%, transparent 100%);
+      padding: 20px 16px max(16px, env(safe-area-inset-bottom));
     }
 
     .sticky-offer-inner {
       width: 100%;
-      max-width: 440px;
+      max-width: 560px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      pointer-events: none;
+    }
+
+    .dock-capsules {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .dock-capsule-primary {
+      flex: 1;
+      min-width: 0;
+      pointer-events: auto;
+      border-radius: 999px;
+      background: var(--accent-glass);
+      border: 0.5px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.14);
+      overflow: hidden;
+    }
+
+    .dock-capsule-primary {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dock-capsule-primary .btn-primary,
+    .dock-capsule-primary .btn-accept {
+      background: transparent;
+      color: var(--on-accent);
+      border-radius: 999px;
+      min-height: 52px;
+      width: 100%;
+      border: none;
+    }
+
+    .dock-capsule-secondary {
+      flex-shrink: 0;
+      pointer-events: auto;
+      appearance: none;
+      min-height: 52px;
+      padding: 0 20px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 0.5px solid var(--rim);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
+      color: var(--label);
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.14s var(--ease-out);
+    }
+
+    .dock-capsule-secondary:active {
+      transform: scale(0.96);
+    }
+
+    .dock-sub-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .dock-sub-actions .btn-secondary,
+    .dock-sub-actions .btn-decline,
+      .dock-sub-actions .btn-accept,
+    .dock-sub-actions .btn-accept {
+      flex: 1;
+      min-height: 44px;
+      margin-top: 0;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 0.5px solid var(--rim);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+    }
+
+    #stickyOfferBar:not(.multi-offer) .dock-capsules {
+      display: none;
+    }
+
+    #stickyOfferBar:not(.multi-offer) #btnAccept {
+      flex: 1.6;
+      min-height: 52px;
+      background: var(--accent-glass);
+      color: var(--on-accent);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.14);
+    }
+
+    #stickyOfferBar:not(.multi-offer) #btnDecline {
+      min-height: 52px;
+    }
+
+    #stickyOfferBar.multi-offer #btnAccept {
+      background: var(--glass);
+      color: var(--label);
+      border: 0.5px solid var(--rim);
+    }
+
+    #stickyOfferBar.has-selection #btnIosZipPrimary,
+    #stickyOfferBar.has-selection #btnDownloadAll {
+      display: none;
+    }
+
+    /* Hide row checkboxes until Select mode is toggled (keep accessible on desktop too) */
+    #offerFileList .file-pick { display: none; }
+    .select-mode #offerFileList .file-pick { display: inline-block; }
+
+    /* Shared-Element Hero Lightbox (Section 7.2) */
+    .hero-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.96);
+      touch-action: none;
+      opacity: 0;
+      transition: opacity 0.24s var(--ease-out);
+    }
+
+    .hero-lightbox.open {
+      opacity: 1;
+    }
+
+    .hero-lightbox-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 56px 0 88px;
+    }
+
+    .hero-lightbox-media {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 0;
+      transform-origin: center center;
+      transition: transform 0.34s var(--ease-out);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .hero-lightbox-media.dragging {
+      transition: none;
+    }
+
+    .hero-lightbox-video {
+      position: absolute;
+      max-width: 100%;
+      max-height: calc(100% - 144px);
+      object-fit: contain;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s var(--ease-out);
+    }
+
+    .hero-lightbox-video.playing-video {
+      opacity: 1;
+    }
+
+    .hero-lightbox-close {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: 16px;
+      z-index: 97;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(28, 28, 30, 0.72);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      color: #FFFFFF;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-lightbox-bar {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 97;
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .hero-action-pill {
+      appearance: none;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(28, 28, 30, 0.78);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .hero-action-pill.primary {
+      background: rgba(61, 220, 151, 0.90);
+      color: #00281A;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .keep-awake-warning {
+      margin: 0 0 14px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .ab-sticky-header,
+      .dock-capsule-secondary,
+      .dock-sub-actions .btn-secondary,
+      .dock-sub-actions .btn-decline,
+      .hero-lightbox-close,
+      .hero-action-pill,
+      .ab-modal-backdrop {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: var(--surface) !important;
+        border-color: var(--separator) !important;
+      }
+      .dock-capsule-primary,
+      #stickyOfferBar:not(.multi-offer) #btnAccept {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: var(--accent) !important;
+      }
+      .ab-modal-backdrop {
+        background: var(--scrim) !important;
+      }
     }
 
     .action-split {
@@ -1172,10 +1570,13 @@
   </style>
 </head>
 <body>
-  <div class="top-pill">
-    <span class="dot-live"></span>
-    <span id="topStatusText" data-i18n="topStatus">Local Wi-Fi • No internet data used</span>
-  </div>
+  <header class="ab-sticky-header" id="abStickyHeader">
+    <span class="ab-header-meta" id="abHeaderMeta">AirBridge</span>
+    <span class="ab-header-mode-pill" id="abHeaderModePill">
+      <span class="dot-live"></span>
+      <span id="topStatusText" data-i18n="topStatus">Local Wi-Fi • No internet data used</span>
+    </span>
+  </header>
 
   <div class="shell" id="mainCard">
     <!-- Loading State -->
@@ -1235,6 +1636,7 @@
       <div class="airdrop-kicker" data-i18n="sendKicker">Send to Android</div>
       <h1 class="card-title" id="sendTargetTitle" data-i18n="sendTitle">Send to Android</h1>
       <p class="card-subtitle" data-i18n="sendSub">Pick photos, videos, or documents from this device. They land in Android storage without compression.</p>
+      <p class="keep-awake-warning" data-i18n="keepScreenAwake">Don't lock the screen or switch apps</p>
 
       <div class="tip-note" id="deviceNameRow">
         <span class="device-name-label" data-i18n="deviceName">Device name</span>
@@ -1293,6 +1695,7 @@
       </div>
       <h1 class="card-title" id="progressTitle" data-i18n="progressTitleDefault">Transferring…</h1>
       <p class="card-subtitle" id="progressDetail" data-i18n="progressDetailDefault">Keep the screen on while the transfer runs.</p>
+      <p class="keep-awake-warning" data-i18n="keepScreenAwake">Don't lock the screen or switch apps</p>
       <div class="stream-shimmer"></div>
       <button class="btn-secondary hidden" id="btnRetryDownload" data-i18n="downloadAgain">Download Again</button>
       <button class="btn-secondary hidden" id="btnResumeUpload" data-i18n="resumeUpload">Resume Upload</button>
@@ -1310,17 +1713,36 @@
     </div>
   </div>
 
-  <!-- Sticky Floating Bottom Action Bar for Receive Offer -->
+  <!-- Sticky Floating Dock: two separate glass capsules over scroll-edge fade -->
   <div id="stickyOfferBar" class="sticky-offer-bar hidden">
     <div class="sticky-offer-inner">
-      <button class="btn-primary hidden" id="btnIosZipPrimary" data-i18n="downloadAllZip">Download All (ZIP • 0% Compression)</button>
-      <button class="btn-primary btn-download-all hidden" id="btnDownloadAll" data-i18n="downloadAll">Download All</button>
-      <button class="btn-secondary btn-stack-secondary hidden" id="btnDownloadSelected" data-i18n="downloadSelected">Download Selected</button>
-      <button class="btn-secondary btn-stack-secondary hidden" id="btnZipDownload" data-i18n="downloadAsZip">Download as ZIP (0% compression)</button>
-      <div class="action-split">
+      <div class="dock-capsules">
+        <div class="dock-capsule-primary">
+          <button class="btn-primary hidden" id="btnIosZipPrimary" data-i18n="downloadAllZip">Download All (ZIP • 0% Compression)</button>
+          <button class="btn-primary btn-download-all hidden" id="btnDownloadAll" data-i18n="downloadAll">Download All</button>
+          <button class="btn-primary btn-stack-secondary hidden" id="btnDownloadSelected" data-i18n="downloadSelected">Download Selected</button>
+        </div>
+        <button type="button" class="dock-capsule-secondary hidden" id="btnToggleSelect" data-i18n="selectMode">Select</button>
+      </div>
+      <div class="dock-sub-actions">
+        <button class="btn-secondary btn-stack-secondary hidden" id="btnZipDownload" data-i18n="downloadAsZip">Download as ZIP (0% compression)</button>
         <button class="btn-split btn-decline" id="btnDecline" data-i18n="close">Close</button>
         <button class="btn-split btn-accept" id="btnAccept" data-i18n="accept">Accept</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Shared-Element Hero Lightbox -->
+  <div id="heroLightbox" class="hero-lightbox hidden" role="dialog" aria-modal="true" aria-label="Preview">
+    <button type="button" class="hero-lightbox-close" id="btnLightboxClose" aria-label="Close">×</button>
+    <div class="hero-lightbox-stage" id="heroLightboxStage">
+      <img id="heroLightboxImg" class="hero-lightbox-media" alt="" />
+      <video id="heroLightboxVideo" class="hero-lightbox-video" muted playsinline loop preload="none"></video>
+    </div>
+    <div class="hero-lightbox-bar">
+      <button type="button" class="hero-action-pill" id="btnLightboxSaveHint" data-i18n="savePhotoHintBtn">Save Photo</button>
+      <a class="hero-action-pill" id="btnLightboxDownload" href="#" data-i18n="download">Download</a>
+      <button type="button" class="hero-action-pill primary hidden" id="btnLightboxSaveLive" data-i18n="saveMotionPhoto">Save Motion Photo</button>
     </div>
   </div>
 
@@ -1505,7 +1927,17 @@
       "shortcutBatchTitle": "Next Live Photo Batch",
       "shortcutBatchSub": "Batch {done} of {total} sent to Shortcuts. Tap below to send the next {count} Live Photos.",
       "shortcutBatchNext": "Send Next {count} Live Photos",
-      "livePreviewToggle": "Toggle Live preview"
+      "livePreviewToggle": "Toggle Live preview",
+      "headerConnectedReceive": "Connected · Receive",
+      "headerConnectedSend": "Connected · Send",
+      "headerItemCount": "{device} · {n} items",
+      "headerSingleItem": "{device} · 1 item",
+      "selectMode": "Select",
+      "selectCancel": "Done",
+      "savePhotoHintBtn": "Save Photo",
+      "savePhotoLongPressTip": "Press and hold the photo to save it to Photos.",
+      "saveMotionPhoto": "Save Motion Photo",
+      "keepScreenAwake": "Don't lock the screen or switch apps"
     },
     "id": {
       "pageTitle": "AirBridge • Transfer Lokal",
@@ -1646,7 +2078,17 @@
       "shortcutBatchTitle": "Batch Live Photo Berikutnya",
       "shortcutBatchSub": "Batch {done} dari {total} dikirim ke Shortcuts. Ketuk di bawah untuk kirim {count} Live Photo berikutnya.",
       "shortcutBatchNext": "Kirim {count} Live Photo Berikutnya",
-      "livePreviewToggle": "Putar pratinjau Live"
+      "livePreviewToggle": "Putar pratinjau Live",
+      "headerConnectedReceive": "Terhubung · Terima",
+      "headerConnectedSend": "Terhubung · Kirim",
+      "headerItemCount": "{device} · {n} item",
+      "headerSingleItem": "{device} · 1 item",
+      "selectMode": "Pilih",
+      "selectCancel": "Selesai",
+      "savePhotoHintBtn": "Simpan Foto",
+      "savePhotoLongPressTip": "Tekan tahan foto untuk menyimpan ke Foto.",
+      "saveMotionPhoto": "Simpan Foto Bergerak",
+      "keepScreenAwake": "Jangan kunci layar atau pindah aplikasi"
     }
   }
   </script>
@@ -2176,6 +2618,7 @@
       const files = info.files || [];
       const { regular: regularFiles, live: liveFiles } = partitionIosFiles(files);
       document.getElementById('offerTitle').textContent = t('shareTitle', { device: dev });
+      updateStickyHeader(dev, 'receive', files.length);
       const countLabel = files.length === 1
         ? files[0].name
         : t('filesOriginal', { n: files.length });
@@ -2229,47 +2672,84 @@
         mediaGrid.replaceChildren();
         const thumbFiles = files.filter(f => f.hasThumb);
         if (files.length > 1 && thumbFiles.length >= 2) {
-          const shown = thumbFiles.slice(0, 4);
-          shown.forEach((f, idx) => {
+          thumbFiles.forEach((f) => {
+            const origIndex = files.indexOf(f);
             const tile = document.createElement('div');
             tile.className = 'media-tile';
+            tile.dataset.fileId = f.id;
             const img = document.createElement('img');
             img.src = withPin(API + '/api/thumb/' + encodeURIComponent(f.id) + '?t=' + Date.now());
-            img.alt = '';
+            img.alt = f.name;
             img.loading = 'lazy';
             img.addEventListener('error', () => {
               img.remove();
-              tile.style.display = 'flex';
-              tile.style.alignItems = 'center';
-              tile.style.justifyContent = 'center';
               tile.append(fileIcon());
             });
             tile.append(img);
-            if (IS_IOS && f.isMotionPhoto && !(idx === 3 && thumbFiles.length > 4)) {
-              const video = document.createElement('video');
-              video.className = 'live-preview-video hidden';
-              video.muted = true;
-              video.playsInline = true;
-              video.loop = true;
-              video.preload = 'none';
-              const pill = document.createElement('button');
-              pill.type = 'button';
-              pill.className = 'live-pill';
-              pill.textContent = 'LIVE';
-              pill.setAttribute('aria-pressed', 'false');
-              pill.setAttribute('aria-label', t('livePreviewToggle'));
-              pill.addEventListener('click', (event) => {
+
+            const check = document.createElement('span');
+            check.className = 'media-tile-check';
+            check.textContent = '✓';
+            tile.append(check);
+
+            let liveVideo = null;
+            let livePill = null;
+            if (f.isMotionPhoto) {
+              liveVideo = document.createElement('video');
+              liveVideo.className = 'live-preview-video hidden';
+              liveVideo.muted = true;
+              liveVideo.playsInline = true;
+              liveVideo.loop = false;
+              liveVideo.preload = 'none';
+              livePill = document.createElement('button');
+              livePill.type = 'button';
+              livePill.className = 'live-pill';
+              livePill.textContent = 'LIVE';
+              livePill.setAttribute('aria-pressed', 'false');
+              livePill.setAttribute('aria-label', t('livePreviewToggle'));
+              livePill.addEventListener('click', (event) => {
                 event.stopPropagation();
-                toggleLivePreview(video, pill, f.id);
+                toggleLivePreview(liveVideo, livePill, f.id);
               });
-              tile.append(video, pill);
+              liveVideo.addEventListener('ended', () => stopAllLivePreviews());
+              tile.append(liveVideo, livePill);
+
+              let holdTimer = null;
+              let held = false;
+              const startHold = () => {
+                held = false;
+                holdTimer = setTimeout(() => {
+                  held = true;
+                  tile.classList.add('holding');
+                  toggleLivePreview(liveVideo, livePill, f.id);
+                }, 220);
+              };
+              const endHold = () => {
+                if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+                if (held) {
+                  tile.classList.remove('holding');
+                  stopAllLivePreviews();
+                }
+              };
+              tile.addEventListener('pointerdown', startHold);
+              tile.addEventListener('pointerup', endHold);
+              tile.addEventListener('pointercancel', endHold);
+              tile.addEventListener('pointerleave', endHold);
             }
-            if (idx === 3 && thumbFiles.length > 4) {
-              const more = document.createElement('div');
-              more.className = 'media-more';
-              more.textContent = '+' + (thumbFiles.length - 4);
-              tile.append(more);
-            }
+
+            tile.addEventListener('click', () => {
+              if (document.body.classList.contains('select-mode')) {
+                const row = offerRows().find(r => r.dataset.fileId === f.id);
+                const cb = row?.querySelector('input.file-pick');
+                if (cb) {
+                  cb.checked = !cb.checked;
+                  tile.classList.toggle('selected', cb.checked);
+                  updateSelectedButton();
+                }
+              } else {
+                openHeroLightbox(f, origIndex, tile);
+              }
+            });
             mediaGrid.append(tile);
           });
           mediaGrid.classList.remove('hidden');
@@ -2280,6 +2760,12 @@
       if (files.length > 1) {
         files.forEach((f, i) => listEl.append(buildOfferRow(f, i)));
         listEl.classList.remove('hidden');
+        document.getElementById('stickyOfferBar')?.classList.add('multi-offer');
+        document.getElementById('stickyOfferBar')?.classList.remove('has-selection');
+        document.getElementById('btnToggleSelect')?.classList.remove('hidden');
+        document.body.classList.remove('select-mode');
+        const selBtn = document.getElementById('btnToggleSelect');
+        if (selBtn) selBtn.textContent = t('selectMode');
         updateSelectedButton();
         updateSequentialButton();
         if (IS_IOS) {
@@ -2310,8 +2796,10 @@
           note.classList.remove('hidden');
         }
       } else {
-        [listEl, note, zipButton, allButton, selectedButton, iosZipPrimary, iosZipNote, sequentialBox]
-          .forEach(el => el.classList.add('hidden'));
+        [listEl, note, zipButton, allButton, selectedButton, iosZipPrimary, iosZipNote, sequentialBox, document.getElementById('btnToggleSelect')]
+          .forEach(el => el && el.classList.add('hidden'));
+        document.getElementById('stickyOfferBar')?.classList.remove('multi-offer', 'has-selection');
+        document.body.classList.remove('select-mode');
       }
 
       startSessionWatch();
@@ -2332,7 +2820,11 @@
       pick.type = 'checkbox';
       pick.className = 'file-pick';
       pick.setAttribute('aria-label', t('selectFile', { name: f.name }));
-      pick.addEventListener('change', updateSelectedButton);
+      pick.addEventListener('change', () => {
+        const tile = document.querySelector('.media-tile[data-file-id="' + f.id.replace(/"/g, '') + '"]');
+        if (tile) tile.classList.toggle('selected', pick.checked);
+        updateSelectedButton();
+      });
 
       const thumb = document.createElement('div');
       thumb.className = 'file-thumb';
@@ -2355,7 +2847,8 @@
       main.className = 'file-main';
       const name = document.createElement('span');
       name.className = 'file-name';
-      name.textContent = f.name;
+      name.textContent = abbreviateMiddle(f.name, 28);
+      name.title = f.name;
       const metaLine = document.createElement('div');
       metaLine.className = 'file-meta-line';
       const meta = document.createElement('span');
@@ -2461,6 +2954,27 @@
       return svg;
     }
 
+    function abbreviateMiddle(name, maxChars) {
+      const limit = maxChars || 28;
+      if (!name || name.length <= limit || limit < 6) return name;
+      const dot = name.lastIndexOf('.');
+      const hasExt = dot > 0 && dot >= name.length - 8 && dot < name.length - 1;
+      if (hasExt) {
+        const ext = name.slice(dot);
+        const budget = limit - 1 - (ext.length + 2);
+        if (budget < 3) {
+          const head = Math.max(1, Math.floor(((limit - 1) * 2) / 3));
+          const tail = Math.max(1, limit - 1 - head);
+          return name.slice(0, head) + '…' + name.slice(-tail);
+        }
+        const stem = name.slice(0, dot);
+        return stem.slice(0, budget) + '…' + stem.slice(-2) + ext;
+      }
+      const head = Math.ceil((limit - 1) / 2);
+      const tail = (limit - 1) - head;
+      return name.slice(0, head) + '…' + name.slice(-tail);
+    }
+
     function fileKind(name, mime) {
       const ext = (name.split('.').pop() || '').toUpperCase();
       if (ext && ext !== name.toUpperCase() && ext.length <= 5) return ext;
@@ -2483,6 +2997,7 @@
       const chosen = chosenRows.length;
       const btn = document.getElementById('btnDownloadSelected');
       btn.classList.toggle('hidden', chosen === 0 || rows.length < 2);
+      document.getElementById('stickyOfferBar')?.classList.toggle('has-selection', chosen > 0 && rows.length >= 2);
       if (chosen > 0) {
         if (IS_IOS) {
           const liveCount = chosenRows.filter(r => r.dataset.isMotionPhoto === '1').length;
@@ -2512,6 +3027,7 @@
     }
 
     function renderSendPicker(dev) {
+      updateStickyHeader(dev, 'send', 0);
       document.getElementById('sendTargetTitle').textContent = t('sendTo', { device: dev });
       revokeQueueThumbs();
       selectedFiles = [];
@@ -3397,6 +3913,158 @@
         const files = Array.from(event.dataTransfer?.files || []);
         if (files.length > 0) addPickedFiles(files);
       });
+    }
+
+    // Passive touchstart listener so :active states feel crisp on iOS Safari without inline attributes.
+    document.body.addEventListener('touchstart', () => {}, { passive: true });
+
+    function updateStickyHeader(dev, mode, count) {
+      const meta = document.getElementById('abHeaderMeta');
+      const status = document.getElementById('topStatusText');
+      if (meta) {
+        if (mode === 'receive' && count > 0) {
+          meta.textContent = count === 1
+            ? t('headerSingleItem', { device: dev })
+            : t('headerItemCount', { device: dev, n: count });
+        } else {
+          meta.textContent = dev || 'AirBridge';
+        }
+      }
+      if (status) {
+        status.textContent = mode === 'send'
+          ? t('headerConnectedSend')
+          : t('headerConnectedReceive');
+      }
+    }
+
+    document.getElementById('btnToggleSelect')?.addEventListener('click', () => {
+      const active = document.body.classList.toggle('select-mode');
+      const btn = document.getElementById('btnToggleSelect');
+      if (btn) btn.textContent = active ? t('selectCancel') : t('selectMode');
+      if (!active) {
+        offerRows().forEach(r => {
+          const cb = r.querySelector('input.file-pick');
+          if (cb) cb.checked = false;
+        });
+        document.querySelectorAll('.media-tile.selected').forEach(el => el.classList.remove('selected'));
+        updateSelectedButton();
+      }
+    });
+
+    // Shared-Element Hero Lightbox with spring open and drag-to-dismiss
+    let lightboxOriginRect = null;
+    let lightboxFile = null;
+    let lbStartY = 0;
+    let lbDeltaY = 0;
+    let lbDragging = false;
+
+    function openHeroLightbox(file, index, tileEl) {
+      const box = document.getElementById('heroLightbox');
+      const img = document.getElementById('heroLightboxImg');
+      const video = document.getElementById('heroLightboxVideo');
+      const dl = document.getElementById('btnLightboxDownload');
+      const liveBtn = document.getElementById('btnLightboxSaveLive');
+      if (!box || !img) return;
+      stopAllLivePreviews();
+      lightboxFile = file;
+      lightboxOriginRect = tileEl ? tileEl.getBoundingClientRect() : null;
+      img.src = withPin(
+        file.isMotionPhoto
+          ? API + '/live/' + encodeURIComponent(file.id) + '/still.jpg'
+          : API + '/api/file/' + index
+      );
+      if (dl) {
+        dl.href = withPin(API + '/api/file/' + index + '?batch=1');
+        dl.download = file.name;
+      }
+      if (liveBtn) {
+        liveBtn.classList.toggle('hidden', !(IS_IOS && file.isMotionPhoto));
+      }
+      if (video) {
+        video.classList.remove('playing-video');
+        video.removeAttribute('src');
+      }
+      box.classList.remove('hidden');
+      if (lightboxOriginRect) {
+        const cx = lightboxOriginRect.left + lightboxOriginRect.width / 2;
+        const cy = lightboxOriginRect.top + lightboxOriginRect.height / 2;
+        const dx = cx - window.innerWidth / 2;
+        const dy = cy - window.innerHeight / 2;
+        const s = Math.max(0.18, Math.min(0.6, lightboxOriginRect.width / Math.max(1, window.innerWidth)));
+        img.classList.add('dragging');
+        img.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')';
+        void img.offsetWidth;
+        img.classList.remove('dragging');
+      }
+      requestAnimationFrame(() => {
+        box.classList.add('open');
+        img.style.transform = 'translate(0px, 0px) scale(1)';
+      });
+    }
+
+    function closeHeroLightbox() {
+      const box = document.getElementById('heroLightbox');
+      const img = document.getElementById('heroLightboxImg');
+      const video = document.getElementById('heroLightboxVideo');
+      if (!box || box.classList.contains('hidden')) return;
+      if (video) {
+        try { video.pause(); } catch (_) {}
+        video.classList.remove('playing-video');
+        video.removeAttribute('src');
+      }
+      if (lightboxOriginRect && img) {
+        const cx = lightboxOriginRect.left + lightboxOriginRect.width / 2;
+        const cy = lightboxOriginRect.top + lightboxOriginRect.height / 2;
+        const dx = cx - window.innerWidth / 2;
+        const dy = cy - window.innerHeight / 2;
+        const s = Math.max(0.18, Math.min(0.6, lightboxOriginRect.width / Math.max(1, window.innerWidth)));
+        img.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')';
+      }
+      box.classList.remove('open');
+      setTimeout(() => {
+        box.classList.add('hidden');
+        if (img) img.style.transform = '';
+      }, 240);
+    }
+
+    document.getElementById('btnLightboxClose')?.addEventListener('click', closeHeroLightbox);
+    document.getElementById('btnLightboxSaveHint')?.addEventListener('click', () => {
+      toast(t('savePhotoLongPressTip'));
+    });
+    document.getElementById('btnLightboxSaveLive')?.addEventListener('click', () => {
+      if (lightboxFile) {
+        closeHeroLightbox();
+        executeSmartIosTransfer([], [lightboxFile]);
+      }
+    });
+
+    const lbStage = document.getElementById('heroLightboxStage');
+    const lbImg = document.getElementById('heroLightboxImg');
+    if (lbStage && lbImg) {
+      lbStage.addEventListener('pointerdown', (e) => {
+        lbDragging = true;
+        lbStartY = e.clientY;
+        lbDeltaY = 0;
+        lbImg.classList.add('dragging');
+      });
+      lbStage.addEventListener('pointermove', (e) => {
+        if (!lbDragging) return;
+        lbDeltaY = Math.max(0, e.clientY - lbStartY);
+        const scale = Math.max(0.72, 1 - lbDeltaY / 640);
+        lbImg.style.transform = 'translate(0px, ' + lbDeltaY + 'px) scale(' + scale + ')';
+      });
+      const finishLbDrag = () => {
+        if (!lbDragging) return;
+        lbDragging = false;
+        lbImg.classList.remove('dragging');
+        if (lbDeltaY > 96) {
+          closeHeroLightbox();
+        } else {
+          lbImg.style.transform = 'translate(0px, 0px) scale(1)';
+        }
+      };
+      lbStage.addEventListener('pointerup', finishLbDrag);
+      lbStage.addEventListener('pointercancel', finishLbDrag);
     }
 
     loadSession();

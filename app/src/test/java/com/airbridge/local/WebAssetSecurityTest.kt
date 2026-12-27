@@ -410,18 +410,23 @@ class WebAssetSecurityTest {
     fun apple_linear_redesign_structure_and_tokens_are_present() {
         listOf(
             "id=\"stickyOfferBar\"",
+            "id=\"abStickyHeader\"",
+            "id=\"heroLightbox\"",
+            "id=\"btnToggleSelect\"",
             "class=\"ab-sheet-handle\"",
             "@keyframes sheetSlideUp",
             "#000000",
             "#1C1C1E",
             "#F2F2F7",
             "#FFFFFF",
-            "#30D158",
-            "#10B981",
+            "#007A55",
+            "#3DDC97",
             "has-sticky-bar",
-            "playing-video"
+            "playing-video",
+            "addEventListener('touchstart'",
+            "prefers-reduced-transparency"
         ).forEach { token ->
-            assertTrue("missing iOS redesign token $token in index.html", html.contains(token))
+            assertTrue("missing v1.3 token $token in index.html", html.contains(token))
         }
         assertTrue(
             Regex("\\.ring-pct\\s*\\{[^}]*font-variant-numeric: tabular-nums;", RegexOption.DOT_MATCHES_ALL)

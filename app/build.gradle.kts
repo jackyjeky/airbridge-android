@@ -106,6 +106,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.graphics:graphics-shapes:1.0.1")
+    implementation("dev.chrisbanes.haze:haze:1.2.1")
 
     // Ktor High-Speed Local HTTP Server (CIO Engine)
     implementation("io.ktor:ktor-server-core:2.3.12")
