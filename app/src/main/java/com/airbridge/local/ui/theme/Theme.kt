@@ -1,8 +1,10 @@
 package com.airbridge.local.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -16,6 +18,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.airbridge.local.R
@@ -72,8 +75,11 @@ val LightAb = AbColors(
 
 val DarkAb = AbColors(
     bg = Color(0xFF000000),
-    surface = Color(0xFF1C1C1E),
-    surface2 = Color(0xFF2C2C2E),
+    // BitChord's dark ladder (its Theme.kt): pure black background,
+    // #0D0D0F surface, #1C1C1E surface variant, #2C2C2E outline/thumbs.
+    // AirBridge previously started one step up (#1C1C1E surface).
+    surface = Color(0xFF0D0D0F),
+    surface2 = Color(0xFF1C1C1E),
     label = Color(0xFFFFFFFF),
     label2 = Color(0xFF98989F),
     label3 = Color(0x4DEBEBF5),
@@ -87,7 +93,7 @@ val DarkAb = AbColors(
     info = Color(0xFF4DA3FF),
     warning = Color(0xFFFFB340),
     danger = Color(0xFFFF6961),
-    glass = Color(0xB81C1C1E),
+    glass = Color(0xB80D0D0F),
     rim = Color(0x2EFFFFFF),
     scrim = Color(0x8F000000)
 )
@@ -119,33 +125,37 @@ data class AbTypeScale(
     val speed: TextStyle
 )
 
+// BitChord sets type one weight lighter than asked (measured against
+// Apple Music: its Bold titles draw as Semibold) and opens small text up
+// (+0.2sp tracking at 16sp). Titles/headline follow that here; the speed
+// numerals keep Bold, as BitChord keeps its display sizes heavy.
 val DefaultAbTypeScale = AbTypeScale(
     largeTitle = TextStyle(
         fontFamily = InterFontFamily,
         fontSize = 34.sp,
         lineHeight = 41.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.024).em
     ),
     title1 = TextStyle(
         fontFamily = InterFontFamily,
         fontSize = 26.sp,
         lineHeight = 32.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.020).em
     ),
     title2 = TextStyle(
         fontFamily = InterFontFamily,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.018).em
     ),
     headline = TextStyle(
         fontFamily = InterFontFamily,
         fontSize = 17.sp,
         lineHeight = 22.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         letterSpacing = (-0.015).em
     ),
     body = TextStyle(
@@ -153,21 +163,21 @@ val DefaultAbTypeScale = AbTypeScale(
         fontSize = 16.sp,
         lineHeight = 22.sp,
         fontWeight = FontWeight.Normal,
-        letterSpacing = (-0.008).em
+        letterSpacing = 0.012.em
     ),
     subhead = TextStyle(
         fontFamily = InterFontFamily,
         fontSize = 14.5.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
-        letterSpacing = (-0.004).em
+        letterSpacing = 0.010.em
     ),
     footnote = TextStyle(
         fontFamily = InterFontFamily,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Normal,
-        letterSpacing = 0.em
+        letterSpacing = 0.020.em
     ),
     caption2 = TextStyle(
         fontFamily = InterFontFamily,
@@ -242,7 +252,7 @@ object IosPalette {
     val DarkCanvas = DarkAb.bg
     val DarkCard = DarkAb.surface
     val DarkSub = DarkAb.surface2
-    val DarkThumb = DarkAb.surface2
+    val DarkThumb = Color(0xFF2C2C2E)
     val DarkSeparator = DarkAb.separator
     val DarkText = DarkAb.label
     val DarkSecondary = DarkAb.label2
@@ -323,6 +333,15 @@ fun AirBridgeTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AirBridgeTypography,
+            // BitChord's 20–28dp corner rhythm for cards, sheets and popups,
+            // replacing the Material defaults this theme previously fell back to.
+            shapes = Shapes(
+                extraSmall = RoundedCornerShape(12.dp),
+                small = RoundedCornerShape(16.dp),
+                medium = RoundedCornerShape(20.dp),
+                large = RoundedCornerShape(24.dp),
+                extraLarge = RoundedCornerShape(28.dp),
+            ),
             content = content
         )
     }
