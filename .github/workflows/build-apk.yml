@@ -162,5 +162,6 @@ jobs:
             release-output/*.apk
             release-output/SHA256SUMS.txt
           generate_release_notes: true
-          # A test release must never take the "latest" spot from the stable one.
-          make_latest: false
+          # Stable tags become the latest release; a test/prerelease tag
+          # (contains '-') must never take the "latest" spot from stable.
+          make_latest: ${{ !contains(github.ref_name, '-') }}
