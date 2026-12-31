@@ -2,6 +2,16 @@
 
 All notable changes to AirBridge. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [2.5.1] - 2026-12-31
+
+### Changed
+- **BitChord-aligned theme tokens:** dark surface ladder now follows
+  BitChord's Theme.kt (`#0D0D0F` surface, `#1C1C1E` variant, `#2C2C2E`
+  outline), type draws one weight lighter with body tracking opened up
+  (BitChord's measured correction), and Material shapes are pinned to the
+  12/16/20/24/28dp rhythm. Directly-referenced v1.3 palette tokens
+  (grouped backgrounds, hairlines, accents) are unchanged.
+
 ## [2.5.0] - 2026-12-27
 
 ### Added
